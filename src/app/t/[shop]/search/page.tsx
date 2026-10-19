@@ -1,7 +1,7 @@
 import React from "react";
 import SearchPage from "@/components/catalogo_UI/Search/SearchPage";
 import { Metadata } from "next";
-import { buildShopMetadata } from "@/lib/shopMeta";
+import { buildShopMetadata } from "@/lib/seo/shopMeta";
 
 export async function generateMetadata({
   params,
@@ -10,10 +10,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shop } = await params;
 
-  // pageName lo puedes derivar del pathname que quieras mostrar (por ejemplo "Blog")
-  // Aquí lo usamos como ejemplo: tomar "Blog" como nombre de sección
-  const pageName = "Buscar"; // o dedúcelo dinámicamente si lo necesitas
-  return await buildShopMetadata(shop, pageName);
+  return await buildShopMetadata(shop, "Buscar en el catálogo", {
+    path: "/search",
+    description:
+      "Busca productos y servicios disponibles en este catálogo. Encuentra opciones, consulta detalles y contacta directamente con el negocio.",
+    noindex: true,
+  });
 }
 export default function page() {
   return <SearchPage />;

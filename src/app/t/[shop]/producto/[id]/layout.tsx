@@ -1,6 +1,6 @@
 import React from "react";
 import { Metadata } from "next";
-import { buildProductMetadata } from "@/lib/productMeta";
+import { buildProductMetadata } from "@/lib/seo/productMeta";
 
 export async function generateMetadata({
   params,

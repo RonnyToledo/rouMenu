@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight, Loader, ShoppingBag, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatAmount } from "@/lib/pricing/currency";
 
 type Props = {
   currentStep: 1 | 2;
@@ -42,7 +43,7 @@ export default function CartDock({
                 : "Total a pagar"}
             </p>
             <p className="text-sm font-bold text-foreground">
-              ${stepTotal.toFixed(2)}{" "}
+              ${formatAmount(stepTotal)}{" "}
               <span className="text-[10px] font-normal text-muted-foreground">
                 {moneda}
               </span>

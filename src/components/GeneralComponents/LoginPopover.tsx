@@ -1,7 +1,8 @@
 // components/LoginPopover.tsx
 "use client";
 
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
+import Link from "next/link";
 import { useState } from "react";
 
 interface LoginPopoverProps {
@@ -177,7 +178,7 @@ export default function LoginPopover({
           className="w-full flex items-center justify-center gap-3 bg-white dark:bg-slate-700 border-2 border-slate-300 dark:border-slate-600 rounded-lg px-6 py-3 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-slate-400 dark:hover:border-slate-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading1 ? (
-            <div className="w-5 h-5 border-2 border-slate-300 dark:border-slate-500 border-t-blue-600 dark:border-t-blue-400 rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-slate-300 dark:border-slate-500 border-t-slate-700 dark:border-t-slate-200 rounded-full animate-spin" />
           ) : (
             <>
               <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -205,7 +206,14 @@ export default function LoginPopover({
         </button>
 
         <p className="mt-4 text-sm text-slate-500 dark:text-slate-400 text-center">
-          Al continuar, aceptas nuestros términos y condiciones
+          Al continuar, aceptas nuestros{" "}
+          <Link href="/terminos" className="underline underline-offset-2">
+            términos y condiciones
+          </Link>{" "}
+          y confirmas que has leído la{" "}
+          <Link href="/privacidad" className="underline underline-offset-2">
+            política de privacidad
+          </Link>
         </p>
       </div>
     </div>

@@ -1,20 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Search, Package, Store, MapPin } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
-import { supabase } from "@/lib/supabase";
 import Link from "next/link";
-import { logoApp } from "@/lib/image";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Clock3, MapPin, Package, Search, Store } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/lib/core/supabase";
+import { BannerApp, logoApp } from "@/lib/core/image";
+import type { SearchSuggestions } from "@/lib/store/public-data";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 interface ProductResult {
   type: "producto";
@@ -54,6 +49,7 @@ interface SitioResult {
   municipio?: string;
   direccion?: string;
   score: number;
+  verified: boolean;
 }
 interface SearchResults {
   query: string;
@@ -62,51 +58,132 @@ interface SearchResults {
   sitios: SitioResult[];
 }
 
-export default function BusquedaPage() {
-  const [searchTerm, setSearchTerm] = useState("");
+const RECENT_KEY = "roumenu:recent-searches";
+const EMPTY: SearchSuggestions = { productos: [], categorias: [], tiendas: [] };
+
+async function searchRpc(query: string): Promise<SearchResults | null> {
+  try {
+    const { data, error } = await supabase.rpc("rpc_fuzzy_search", {
+      q: query,
+      limit_per_type: 6,
+    });
+    if (error) {
+      console.error("Error en búsqueda fuzzy:", error);
+      return null;
+    }
+    return data as SearchResults;
+  } catch (error) {
+    console.error("Error inesperado:", error);
+    return null;
+  }
+}
+
+export default function BusquedaPage({
+  suggestions = EMPTY,
+}: {
+  suggestions?: SearchSuggestions;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlTerm = searchParams.get("buscar") ?? "";
+
+  const [searchTerm, setSearchTerm] = useState(urlTerm);
   const [activeTab, setActiveTab] = useState("all");
   const [results, setResults] = useState<SearchResults | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const searchParams = useSearchParams();
+  const [failed, setFailed] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pushed = useRef(urlTerm); // último valor sincronizado con la URL
 
-  async function fetchFuzzySearch(
-    query: string,
-  ): Promise<SearchResults | null> {
-    if (!query.trim()) return null;
+  // Búsquedas recientes (solo en el cliente)
+  useEffect(() => {
     try {
-      setIsLoading(true);
-      const { data, error } = await supabase.rpc("rpc_fuzzy_search", {
-        q: query.trim(),
-        limit_per_type: 6,
-      });
-      if (error) {
-        console.error("Error en búsqueda fuzzy:", error);
-        return null;
+      const raw = localStorage.getItem(RECENT_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (
+          Array.isArray(parsed) &&
+          parsed.every((item) => typeof item === "string")
+        ) {
+          setTimeout(() => setRecent(parsed), 0);
+        }
       }
-      return data as SearchResults;
-    } catch (error) {
-      console.error("Error inesperado:", error);
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
+    } catch {}
+  }, []);
+
+  function saveRecent(term: string) {
+    const t = term.trim();
+    if (t.length < 2) return;
+    setRecent((prev) => {
+      const next = [
+        t,
+        ...prev.filter((x) => x.toLowerCase() !== t.toLowerCase()),
+      ].slice(0, 6);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   }
 
-  useEffect(() => {
-    setSearchTerm(searchParams.get("buscar") || "");
-  }, [searchParams]);
+  function clearRecent() {
+    setRecent([]);
+    try {
+      localStorage.removeItem(RECENT_KEY);
+    } catch {}
+  }
 
+  // La URL manda cuando cambia desde fuera (p. ej. el buscador del header)
   useEffect(() => {
-    if (!searchTerm.trim()) {
-      setResults(null);
-      return;
+    if (urlTerm !== pushed.current) {
+      pushed.current = urlTerm;
+      queueMicrotask(() => setSearchTerm(urlTerm));
     }
+  }, [urlTerm]);
+
+  // Búsqueda con debounce + URL compartible (?buscar=)
+  useEffect(() => {
+    const term = searchTerm.trim();
+    if (!term) {
+      queueMicrotask(() => {
+        setResults(null);
+        setIsLoading(false);
+        setFailed(false);
+      });
+    }
+
+    let cancelled = false;
     const id = setTimeout(async () => {
-      const r = await fetchFuzzySearch(searchTerm);
+      if (term !== pushed.current) {
+        pushed.current = term;
+        router.replace(
+          term ? `${pathname}?buscar=${encodeURIComponent(term)}` : pathname,
+          { scroll: false },
+        );
+      }
+      if (!term) return;
+
+      setIsLoading(true);
+      const r = await searchRpc(term);
+      if (cancelled) return;
       setResults(r);
+      setFailed(r === null);
+      setIsLoading(false);
     }, 300);
-    return () => clearTimeout(id);
-  }, [searchTerm]);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(id);
+    };
+  }, [searchTerm, pathname, router]);
+
+  function pick(term: string) {
+    setSearchTerm(term);
+    saveRecent(term);
+    inputRef.current?.focus();
+  }
 
   const getAllResults = () => {
     if (!results) return [];
@@ -117,155 +194,117 @@ export default function BusquedaPage() {
     ].sort((a, b) => b.score - a.score);
   };
 
-  const renderProductCard = (product: ProductResult) => (
-    <Link
-      key={`product-${product.productId}`}
-      href={`/t/${product.storeSitioWeb}/producto/${product.productId}`}
-      target="_blank"
-    >
-      <Card className="border-border hover:bg-secondary/50 transition-colors">
-        <CardContent className="p-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Image
-              width={56}
-              height={56}
-              src={product.image || logoApp}
-              alt={product.title || ""}
-              className="w-14 h-14 object-cover rounded-xl border border-border shrink-0"
-            />
-            <div>
-              <CardTitle className="text-sm font-semibold text-foreground line-clamp-1">
-                {product.title}
-              </CardTitle>
-              {product.storeName && (
-                <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                  en {product.storeName}
-                </CardDescription>
-              )}
-            </div>
-          </div>
-          <Badge
-            variant={product.stock ? "secondary" : "destructive"}
-            className={`rounded-full text-xs shrink-0 ${product.stock ? "border border-border" : ""}`}
-          >
-            {product.stock ? `$${product.price}` : "Agotado"}
-          </Badge>
-        </CardContent>
-      </Card>
-    </Link>
+  const onOpen = () => saveRecent(searchTerm);
+
+  const renderProductCard = (p: ProductResult) => (
+    <ResultRow
+      key={`producto-${p.productId}`}
+      href={
+        p.storeSitioWeb
+          ? `/t/${p.storeSitioWeb}/producto/${p.productId}`
+          : undefined
+      }
+      onOpen={onOpen}
+      image={p.image}
+      alt={p.title}
+      title={p.title}
+      subtitle={p.storeName ? `en ${p.storeName}` : undefined}
+      badge={
+        <span
+          className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${p.stock ? "bg-slate-100 text-slate-700" : "border border-slate-200 text-slate-400"}`}
+        >
+          {p.stock ? `$${p.price}` : "Agotado"}
+        </span>
+      }
+    />
   );
 
-  const renderCategoriaCard = (categoria: CategoriaResult) => (
-    <Link
-      key={`categoria-${categoria.id}`}
-      href={`/t/${categoria.sitioweb}/category/${categoria.id}`}
-      target="_blank"
-    >
-      <Card className="border-border hover:bg-secondary/50 transition-colors">
-        <CardContent className="p-3 flex items-center gap-3">
-          <Image
-            width={56}
-            height={56}
-            src={categoria.image || logoApp}
-            alt={categoria.name || ""}
-            className="w-14 h-14 object-cover rounded-xl border border-border shrink-0"
-          />
-          <div>
-            <CardTitle className="text-sm font-semibold text-foreground">
-              {categoria.name}
-            </CardTitle>
-            {categoria.storeName && (
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Categoría en {categoria.storeName}
-              </CardDescription>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
+  const renderCategoriaCard = (c: CategoriaResult) => (
+    <ResultRow
+      key={`categoria-${c.id}`}
+      href={c.sitioweb ? `/t/${c.sitioweb}/category/${c.id}` : undefined}
+      onOpen={onOpen}
+      image={c.image}
+      alt={c.name}
+      title={c.name}
+      subtitle={c.storeName ? `Categoría en ${c.storeName}` : undefined}
+    />
   );
 
-  const renderSitioCard = (sitio: SitioResult) => (
-    <Link
-      key={`sitio-${sitio.UUID}`}
-      href={`/t/${sitio.sitioweb}`}
-      target="_blank"
-    >
-      <Card className="border-border hover:bg-secondary/50 transition-colors">
-        <CardContent className="p-3 flex items-center gap-3">
-          <Image
-            width={56}
-            height={56}
-            src={sitio.urlPoster || logoApp}
-            alt={sitio.name || ""}
-            className="w-14 h-14 object-cover rounded-xl border border-border shrink-0"
-          />
-          <div className="flex-1 min-w-0">
-            <CardTitle className="text-sm font-semibold text-foreground">
-              {sitio.name}
-            </CardTitle>
-            <CardDescription className="flex items-center flex-wrap gap-1.5 mt-0.5">
-              {sitio.tipo && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 rounded-full border-border"
-                >
-                  {sitio.tipo}
-                </Badge>
+  const renderSitioCard = (s: SitioResult) => {
+    const place = [s.municipio, s.Provincia].filter(Boolean).join(", ");
+    return (
+      <ResultRow
+        key={`sitio-${s.UUID}`}
+        href={s.sitioweb ? `/t/${s.sitioweb}` : undefined}
+        onOpen={onOpen}
+        image={s.urlPoster || (BannerApp as string | undefined)}
+        alt={s.name}
+        verified={s.verified}
+        title={s.name}
+        subtitle={
+          s.tipo || place ? (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {s.tipo && (
+                <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                  {s.tipo}
+                </span>
               )}
-              {(sitio.Provincia || sitio.municipio) && (
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="w-3 h-3" />
-                  <span>
-                    {[sitio.municipio, sitio.Provincia]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </span>
-                </div>
+              {place && (
+                <span className="flex items-center gap-1">
+                  <MapPin className="size-3" />
+                  {place}
+                </span>
               )}
-            </CardDescription>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
+            </span>
+          ) : undefined
+        }
+      />
+    );
+  };
+
+  const hasSuggestions =
+    suggestions.productos.length +
+      suggestions.categorias.length +
+      suggestions.tiendas.length >
+    0;
+  const showStart = !searchTerm.trim() && !isLoading;
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-4">
-        {/* Loading */}
+    <div className="min-h-screen bg-white">
+      <div className="mx-auto max-w-4xl px-5 py-10">
         {isLoading && (
-          <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-5 w-5 border-2 border-primary border-t-transparent" />
-            <p className="mt-2 text-xs text-muted-foreground">Buscando...</p>
+          <div role="status" className="py-10 text-center">
+            <div className="inline-block size-5 animate-spin rounded-full border-2 border-slate-900 border-t-transparent" />
+            <p className="mt-3 text-xs text-slate-500">Buscando...</p>
           </div>
         )}
 
-        {/* Resultados */}
+        {failed && !isLoading && (
+          <EmptyState
+            icon={<Search className="size-7 text-slate-400" />}
+            message="No pudimos completar la búsqueda. Inténtalo de nuevo en unos segundos."
+          />
+        )}
+
         {results && !isLoading && (
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="flex w-full max-w-md mx-auto mb-6 rounded-full p-1">
-              <TabsTrigger value="all" className="rounded-full text-xs flex-1">
-                Todo ({getAllResults().length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="sitios"
-                className="rounded-full text-xs flex-1"
-              >
-                Tiendas ({results.sitios.length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="productos"
-                className="rounded-full text-xs flex-1"
-              >
-                Productos ({results.productos.length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="categorias"
-                className="rounded-full text-xs flex-1"
-              >
-                Cats. ({results.categorias.length})
-              </TabsTrigger>
+            <TabsList className="mb-6 flex h-auto w-full max-w-md gap-1 rounded-full border border-slate-200 bg-slate-100 p-1">
+              {[
+                ["all", `Todo`, `(${getAllResults().length})`],
+                ["sitios", `Tiendas`, `(${results.sitios.length})`],
+                ["productos", `Productos`, `(${results.productos.length})`],
+                ["categorias", `Categorías`, `(${results.categorias.length})`],
+              ].map(([value, label, cant]) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="flex-1 truncate rounded-full px-2 py-2 text-xs font-semibold text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                >
+                  {cant}
+                  <span className="truncate">{label}</span>
+                </TabsTrigger>
+              ))}
             </TabsList>
 
             <TabsContent value="all">
@@ -280,8 +319,12 @@ export default function BusquedaPage() {
               </div>
               {getAllResults().length === 0 && (
                 <EmptyState
-                  message={`No se encontraron resultados para "${results.query}"`}
-                  icon={<Search className="w-8 h-8 text-muted-foreground" />}
+                  message={`No encontramos resultados para “${results.query}”. Prueba con otras palabras o elige una sugerencia.`}
+                  icon={<Search className="size-7 text-slate-400" />}
+                  suggestions={suggestions.productos
+                    .concat(suggestions.categorias)
+                    .slice(0, 6)}
+                  onPick={pick}
                 />
               )}
             </TabsContent>
@@ -292,8 +335,8 @@ export default function BusquedaPage() {
               </div>
               {results.productos.length === 0 && (
                 <EmptyState
-                  message={`No se encontraron productos para "${results.query}"`}
-                  icon={<Package className="w-8 h-8 text-muted-foreground" />}
+                  message={`No encontramos productos para “${results.query}”.`}
+                  icon={<Package className="size-7 text-slate-400" />}
                 />
               )}
             </TabsContent>
@@ -304,8 +347,8 @@ export default function BusquedaPage() {
               </div>
               {results.categorias.length === 0 && (
                 <EmptyState
-                  message={`No se encontraron categorías para "${results.query}"`}
-                  icon={<Package className="w-8 h-8 text-muted-foreground" />}
+                  message={`No encontramos categorías para “${results.query}”.`}
+                  icon={<Package className="size-7 text-slate-400" />}
                 />
               )}
             </TabsContent>
@@ -316,25 +359,74 @@ export default function BusquedaPage() {
               </div>
               {results.sitios.length === 0 && (
                 <EmptyState
-                  message={`No se encontraron tiendas para "${results.query}"`}
-                  icon={<Store className="w-8 h-8 text-muted-foreground" />}
+                  message={`No encontramos tiendas para “${results.query}”.`}
+                  icon={<Store className="size-7 text-slate-400" />}
                 />
               )}
             </TabsContent>
           </Tabs>
         )}
 
-        {!searchTerm.trim() && !isLoading && (
-          <div className="flex flex-col items-center justify-center py-16">
-            <div className="w-14 h-14 rounded-full bg-secondary border border-border flex items-center justify-center mb-4">
-              <Search className="w-6 h-6 text-muted-foreground" />
-            </div>
-            <h3 className="font-serif text-base font-semibold text-foreground mb-1">
-              Busca lo que necesitas
-            </h3>
-            <p className="text-sm text-muted-foreground text-center">
-              Encuentra productos, categorías y tiendas
-            </p>
+        {showStart && (
+          <div className="flex flex-col gap-10">
+            {recent.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-slate-950">
+                    Búsquedas recientes
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={clearRecent}
+                    className="text-xs font-medium text-slate-500 underline-offset-4 hover:text-slate-950 hover:underline"
+                  >
+                    Borrar historial
+                  </button>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {recent.map((t) => (
+                    <Chip
+                      key={t}
+                      onClick={() => pick(t)}
+                      icon={<Clock3 className="size-3.5" />}
+                    >
+                      {t}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(
+              [
+                ["Productos populares", suggestions.productos],
+                ["Categorías para explorar", suggestions.categorias],
+                ["Tiendas destacadas", suggestions.tiendas],
+              ] as const
+            ).map(
+              ([title, items]) =>
+                items.length > 0 && (
+                  <div key={title}>
+                    <h2 className="text-sm font-semibold text-slate-950">
+                      {title}
+                    </h2>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {items.map((t) => (
+                        <Chip key={t} onClick={() => pick(t)}>
+                          {t}
+                        </Chip>
+                      ))}
+                    </div>
+                  </div>
+                ),
+            )}
+
+            {!hasSuggestions && recent.length === 0 && (
+              <EmptyState
+                icon={<Search className="size-7 text-slate-400" />}
+                message="Escribe arriba lo que necesitas y te mostramos productos, categorías y tiendas."
+              />
+            )}
           </div>
         )}
       </div>
@@ -342,21 +434,115 @@ export default function BusquedaPage() {
   );
 }
 
+function Chip({
+  children,
+  onClick,
+  icon,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-950"
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function ResultRow({
+  href,
+  onOpen,
+  image,
+  alt,
+  title,
+  subtitle,
+  verified = false,
+  badge,
+}: {
+  href?: string;
+  onOpen: () => void;
+  image?: string;
+  alt: string;
+  title: string;
+  subtitle?: React.ReactNode;
+  badge?: React.ReactNode;
+  verified?: boolean;
+}) {
+  const body = (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/5">
+      <div className="flex min-w-0 items-center gap-3">
+        <Image
+          width={56}
+          height={56}
+          src={image || logoApp}
+          alt={alt || ""}
+          className="size-14 shrink-0 rounded-xl border border-slate-200 bg-slate-100 object-cover"
+        />
+        <div className="min-w-0">
+          <div className="flex items-center gap-1">
+            <p className="line-clamp-1 text-sm font-semibold text-slate-950">
+              {title}
+            </p>
+            {verified && <RiVerifiedBadgeFill className="text-blue-500" />}
+          </div>
+          {subtitle && (
+            <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+              {subtitle}
+            </div>
+          )}
+        </div>
+      </div>
+      {badge}
+    </div>
+  );
+
+  if (!href) return body;
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onOpen}
+    >
+      {body}
+    </Link>
+  );
+}
+
 function EmptyState({
   message,
   icon,
+  suggestions,
+  onPick,
 }: {
   message: string;
   icon: React.ReactNode;
+  suggestions?: string[];
+  onPick?: (t: string) => void;
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-12">
-      <div className="w-14 h-14 rounded-full bg-secondary border border-border flex items-center justify-center mb-3">
+      <div className="mb-4 grid size-14 place-items-center rounded-full border border-slate-200 bg-slate-50">
         {icon}
       </div>
-      <p className="text-sm text-muted-foreground text-center max-w-xs">
+      <p className="max-w-xs text-center text-sm leading-6 text-slate-600">
         {message}
       </p>
+      {suggestions && suggestions.length > 0 && onPick && (
+        <div className="mt-6 flex max-w-md flex-wrap justify-center gap-2">
+          {suggestions.map((t) => (
+            <Chip key={t} onClick={() => onPick(t)}>
+              {t}
+            </Chip>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

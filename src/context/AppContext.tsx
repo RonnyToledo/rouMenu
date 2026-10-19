@@ -11,7 +11,7 @@ import React, {
   ReactNode,
 } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import { User, Session } from "@supabase/supabase-js";
 import GoogleOneTap from "@/components/GeneralComponents/GoogleOneTap";
 import LoginPopover from "@/components/GeneralComponents/LoginPopover";
@@ -87,8 +87,6 @@ export function AppProvider({ children, storeSSD }: AppProviderProps) {
   const authResolverRef = useRef<((value: boolean) => void) | null>(null);
   const authTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const supabase = useMemo(() => createClient(), []);
-
   // ── General ───────────────────────────────────────────────────────────────
   const [generalData, setGeneralData] = useState<HomeContentData>(
     storeSSD ?? defaultGeneralData,
@@ -128,7 +126,7 @@ export function AppProvider({ children, storeSSD }: AppProviderProps) {
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase]);
+  }, []);
 
   // ============== EFECTO DE SCROLL ==============
 
@@ -165,7 +163,7 @@ export function AppProvider({ children, storeSSD }: AppProviderProps) {
     await supabase.auth.signOut();
     setUser(null);
     setSession(null);
-  }, [supabase]);
+  }, []);
 
   const requireAuth = useCallback(
     async (message?: string): Promise<boolean> => {

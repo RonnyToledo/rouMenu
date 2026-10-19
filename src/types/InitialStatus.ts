@@ -17,6 +17,25 @@ export interface QuantityDiscount {
   type: "percentage" | "fixed" | "quantity";
   value: number;
 }
+
+/**
+ * Configuración de precio forzado por moneda, guardada en
+ * product_variants.force_price (jsonb). Se indexa por el id de la moneda
+ * (Current.id) como string, ej: { "1": { "mode": "disabled" } }.
+ *
+ * - "default"  → usa la tasa general de la moneda (monedas.valor)
+ * - "fixed"    → ignora la tasa general y usa "value" como precio final directo
+ * - "disabled" → la variante no se vende en esa moneda
+ */
+export type ForcePriceMode = "default" | "fixed" | "disabled";
+
+export interface ForcePriceConfig {
+  mode: ForcePriceMode;
+  value?: number;
+}
+
+export type ForcePriceMap = Record<string, ForcePriceConfig>;
+
 export interface ProductVariant {
   quantity_discounts?: QuantityDiscount[];
   id: string;
@@ -24,7 +43,7 @@ export interface ProductVariant {
   image?: string | null;
   basePrice?: number | null;
   price?: number | null;
-  oldPrice?: number | null;
+  old_price?: number | null;
   priceCompra?: number | null;
   stock?: number | null;
   default?: boolean;
@@ -38,6 +57,14 @@ export interface ProductVariant {
   Cant?: number;
   embalaje: number;
   updated_at?: string;
+  /** Config de precio/disponibilidad por moneda, tal cual llega del backend */
+  force_price?: ForcePriceMap;
+  /**
+   * Calculado en cliente (reducerGeneral, acción "ChangeCurrent") a partir
+   * de force_price y la moneda actualmente seleccionada. No viene del
+   * backend. true si esta variante no se vende en la moneda activa.
+   */
+  currencyDisabled?: boolean;
 }
 export interface CombosInterface {
   caja: string;
@@ -52,6 +79,7 @@ export interface CombosInterface {
 export interface Turno {
   id: number;
   open: boolean;
+
   apertura: string; // "HH:MM:SS"
   cierre: string; // "HH:MM:SS"
   es_24h: boolean;
@@ -59,7 +87,8 @@ export interface Turno {
 }
 
 export interface ScheduleInterface {
-  dia: DiaNombre;
+  dia: number;
+  nombre: DiaNombre;
   fecha: string; // "YYYY-MM-DD"
   turnos: Turno[];
 }
@@ -104,6 +133,7 @@ export interface Product {
   variants_count?: number;
   selected_variant: ProductVariant;
   info_sections?: InfoSections[];
+  Cant?: number;
 }
 
 export interface Current {
@@ -132,6 +162,8 @@ export interface Categoria {
   image?: string;
   id: string;
   subtienda: boolean;
+  /** true si la categoría es exclusiva para clientes Premium de la tienda */
+  premium: boolean;
 }
 
 export interface CodeDiscount {
@@ -185,10 +217,11 @@ export interface ComentTienda {
   data: DataComentTienda[];
 }
 export interface EditInterface {
-  grid: boolean;
-  square: boolean;
-  horizontal: boolean;
+  colorAutomatic: boolean;
+  category_hidden: boolean;
   minimalista: boolean;
+  view_news: boolean;
+  catalogLayout: string;
 }
 export interface RedesInterface {
   tipo: "insta" | "face" | "twitter" | "linkenid";
@@ -208,14 +241,24 @@ interface Blog {
   abstract: string;
   created_at: string;
 }
+export interface RegionInterface {
+  name: string;
+  image: string;
+  capital: string;
+  latitude: number;
+  longitude: number;
+  description: string;
+  region_code: string;
+  country_code: string;
+  country_name: string;
+}
 export interface AppState {
   // datos
   Editor?: string;
   CodePromo: boolean;
-  Provincia?: string;
-  UUID: string;
 
-  act_tf: boolean;
+  UUID: string;
+  region: RegionInterface;
   active: boolean;
   banner?: string;
   blogs: Blog[];
@@ -224,13 +267,12 @@ export interface AppState {
   cell?: number;
   color: string;
   codeDiscount: CodeDiscount[];
-  comentTienda: ComentTienda;
+  comentarios: ComentTienda;
   created_at: string;
   direccion?: string;
   domicilio: boolean;
   email?: string;
   history: string;
-  country: string;
   envios?: Sends[];
   font: string;
   horario?: ScheduleInterface[];
@@ -242,7 +284,7 @@ export interface AppState {
   login: boolean;
   marketing: boolean;
   limite: number;
-  moneda: Current[];
+  monedas: Current[];
   municipio?: string;
   name?: string;
   parrrafo?: string;
@@ -259,13 +301,22 @@ export interface AppState {
   top: boolean;
   productEnStock: string;
   visitas: number;
+  verified: boolean;
+  /** true si el usuario autenticado es cliente Premium activo de esta tienda (calculado por get_store_shell vía auth.uid()) */
+  isPremiumMember: boolean;
 
   afiliate: string | null;
 }
 
 // Estado inicial tipado a AppState
 export const initialState: AppState = {
-  edit: { grid: true, square: false, horizontal: false, minimalista: false },
+  edit: {
+    colorAutomatic: true,
+    category_hidden: true,
+    minimalista: false,
+    view_news: false,
+    catalogLayout: "classic",
+  },
   urlPoster: "",
   id: 0,
   blogs: [],
@@ -274,7 +325,7 @@ export const initialState: AppState = {
   products: [],
   categorias: [],
   codeDiscount: [],
-  comentTienda: {
+  comentarios: {
     porEstrellas: { "0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 },
     total: 0,
     promedio: 0,
@@ -285,9 +336,18 @@ export const initialState: AppState = {
   marketing: false,
   insta: "",
   history: "",
-  country: "",
+  region: {
+    name: "",
+    image: "",
+    capital: "",
+    latitude: 0,
+    longitude: 0,
+    description: "",
+    region_code: "",
+    country_code: "",
+    country_name: "",
+  },
   domicilio: false,
-  act_tf: false,
   tipo: "",
   reservas: false,
   Editor: "",
@@ -295,7 +355,8 @@ export const initialState: AppState = {
   limite: 0,
   horario: [
     {
-      dia: "Domingo",
+      dia: 0,
+      nombre: "Domingo",
       fecha: new Date().toISOString().split("T")[0], // "YYYY-MM-DD"
       turnos: [
         {
@@ -322,11 +383,13 @@ export const initialState: AppState = {
   email: "",
   local: false,
   municipio: "",
-  moneda: [],
+  monedas: [],
   afiliate: "",
   stocks: false,
   redes: [],
   top: false,
   contacto: [],
   visitas: 0,
+  verified: false,
+  isPremiumMember: false,
 };

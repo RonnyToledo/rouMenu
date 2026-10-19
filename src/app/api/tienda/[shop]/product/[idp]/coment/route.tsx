@@ -1,7 +1,7 @@
 // app/api/products/[specific]/comment/route.ts
 
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/core/supabase";
 
 // Define la forma esperada del comentario
 interface ComentarioPayload {
@@ -13,7 +13,7 @@ interface ComentarioPayload {
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: Promise<{ idp: string }> }
+  { params }: { params: Promise<{ idp: string }> },
 ) {
   const supabase = createClient();
   const { idp } = await params;
@@ -31,7 +31,7 @@ export async function POST(
   } catch (err) {
     return NextResponse.json(
       { message: err || "JSON inválido" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -46,7 +46,7 @@ export async function POST(
     console.error("[Supabase Insert Error]", error);
     return NextResponse.json(
       { message: error.message || "Error al insertar comentario" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 
@@ -56,6 +56,6 @@ export async function POST(
       message: "Comentario realizado",
       value: inserted, // normalmente un array con el nuevo registro
     },
-    { status: 201 }
+    { status: 201 },
   );
 }

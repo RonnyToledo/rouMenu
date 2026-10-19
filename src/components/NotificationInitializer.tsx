@@ -6,7 +6,7 @@
  * Este componente NO renderiza nada.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useNotifications } from "@/hooks/useNotifications";
 
 interface NotificationInitializerProps {
@@ -18,15 +18,15 @@ export function NotificationInitializer({
   autoRequestPermission = false,
   enableAutoMonitoring = true,
 }: NotificationInitializerProps) {
-  const [mounted, setMounted] = useState(false);
-  const { initialize, isSupported } = useNotifications({
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const { isSupported } = useNotifications({
     autoRequest: autoRequestPermission,
     enableCartMonitoring: enableAutoMonitoring,
   });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (!mounted) return;

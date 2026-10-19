@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import { Post } from "@/types/blog";
 
 interface GetPostsOptions {
@@ -16,6 +16,20 @@ interface GetPostsResult {
 }
 
 export const BlogService = {
+  async getPostBySlugForSite(
+    siteUUID: string,
+    slug: string,
+  ): Promise<{ post: Post | null; error: unknown | null }> {
+    const { data: post, error } = await supabase
+      .from("blogs")
+      .select("*, Sitios(name, tipo, Editor)")
+      .eq("ui_store", siteUUID)
+      .eq("slug", slug)
+      .maybeSingle();
+
+    return { post, error };
+  },
+
   async getPostsBySite(
     siteUUID: string,
     { page = 1, limit = 20 }: GetPostsOptions = {},

@@ -1,4 +1,5 @@
+import Decimal from "decimal.js";
+
 export function smartRound(n: number): number {
-  // placeholder — usa tu implementación
-  return Math.round(n * 100) / 100;
+  return new Decimal(n).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
 }

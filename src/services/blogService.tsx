@@ -1,8 +1,23 @@
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import { Post } from "@/types/blog";
 
 // Query base reutilizable
 const BASE_BLOG_QUERY = "*, Sitios(sitioweb, name, tipo, urlPoster)";
+
+async function getPublicStoreIds(now: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("Sitios")
+    .select("UUID")
+    .eq("active", true)
+    .or(`vence.is.null,vence.gt.${now}`);
+
+  if (error) {
+    console.error("Error fetching public stores:", error);
+    return [];
+  }
+
+  return (data ?? []).map((store) => store.UUID);
+}
 
 export class BlogService {
   /**
@@ -12,9 +27,16 @@ export class BlogService {
     limit?: number;
     offset?: number;
   }): Promise<{ posts: Post[]; error: Error | null }> {
+    const now = new Date().toISOString();
+    const storeIds = await getPublicStoreIds(now);
+    if (storeIds.length === 0) return { posts: [], error: null };
+
     let query = supabase
       .from("blogs")
       .select(BASE_BLOG_QUERY)
+      .eq("published", true)
+      .or(`publish_at.is.null,publish_at.lte.${now}`)
+      .in("ui_store", storeIds)
       .order("created_at", { ascending: false });
 
     if (options?.limit) {
@@ -24,7 +46,7 @@ export class BlogService {
     if (options?.offset) {
       query = query.range(
         options.offset,
-        options.offset + (options.limit || 10) - 1
+        options.offset + (options.limit || 10) - 1,
       );
     }
 
@@ -42,11 +64,18 @@ export class BlogService {
    * Obtiene un post por slug
    */
   static async getPostBySlug(
-    slug: string
+    slug: string,
   ): Promise<{ post: Post | null; error: Error | null }> {
+    const now = new Date().toISOString();
+    const storeIds = await getPublicStoreIds(now);
+    if (storeIds.length === 0) return { post: null, error: null };
+
     const { data, error } = await supabase
       .from("blogs")
       .select(BASE_BLOG_QUERY)
+      .eq("published", true)
+      .or(`publish_at.is.null,publish_at.lte.${now}`)
+      .in("ui_store", storeIds)
       .eq("slug", slug)
       .single();
 
@@ -62,11 +91,18 @@ export class BlogService {
    * Obtiene posts por sitio
    */
   static async getPostsBySite(
-    siteId: string
+    siteId: string,
   ): Promise<{ posts: Post[]; error: Error | null }> {
+    const now = new Date().toISOString();
+    const storeIds = await getPublicStoreIds(now);
+    if (!storeIds.includes(siteId)) return { posts: [], error: null };
+
     const { data, error } = await supabase
       .from("blogs")
       .select(BASE_BLOG_QUERY)
+      .eq("published", true)
+      .or(`publish_at.is.null,publish_at.lte.${now}`)
+      .in("ui_store", storeIds)
       .eq("ui_store", siteId)
       .order("created_at", { ascending: false });
 
@@ -82,13 +118,23 @@ export class BlogService {
    * Obtiene todos los slugs para generateStaticParams
    */
   static async getAllSlugs(): Promise<string[]> {
-    const { data, error } = await supabase.from("blogs").select("slug");
+    const now = new Date().toISOString();
+    const storeIds = await getPublicStoreIds(now);
+    if (storeIds.length === 0) return [];
+
+    const { data, error } = await supabase
+      .from("blogs")
+      .select("slug")
+      .eq("published", true)
+      .or(`publish_at.is.null,publish_at.lte.${now}`)
+      .in("ui_store", storeIds)
+      .not("slug", "is", null);
 
     if (error) {
       console.error("Error fetching slugs:", error);
       return [];
     }
 
-    return data?.map((post) => post.slug) || [];
+    return data?.map((post: { slug: string }) => post.slug) || [];
   }
 }

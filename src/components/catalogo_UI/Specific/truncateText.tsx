@@ -1,22 +1,27 @@
 "use client";
 
-import { useState, useLayoutEffect, useRef } from "react";
+import { useId, useState, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
+interface ExpandableTextProps {
+  text: string;
+  lines?: number;
+  className?: string; // clases del <p> (color, tamaño, etc.)
+  buttonClassName?: string; // clases del botón "Ver más" (útil sobre imágenes, ej. Hero)
+}
+
 export default function ExpandableText({
   text,
   className,
+  buttonClassName,
   lines = 5,
-}: {
-  text: string;
-  className?: string;
-  lines?: number;
-}) {
+}: ExpandableTextProps) {
   const [expanded, setExpanded] = useState(false);
   const [shouldClamp, setShouldClamp] = useState(false);
   const textRef = useRef<HTMLParagraphElement | null>(null);
+  const id = useId();
 
   useLayoutEffect(() => {
     const element = textRef.current;
@@ -25,13 +30,12 @@ export default function ExpandableText({
     const resizeObserver = new ResizeObserver(() => {
       const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
       const maxHeight = lineHeight * lines;
-      const actualHeight = element.scrollHeight;
-      setShouldClamp(actualHeight > maxHeight);
+      setShouldClamp(element.scrollHeight > maxHeight + 1);
     });
 
     resizeObserver.observe(element);
     return () => resizeObserver.disconnect();
-  }, [lines]);
+  }, [lines, text]); // re-mide si cambia el texto (store.history/parrrafo puede llegar async)
 
   function getLines(line: number) {
     const map: Record<number, string> = {
@@ -44,6 +48,8 @@ export default function ExpandableText({
     };
     return map[line] ?? "line-clamp-5";
   }
+
+  if (!text) return null;
 
   return (
     <div className="space-y-0">
@@ -60,6 +66,7 @@ export default function ExpandableText({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
+          id={id}
           className={cn(
             "whitespace-pre-line text-sm text-muted-foreground leading-relaxed",
             !expanded && shouldClamp ? getLines(lines) : "",
@@ -71,7 +78,6 @@ export default function ExpandableText({
         </motion.p>
       </motion.div>
 
-      {/* Botón — alineado con Button ghost/link del resto de la UI */}
       <AnimatePresence initial={false}>
         {shouldClamp && (
           <motion.div
@@ -86,10 +92,10 @@ export default function ExpandableText({
               size="sm"
               className={cn(
                 "p-0 h-auto text-xs font-medium text-primary hover:text-primary/80 hover:bg-transparent rounded-full",
-                className,
+                buttonClassName,
               )}
               onClick={() => setExpanded(!expanded)}
-              aria-controls="descripcion"
+              aria-controls={id}
               aria-expanded={expanded}
             >
               {expanded ? "Ver menos" : "Ver más"}

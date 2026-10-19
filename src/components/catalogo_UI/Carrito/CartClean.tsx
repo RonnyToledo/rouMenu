@@ -1,36 +1,42 @@
-import React from "react";
-import { ShoppingBag } from "lucide-react";
+"use client";
 
-export default function CartClean({ count }: { count: number }) {
+import { LoaderCircle, ShoppingBag } from "lucide-react";
+
+export function CartAddLoading({
+  label = "Agregando al carrito",
+  description = "Estamos preparando tu producto.",
+}: {
+  label?: string;
+  description?: string;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 px-4">
-      <div className="animate-bounce mb-8">
-        <div className="relative">
-          <ShoppingBag className="h-16 w-16 text-muted-foreground/30" />
-          <div className="absolute -top-1 -right-1 w-5 h-5 bg-secondary border border-border rounded-full flex items-center justify-center">
-            <span className="text-[10px] text-muted-foreground font-medium">
-              0
-            </span>
-          </div>
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white/95 p-4 text-slate-900 shadow-xl shadow-slate-950/10 backdrop-blur-sm"
+    >
+      <div className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-slate-950 text-white">
+        <ShoppingBag className="size-5" aria-hidden="true" />
+        <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-slate-500 text-white">
+          <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-slate-900">{label}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full w-2/5 animate-pulse rounded-full bg-slate-700" />
         </div>
       </div>
+      <span className="sr-only">Cargando</span>
+    </div>
+  );
+}
 
-      <h3 className="font-serif text-xl font-semibold text-foreground mb-2">
-        Tu carrito está vacío
-      </h3>
-      <p className="text-sm text-muted-foreground text-center mb-8 max-w-xs leading-relaxed">
-        Descubre nuestros productos y encuentra algo que te encante.
-      </p>
-
-      <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-secondary border border-border">
-        <div className="animate-spin h-3.5 w-3.5 border-2 border-muted-foreground border-t-transparent rounded-full" />
-        <span className="text-xs font-medium text-muted-foreground">
-          Redirigiendo...
-        </span>
-        <span className="text-base font-bold text-foreground animate-pulse">
-          {count >= 0 ? count : 0}
-        </span>
-      </div>
+export function CartAddLoadingOverlay() {
+  return (
+    <div className="fixed inset-x-4 bottom-1/2 right-1/2  sm:bottom-4 z-50 mx-auto w-full sm:inset-x-auto sm:right-6 sm:w-96">
+      <CartAddLoading />
     </div>
   );
 }

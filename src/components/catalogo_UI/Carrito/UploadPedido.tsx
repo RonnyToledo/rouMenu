@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import type { UploadCompraInterface } from "@/types/interfaces_Cart";
 
 interface PedidoItemMinimo {
@@ -39,7 +39,7 @@ function minimizarPedido(
             id: variant.id,
             label: variant.label,
             price: variant.price,
-            oldPrice: variant.oldPrice,
+            old_price: variant.old_price,
             stock: variant.stock,
             ...(variant.attributes
               ? {
@@ -102,9 +102,8 @@ export async function UploadPedido(dato: UploadCompraInterface) {
 
   const { data, error } = await supabase.rpc("create_order_event", params);
 
-  console.error("Error al subir pedido:", error, data);
-
   if (error) {
+    console.error("Error al subir pedido:", error);
     throw new Error(error.message);
   }
 

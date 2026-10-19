@@ -9,7 +9,7 @@ import {
   sendNotification,
   NotificationConfig,
   clearNotificationsByTag,
-} from "@/lib/notificationService";
+} from "@/lib/notifications/notificationService";
 import {
   startCartMonitoring,
   stopAllCartMonitoring,
@@ -22,9 +22,7 @@ interface UseNotificationsOptions {
 }
 
 export function useNotifications(options: UseNotificationsOptions = {}) {
-  const { autoRequest = true, enableCartMonitoring = true } = options;
-
-  const [isClient, setIsClient] = useState(false);
+  const { autoRequest = true } = options;
 
   const notificationStateRef = useRef({
     isSupported: false,
@@ -32,8 +30,16 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
     isInitialized: false,
   });
 
-  const [permissionState, setPermissionState] = useState(false);
-  const [supportedState, setSupportedState] = useState(false);
+  const [permissionState, setPermissionState] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      "Notification" in window && window.Notification.permission === "granted"
+    );
+  });
+  const [supportedState] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return isNotificationSupported();
+  });
 
   const cleanupFnsRef = useRef<Array<() => void>>([]);
 
@@ -140,11 +146,8 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
   }, []);
 
   useEffect(() => {
-    setIsClient(true);
-
-    const supported = isNotificationSupported();
+    const supported = supportedState;
     notificationStateRef.current.isSupported = supported;
-    setSupportedState(supported);
 
     if (!supported) {
       console.warn(
@@ -153,20 +156,19 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
       return;
     }
 
-    if (
-      "Notification" in window &&
-      window.Notification.permission === "granted"
-    ) {
+    if (permissionState) {
       notificationStateRef.current.isPermitted = true;
-      setPermissionState(true);
     }
 
-    initialize();
+    const timer = setTimeout(() => {
+      initialize();
+    }, 0);
 
     return () => {
+      clearTimeout(timer);
       cleanup();
     };
-  }, [initialize, cleanup]);
+  }, [initialize, cleanup, supportedState, permissionState]);
 
   return {
     initialize,

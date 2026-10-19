@@ -3,7 +3,7 @@
  * Elimina la suscripción de Web Push del usuario
  */
 
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/core/supabase";
 import { NextResponse } from "next/server";
 
 export async function POST() {

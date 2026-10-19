@@ -1,11 +1,12 @@
 import type { CompraInterface } from "@/types/interfaces_Cart";
 import { smartRound } from "@/functions/precios";
+import { formatAmount } from "@/lib/pricing/currency";
 import {
   discountLabel,
   getApplicableDiscount,
   getVariantBasePrice,
-} from "@/lib/discountUtils";
-import { buildCartTitle } from "@/lib/variantUtils";
+} from "@/lib/cart/discountUtils";
+import { buildCartTitle } from "@/lib/cart/variantUtils";
 
 type WhatsAppMessageOptions = {
   moneda: string;
@@ -55,7 +56,7 @@ export function buildWhatsAppOrderMessage(
 
     const unitPrice = producto.selected_variant?.price || 0;
     const packaging = producto.selected_variant?.embalaje || 0;
-    const lineSubtotal = ((unitPrice + packaging) * quantity).toFixed(2);
+    const lineSubtotal = formatAmount((unitPrice + packaging) * quantity);
     const activeDiscount = getApplicableDiscount(
       producto.selected_variant,
       quantity,
@@ -64,17 +65,19 @@ export function buildWhatsAppOrderMessage(
 
     lines.push(
       `${index + 1}. ${buildCartTitle(producto.title, producto.selected_variant)}`,
-      `   Cantidad: x${quantity} — Precio unitario: ${unitPrice.toFixed(2)} ${moneda}`,
+      `   Cantidad: x${quantity} — Precio unitario: ${formatAmount(unitPrice)} ${moneda}`,
     );
 
     if (activeDiscount) {
       lines.push(`   Descuento aplicado: ${discountLabel(activeDiscount)}`);
     } else if (baseUnitPrice > unitPrice) {
-      lines.push(`   Precio base: ${baseUnitPrice.toFixed(2)} ${moneda}`);
+      lines.push(`   Precio base: ${formatAmount(baseUnitPrice)} ${moneda}`);
     }
 
     if (packaging > 0) {
-      lines.push(`   Embalaje: ${packaging.toFixed(2)} ${moneda} por unidad`);
+      lines.push(
+        `   Embalaje: ${formatAmount(packaging)} ${moneda} por unidad`,
+      );
     }
 
     lines.push(`   Subtotal: ${lineSubtotal} ${moneda}`);
@@ -84,20 +87,20 @@ export function buildWhatsAppOrderMessage(
     `──────────────────────`,
     ``,
     `💰 *Resumen de Pago*`,
-    `• Subtotal: *${subtotal.toFixed(2)} ${moneda}*`,
+    `• Subtotal: *${formatAmount(subtotal)} ${moneda}*`,
   );
 
   if (order.code.discount > 0) {
-    lines.push(`• Descuento: *-${discountAmount.toFixed(2)} ${moneda}*`);
+    lines.push(`• Descuento: *-${formatAmount(discountAmount)} ${moneda}*`);
   }
   if (order.lugar !== "Local") {
     lines.push(
-      `• Costo de domicilio: $${smartRound(order.shipping).toFixed(2)}`,
+      `• Costo de domicilio: ${formatAmount(smartRound(order.shipping))} ${moneda}`,
     );
   }
 
   lines.push(
-    `• Total de la orden: *${total.toFixed(2)} ${moneda}*`,
+    `• Total de la orden: *${formatAmount(total)} ${moneda}*`,
     `• Moneda: ${order.moneda}`,
   );
 

@@ -13,7 +13,6 @@ const VISITAS_THRESHOLDS = {
 export default function HeroSelector() {
   const { store } = useContext(MyContext);
   const visitas = store?.visitas ?? 0;
-
   if (visitas >= VISITAS_THRESHOLDS.hero) return <CatalogHero />;
   if (visitas >= VISITAS_THRESHOLDS.premium) return <HeroPremium />;
   return <HeroGlobal />;

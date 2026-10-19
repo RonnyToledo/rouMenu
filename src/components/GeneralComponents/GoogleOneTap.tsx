@@ -1,21 +1,13 @@
 "use client";
 
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 
 type CredentialResponse = { credential: string };
 
 export default function GoogleOneTap() {
   const router = useRouter();
-  const supabase = createClient();
-  const hasSessionRef = useRef(false);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      hasSessionRef.current = !!session?.user;
-    });
-  }, [supabase.auth]);
 
   const handleCallback = useCallback(
     async (response: CredentialResponse) => {
@@ -29,51 +21,64 @@ export default function GoogleOneTap() {
       }
       router.refresh();
     },
-    [router, supabase],
+    [router],
   );
 
   useEffect(() => {
-    if (document.getElementById("google-gsi-script")) return;
+    let cancelled = false;
+    let script: HTMLScriptElement | null = null;
 
-    const script = document.createElement("script");
-    script.id = "google-gsi-script";
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-
-    script.onload = () => {
+    const initializeGoogle = () => {
       const google = window.google;
-      if (!google) {
-        return;
-      }
+      const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+      if (cancelled || !google || !clientId) return;
 
       // Si ya hay sesión activa, no mostrar el prompt
-      if (hasSessionRef.current) return;
-
       google.accounts.id.initialize({
-        client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!,
+        client_id: clientId,
         callback: handleCallback,
         auto_select: false,
         cancel_on_tap_outside: false,
+        itp_support: true,
       });
 
-      google.accounts.id.prompt(
-        (notification: google.accounts.id.PromptMomentNotification) => {
-          // El prompt nunca llegó a mostrarse (bloqueado, sin cuenta, etc.)
-          if (notification.isNotDisplayed?.()) {
-            return;
-          }
-          // Se mostró pero el usuario lo ignoró o cerró → abrir popover
-          if (
-            notification.isSkippedMoment?.() ||
-            notification.isDismissedMoment?.()
-          ) {
-          }
-        },
-      );
+      google.accounts.id.prompt();
     };
 
-    document.body.appendChild(script);
+    const initializeAfterSession = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (cancelled || session?.user) return;
+
+      const existingScript = document.getElementById("google-gsi-script");
+      if (existingScript) {
+        script = existingScript as HTMLScriptElement;
+        if (window.google) initializeGoogle();
+        else
+          existingScript.addEventListener("load", initializeGoogle, {
+            once: true,
+          });
+        return;
+      }
+
+      script = document.createElement("script");
+      script.id = "google-gsi-script";
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", initializeGoogle, { once: true });
+
+      document.body.appendChild(script);
+    };
+
+    initializeAfterSession();
+
+    return () => {
+      cancelled = true;
+      script?.removeEventListener("load", initializeGoogle);
+    };
   }, [handleCallback]);
 
   return null;

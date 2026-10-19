@@ -5,55 +5,67 @@ import {
   isOpenNow,
   estadoCierre,
   estadoApertura,
-  isOpen24Hours,
-  isOpen24HoursToday,
+  minutosParaCierre,
 } from "@/functions/time";
 import "@github/relative-time-element";
 
+const CIERRE_PROXIMO_MIN = 60; // avisa "Cierra…" solo dentro de esta ventana
+
 function useScheduleStatus(horario) {
   const abierto = useMemo(() => isOpenNow(horario), [horario]);
-  const es24x7 = useMemo(() => isOpen24Hours(horario), [horario]);
-  const es24hHoy = useMemo(() => isOpen24HoursToday(horario), [horario]);
   const cierre = useMemo(() => estadoCierre(horario), [horario]);
   const apertura = useMemo(() => estadoApertura(horario), [horario]);
-  return { abierto, es24x7, es24hHoy, cierre, apertura };
+  const minsCierre = useMemo(() => minutosParaCierre(horario), [horario]);
+  return { abierto, cierre, apertura, minsCierre };
 }
 
 export function StoreState({ schedule }) {
   const { abierto } = useScheduleStatus(schedule);
   return (
-    <div className="flex items-center gap-1">
-      <div
-        className={`size-2 rounded-full ${abierto ? "bg-green-500" : "bg-red-500"}`}
+    <div className="flex items-center gap-1.5">
+      <span
+        className={`size-1.5 rounded-full ring-2 ${
+          abierto
+            ? "bg-emerald-500 ring-emerald-500/20"
+            : "bg-rose-500 ring-rose-500/20"
+        }`}
         aria-hidden
       />
-      <span className="text-xs font-semibold text-on-surface dark:text-inverse-on-surface">
-        {abierto ? "Abierta" : "Cerrada"}
+      <span
+        className={`text-[11px] font-medium leading-none ${
+          abierto
+            ? "text-emerald-700 dark:text-emerald-400"
+            : "text-rose-700 dark:text-rose-400"
+        }`}
+      >
+        {abierto ? "Abierto" : "Cerrado"}
       </span>
     </div>
   );
 }
 
-export function NextChange({ schedule }) {
-  const { abierto, es24x7, es24hHoy, cierre, apertura } =
-    useScheduleStatus(schedule);
-
-  if (es24x7)
-    return (
-      <span className="text-[10px] font-semibold text-green-600 dark:text-green-400">
-        Abierta 24h · 7 días
+// Detalle secundario: separador "·" + texto discreto.
+// El estado ya dice "Abierto", así que aquí no se repite.
+function Detail({ children }) {
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap text-[11px] leading-none text-muted-foreground">
+      <span aria-hidden className="text-muted-foreground/40">
+        ·
       </span>
-    );
+      <span>{children}</span>
+    </span>
+  );
+}
+
+export function NextChange({ schedule }) {
+  const { abierto, cierre, apertura, minsCierre } = useScheduleStatus(schedule);
 
   if (abierto) {
-    if (es24hHoy || !cierre)
-      return (
-        <span className="text-[10px] font-semibold text-green-600 dark:text-green-400">
-          Abierto 24h hoy
-        </span>
-      );
+    const cierraPronto =
+      cierre && minsCierre !== null && minsCierre <= CIERRE_PROXIMO_MIN;
+    if (!cierraPronto) return null;
     return (
-      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+      <Detail>
         Cierra{" "}
         <relative-time
           datetime={cierre.toISOString()}
@@ -61,13 +73,13 @@ export function NextChange({ schedule }) {
           format="relative"
           lang="es"
         />
-      </span>
+      </Detail>
     );
   }
 
   if (!apertura) return null;
   return (
-    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+    <Detail>
       Abre{" "}
       <relative-time
         datetime={apertura.toISOString()}
@@ -75,6 +87,7 @@ export function NextChange({ schedule }) {
         format="relative"
         lang="es"
       />
-    </span>
+    </Detail>
   );
 }
+//este es el unico archivo q tiene q quedarse en javascript

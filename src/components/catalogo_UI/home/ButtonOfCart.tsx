@@ -8,7 +8,7 @@ import { Product } from "@/types/InitialStatus";
 import { FaRegTrashCan } from "react-icons/fa6";
 import { ScrollTo } from "@/functions/ScrollTo";
 import { cartKey } from "@/reducer/reducerGeneral";
-import { repriceVariantForQuantity } from "@/lib/discountUtils";
+import { repriceVariantForQuantity } from "@/lib/cart/discountUtils";
 import { cn } from "@/lib/utils";
 // Variantes de animación fuera del componente (se crean solo una vez)
 const slideVariants = {
@@ -51,17 +51,19 @@ export const ButtonOfCart = memo(function ButtonOfCart({
 
   const productCant = productInStore?.selected_variant?.Cant ?? 0;
   const productStock = product.selected_variant?.stock ?? 0;
+  const currencyDisabled = !!product.selected_variant?.currencyDisabled;
 
   const slideOpen = productCant > 0;
 
   const isDisabled = useMemo(
-    () => store.stocks && productCant >= productStock,
-    [store.stocks, productCant, productStock],
+    () => (store.stocks && productCant >= productStock) || currencyDisabled,
+    [store.stocks, productCant, productStock, currencyDisabled],
   );
 
   const isLastItem = productCant === 1;
 
   const handleIncrement = useCallback(() => {
+    if (currencyDisabled) return;
     ScrollTo(product.productId, 120);
     dispatchStore({
       type: "AddCart",
@@ -73,7 +75,7 @@ export const ButtonOfCart = memo(function ButtonOfCart({
         ),
       }),
     });
-  }, [dispatchStore, product, productCant]);
+  }, [dispatchStore, product, productCant, currencyDisabled]);
 
   const handleDecrement = useCallback(() => {
     const newCant = productCant - 1;
@@ -91,7 +93,7 @@ export const ButtonOfCart = memo(function ButtonOfCart({
 
   const containerClasses = useMemo(
     () =>
-      `absolute flex items-center justify-end rounded-md right-1 overflow-hidden z-1 ${
+      `absolute flex items-center justify-end rounded-full right-2 overflow-hidden z-1 ${
         variant === "default" ? "bg-primary" : ""
       }`,
     [variant],
@@ -112,7 +114,7 @@ export const ButtonOfCart = memo(function ButtonOfCart({
             <button
               type="button"
               className={cn(
-                "size-7 rounded-md flex items-center justify-center shrink-0",
+                "size-7 rounded-full flex items-center justify-center shrink-0",
                 "bg-primary text-white transition-colors duration-200",
                 "hover:bg-primary/90",
               )}
@@ -166,7 +168,7 @@ export const ButtonOfCart = memo(function ButtonOfCart({
         type="button"
         disabled={isDisabled}
         className={cn(
-          "size-7 rounded-md flex items-center justify-center shrink-0",
+          "size-7 rounded-full flex items-center justify-center shrink-0",
           "bg-primary text-white transition-colors duration-200",
           "hover:bg-primary/90",
         )}

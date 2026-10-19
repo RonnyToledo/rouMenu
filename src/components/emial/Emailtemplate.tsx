@@ -3,16 +3,16 @@ import type React from "react";
 interface EmailTemplateProps {
   name: string;
   email: string;
-  company: string;
-  phone: string;
+  reason: string;
+  subject: string;
   message: string;
 }
 
 export default function EmailTemplate({
   name,
   email,
-  company = "-",
-  phone = "-",
+  reason,
+  subject,
   message,
 }: EmailTemplateProps) {
   return (
@@ -45,15 +45,13 @@ export default function EmailTemplate({
             </div>
 
             <div style={styles.infoCard}>
-              <div style={styles.infoLabel}>Empresa</div>
-              <div style={styles.infoValue}>{company}</div>
+              <div style={styles.infoLabel}>Motivo</div>
+              <div style={styles.infoValue}>{reason}</div>
             </div>
 
             <div style={styles.infoCard}>
-              <div style={styles.infoLabel}>Teléfono</div>
-              <a href={`https://wa.me/${phone}`} style={styles.infoValue}>
-                {phone}
-              </a>
+              <div style={styles.infoLabel}>Asunto</div>
+              <div style={styles.infoValue}>{subject}</div>
             </div>
           </div>
 

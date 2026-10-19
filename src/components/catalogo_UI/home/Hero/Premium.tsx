@@ -5,6 +5,8 @@ import { MyContext } from "@/context/MyContext";
 import AppImage from "@/components/ui/AppImage";
 import { ScrollTo } from "@/functions/ScrollTo";
 import Link from "next/link";
+import { BannerApp, logoApp } from "@/lib/core/image";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 export default function HeroPremium() {
   const { store } = useContext(MyContext);
@@ -18,12 +20,11 @@ export default function HeroPremium() {
   }, []);
 
   const catalog = {
-    heroImage: store?.banner || "",
+    heroImage: store?.banner || BannerApp,
     heroAlt: store?.name || "Hero",
-    logo: store?.urlPoster || "",
+    logo: store?.urlPoster || logoApp,
     logoAlt: store?.name || "",
     badge: store?.tipo || "",
-    verified: store?.act_tf ?? false,
     seller: store?.email || "",
     name: store?.name || "",
     number: store?.cell || "",
@@ -32,20 +33,25 @@ export default function HeroPremium() {
     stats: [
       { value: store?.visitas ?? 0, unit: "", label: "Visitas" },
       {
-        value: store?.comentTienda?.promedio?.toFixed(1) ?? "—",
+        value: store?.comentarios?.promedio?.toFixed(1) ?? "—",
         unit: "★",
         label: "Valoración",
       },
-      { value: store?.comentTienda?.total ?? 0, unit: "", label: "Reseñas" },
+      { value: store?.comentarios?.total ?? 0, unit: "", label: "Reseñas" },
     ],
     products: store?.products?.length ?? 0,
     priceRange: (() => {
-      const prices = (store?.products || [])
-        .map((p) => p.selected_variant?.price)
-        .filter((price): price is number => typeof price === "number");
+      const prices = (store?.products || []).map((p) =>
+        Math.round(
+          ((p.selected_variant?.price || 0) *
+            (store?.monedas?.find((m) => m.id == p.default_moneda)?.valor ||
+              0)) /
+            (store?.monedas?.find((m) => m.defecto)?.valor || 0),
+        ),
+      );
       if (!prices.length) return "—";
       return `${Math.min(...prices)} – ${Math.max(...prices)} ${
-        store?.moneda?.find(
+        store?.monedas?.find(
           (m: { defecto: boolean; nombre: string }) => m.defecto,
         )?.nombre ?? ""
       }`;
@@ -56,17 +62,17 @@ export default function HeroPremium() {
     <div
       ref={heroRef}
       className="relative overflow-hidden"
-      style={{ minHeight: "100vh" }}
+      style={{ minHeight: "60vh" }}
     >
       {/* Hero background */}
       <div className="absolute inset-0">
         <AppImage
           src={catalog.heroImage}
           alt={catalog.heroAlt}
-          fill
-          className="object-cover"
-          sizes="100vw"
+          className="object-cover w-full h-full"
           priority
+          width={100}
+          height={100}
         />
         <div
           className="absolute inset-0"
@@ -95,21 +101,26 @@ export default function HeroPremium() {
       />
 
       {/* Hero content */}
-      <div className="relative z-10 flex flex-col justify-end min-h-screen pb-16 px-5 pt-16">
+      <div className="relative z-10 flex flex-col justify-end min-h-[60vh] pb-6 px-5 pt-6">
         <div className="max-w-7xl mx-auto w-full">
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-2">
             {/* Left: Logo + Info */}
             <div className="flex-1">
-              <h1
-                className="font-display font-bold leading-tight mb-2"
-                style={{
-                  fontSize: "clamp(2rem, 7vw, 5.5rem)",
-                  color: "#F5F0E8",
-                  textShadow: "0 4px 24px rgba(0,0,0,0.5)",
-                }}
-              >
-                {catalog.name}
-              </h1>
+              <div className="flex items-center justify-start gap-2">
+                <h1
+                  className="font-display truncate font-bold leading-tight "
+                  style={{
+                    fontSize: "clamp(2rem, 7vw, 5.5rem)",
+                    color: "#F5F0E8",
+                    textShadow: "0 4px 24px rgba(0,0,0,0.5)",
+                  }}
+                >
+                  {catalog.name}
+                </h1>
+                {store.verified ? (
+                  <RiVerifiedBadgeFill className="text-white size-5" />
+                ) : null}
+              </div>
 
               <p
                 className="text-xs font-light mb-4 max-w-lg line-clamp-5 leading-relaxed"
@@ -119,7 +130,7 @@ export default function HeroPremium() {
               </p>
 
               {/* Action buttons */}
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-shimmer inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold transition-all duration-300"
                   style={{

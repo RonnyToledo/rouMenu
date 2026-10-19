@@ -1,34 +1,37 @@
-import React from "react";
-import BlogPage from "@/components/blog/Explore_Blog";
-import { BlogService } from "@/services/blogService";
-import { Metadata } from "next";
-import { buildSiteMetadata } from "@/lib/siteMeta";
+import { PageHero, CTASection } from "@/components/home_UI/General/public-site";
+import { BlogExplorer } from "@/components/blog/BlogExplorer";
+import { getPosts } from "@/lib/store/blog-data";
+import { createPageMetadata } from "@/lib/seo/siteMeta";
 
-export async function generateMetadata(): Promise<Metadata> {
-  // Ejemplo para la home:
-  return await buildSiteMetadata({
-    pageTitle: "Blog",
-    description: "rouMenu — Catálogos digitales para tu negocio.",
-    image: "/og/home.png",
-    url: "https://roumenu.vercel.app",
-    path: "/", // opcional
-    locale: "es_ES",
-    language: "es-ES",
-    twitterHandle: "@roumenu",
-  });
-}
+export const revalidate = 600;
 
-export default async function Page() {
-  const { posts, error } = await BlogService.getAllPosts();
+export const metadata = createPageMetadata({
+  title: "Ideas para descubrir y hacer crecer negocios",
+  description:
+    "Lee historias, guías y novedades sobre negocios locales, tiendas, productos y servicios. Inspírate para descubrir lugares y hacer crecer tu negocio con RouMenu.",
+  path: "/blog",
+  keywords: ["blog de negocios", "comercio local", "ideas para emprender"],
+});
 
-  if (error) {
-    // Podrías retornar un componente de error personalizado
-    return (
-      <div className="container dark:bg-slate-900 mx-auto p-4">
-        <p className="text-red-500">Error al cargar los posts</p>
-      </div>
-    );
-  }
+export default async function BlogPage() {
+  const { posts, hasMore, nextOffset } = await getPosts();
 
-  return <BlogPage posts={posts} global={true} />;
+  return (
+    <main>
+      <PageHero
+        eyebrow="El journal de RouMenu"
+        title="Ideas, historias y recursos"
+        description="Descubre contenido para conocer nuevos lugares, negocios y oportunidades."
+      />
+
+      <BlogExplorer posts={posts} hasMore={hasMore} nextOffset={nextOffset} />
+
+      <CTASection
+        title="Una mejor forma de encontrar lo que necesitas."
+        description="Explora RouMenu y descubre qué hay cerca de ti."
+        button="Explorar RouMenu"
+        href="/lugares"
+      />
+    </main>
+  );
 }

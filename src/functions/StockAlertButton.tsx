@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BellIcon, BellRingIcon, CheckIcon } from "lucide-react";
 import { sileo } from "sileo";
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/core/supabase";
 import { useAuth } from "@/context/AppContext";
 import {
   Popover,

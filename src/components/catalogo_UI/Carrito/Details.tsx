@@ -9,6 +9,7 @@ import { MapPin, User, MessageSquare, Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import style from "./style.module.css";
 import { smartRound } from "@/functions/precios";
+import { formatAmount } from "@/lib/pricing/currency";
 import { Sends } from "@/types/InitialStatus";
 
 export type Props = {
@@ -75,7 +76,7 @@ export default function Details({ compra, setCompra }: Props) {
         <div className="space-y-1.5">
           {[
             ...(store.local || store.envios?.length == 0
-              ? [{ lugar: "Local", precio: 0 } as Sends]
+              ? [{ lugar: "Take Away", precio: 0 } as Sends]
               : []),
             ...(store.envios ?? []),
           ].map((obj, index) => {
@@ -113,8 +114,8 @@ export default function Details({ compra, setCompra }: Props) {
                     {obj.lugar}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {smartRound(obj.precio).toFixed(2)}{" "}
-                    {store.moneda.find((m) => m.defecto)?.nombre || ""}
+                    {formatAmount(smartRound(obj.precio))}{" "}
+                    {store.monedas.find((m) => m.defecto)?.nombre || ""}
                   </p>
                 </div>
               </button>

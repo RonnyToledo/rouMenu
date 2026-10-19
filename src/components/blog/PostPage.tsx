@@ -1,137 +1,193 @@
-"use client";
 import Image from "next/image";
-import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Post } from "@/types/blog";
-import { logoApp } from "@/lib/image";
+import type { Post } from "@/types/blog";
+import type { NavPost } from "@/lib/store/blog-data";
+import { logoApp } from "@/lib/core/image";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
+
 import { TableOfContents } from "./TableOfContents";
-import { useRouter } from "next/navigation";
 import { HTMLPreviewWithLinkPreviews } from "./link-preview";
 
-// Utilidades movidas fuera del componente para mejor rendimiento
-function extractHeadings(
-  html: string,
-): { id: string; text: string; level: number }[] {
-  const headings: { id: string; text: string; level: number }[] = [];
-  const regex = /<h([2-3])>(.*?)<\/h\1>/g;
-  let match;
+const slugify = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // elimina acentos
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+const plain = (h: string) => h.replace(/<[^>]*>/g, "");
+const HEADING = /<h([2-3])([^>]*)>([\s\S]*?)<\/h\1>/g;
 
-  while ((match = regex.exec(html)) !== null) {
-    const level = Number.parseInt(match[1]);
-    const text = match[2].replace(/<[^>]*>/g, "");
-    const id = text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "") // Elimina acentos
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    headings.push({ id, text, level });
-  }
-
-  return headings;
+function extractHeadings(html: string) {
+  return [...html.matchAll(HEADING)].map((m) => ({
+    level: Number(m[1]),
+    text: plain(m[3]),
+    id: slugify(plain(m[3])),
+  }));
 }
 
-function addIdsToHeadings(html: string): string {
-  return html.replace(/<h([2-3])>(.*?)<\/h\1>/g, (match, level, content) => {
-    const text = content.replace(/<[^>]*>/g, "");
-    const id = text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    return `<h${level} id="${id}">${content}</h${level}>`;
-  });
+function addIdsToHeadings(html: string) {
+  return html.replace(
+    HEADING,
+    (_m, level, attrs, content) =>
+      `<h${level}${attrs} id="${slugify(plain(content))}">${content}</h${level}>`,
+  );
+}
+
+function NavCard({
+  post,
+  dir,
+  basePath,
+}: {
+  post: NonNullable<NavPost>;
+  dir: "prev" | "next";
+  basePath: string;
+}) {
+  return (
+    <Link
+      href={`${basePath}/${post.slug}`}
+      className={`group flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-lg hover:shadow-slate-900/5 ${dir === "next" ? "items-end text-right sm:col-start-2" : ""}`}
+    >
+      <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-slate-400">
+        {dir === "prev" && (
+          <ArrowLeft className="size-3.5 transition group-hover:-translate-x-1" />
+        )}
+        {dir === "prev" ? "Anterior" : "Siguiente"}
+        {dir === "next" && (
+          <ArrowRight className="size-3.5 transition group-hover:translate-x-1" />
+        )}
+      </span>
+      <span className="line-clamp-2 font-semibold text-slate-950">
+        {post.title}
+      </span>
+      {post.abstract && (
+        <span className="line-clamp-2 text-sm text-slate-600">
+          {post.abstract}
+        </span>
+      )}
+    </Link>
+  );
 }
 
 interface PostPageProps {
   post: Post;
+  nav: { prev: NavPost; next: NavPost; isBook: boolean };
+  basePath?: string;
+  withNavOffset?: boolean;
 }
-
-export default function PostPage({ post }: PostPageProps) {
-  const router = useRouter();
+export default function PostPage({
+  post,
+  nav,
+  basePath = "/blog",
+  withNavOffset = false,
+}: PostPageProps) {
   const headings = extractHeadings(post.description);
   const formattedDate = new Date(post.created_at).toLocaleDateString("es-ES", {
     year: "numeric",
     month: "short",
     day: "numeric",
   });
+  const storeName = post.Sitios?.name ?? "";
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="h-16"></div>
-
-      <article className="container dark:bg-slate-900 mx-auto px-4 py-2">
-        {/* Featured Image */}
-
-        <div className="max-w-3xl mx-auto mb-8">
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-muted">
+    <div className="min-h-screen bg-white">
+      {withNavOffset && <div className="h-16" />}
+      <article className="mx-auto px-5 py-10 lg:px-8">
+        <div className="mx-auto mb-10 max-w-3xl">
+          <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-100">
             <Image
               src={post.image || logoApp}
               alt={post.title || ""}
               fill
+              sizes="(min-width:768px) 768px, 100vw"
               className="object-cover"
               priority
             />
           </div>
         </div>
 
-        <header className="max-w-3xl mx-auto mb-8 text-center">
-          <Badge variant="secondary" className="mb-4">
+        <header className="mx-auto mb-10 max-w-3xl text-center">
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-slate-500">
             Artículo
-          </Badge>
-          <h1 className="text-4xl  font-bold tracking-tight text-balance mb-6">
+          </p>
+          <h1 className="mt-4 text-balance text-4xl font-semibold tracking-[-.045em] text-slate-950 sm:text-5xl">
             {post.title}
           </h1>
 
-          <div className="flex items-center justify-center gap-3 text-sm">
-            <Avatar className="h-10 w-10">
+          <div className="mt-6 flex items-center justify-center gap-3 text-sm">
+            <Avatar className="size-10">
               <AvatarImage
-                src={post.Sitios.urlPoster || logoApp}
-                alt={post.Sitios.name}
+                src={post.Sitios?.urlPoster || logoApp}
+                alt={storeName}
               />
               <AvatarFallback>
-                {post.Sitios.name.substring(0, 2).toUpperCase()}
+                {storeName.substring(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col items-start">
-              <span className="font-medium text-foreground">
-                {post.Sitios.name}
+              <span className="flex items-center gap-1 font-semibold text-slate-900">
+                {storeName}
+                {post.Sitios?.verified && (
+                  <RiVerifiedBadgeFill
+                    aria-label="Negocio verificado"
+                    className="text-blue-500"
+                  />
+                )}
               </span>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <time dateTime={post.created_at}>{formattedDate}</time>
-              </div>
+              <time dateTime={post.created_at} className="text-slate-500">
+                {formattedDate}
+              </time>
             </div>
           </div>
         </header>
 
         {post.abstract ? (
-          <div className="max-w-3xl mx-auto mb-8">
-            <p className="text-lg text-muted-foreground leading-relaxed line-clamp-10">
+          <div className="mx-auto mb-8 max-w-3xl">
+            <p className="line-clamp-10 text-lg leading-8 text-slate-600">
               {post.abstract}
             </p>
           </div>
         ) : null}
 
-        <div className="max-w-3xl mx-auto">
+        <div className="mx-auto max-w-3xl">
           <TableOfContents headings={headings} />
         </div>
 
-        <div className="max-w-3xl mx-auto">
+        <div className="mx-auto max-w-3xl">
           <HTMLPreviewWithLinkPreviews
             html={addIdsToHeadings(post.description)}
           />
         </div>
 
-        {/* Footer */}
-        <footer className="max-w-3xl mx-auto mt-16 pt-8 border-t">
-          <div className="flex justify-center">
-            <Button variant="outline" onClick={() => router.back()}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
+        <footer className="mx-auto mt-16 max-w-3xl border-t border-slate-200 pt-8">
+          {(nav.prev || nav.next) && (
+            <>
+              {!nav.isBook && (
+                <p className="mb-4 text-xs font-bold uppercase tracking-[.18em] text-slate-400">
+                  Sigue leyendo
+                </p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {nav.prev && (
+                  <NavCard post={nav.prev} dir="prev" basePath={basePath} />
+                )}
+                {nav.next && (
+                  <NavCard post={nav.next} dir="next" basePath={basePath} />
+                )}
+              </div>
+            </>
+          )}
+
+          <div className="mt-10 flex justify-center">
+            <Link
+              href={basePath}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-500 hover:text-slate-950"
+            >
+              <ArrowLeft className="size-4" />
               Ver todos los posts
-            </Button>
+            </Link>
           </div>
         </footer>
       </article>

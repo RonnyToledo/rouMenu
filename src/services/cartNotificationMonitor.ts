@@ -7,11 +7,11 @@
  * (ver usePushNotifications.ts + /api/subscribe-push + cron en el servidor).
  */
 
-import { loadCartFromIDB } from "@/lib/indexedDBCart";
+import { loadCartFromIDB } from "@/lib/cart/indexedDBCart";
 import {
   notifyPendingOrder,
   clearNotificationsByTag,
-} from "@/lib/notificationService";
+} from "@/lib/notifications/notificationService";
 
 interface CartMonitorConfig {
   shopKey: string;

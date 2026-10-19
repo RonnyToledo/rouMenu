@@ -1,6 +1,6 @@
 // app/api/find/route.ts
 import { NextResponse } from "next/server";
-import { findItemUrlByName } from "@/lib/items";
+import { findItemUrlByName } from "@/lib/content/items";
 
 export async function GET(req: Request) {
   try {

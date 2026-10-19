@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { useAuth } from "@/context/AppContext";
-import { logoUser } from "@/lib/image";
+import { logoUser } from "@/lib/core/image";
 import Image from "next/image";
 
 export function ProfileHeader() {

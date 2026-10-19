@@ -3,10 +3,34 @@ import { CookieOptions, createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
+const SAFE_ORIGINS = [
+  "http://localhost:3000",
+  "https://roumenu.vercel.app",
+  "https://www.roumenu.vercel.app",
+];
+
+function isSafeRedirect(value: string | null | undefined) {
+  if (!value || value.startsWith("//")) return "/dashboard";
+
+  if (value.startsWith("/")) {
+    return value;
+  }
+
+  try {
+    const url = new URL(value);
+    const isAllowedOrigin = SAFE_ORIGINS.includes(url.origin);
+    return isAllowedOrigin ? url.pathname + url.search : "/dashboard";
+  } catch {
+    return "/dashboard";
+  }
+}
+
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const redirectTo = requestUrl.searchParams.get("redirectTo") || "/dashboard";
+  const redirectTo = isSafeRedirect(
+    requestUrl.searchParams.get("redirectTo") || "/dashboard",
+  );
 
   if (code) {
     const cookieStore = cookies();
@@ -37,14 +61,12 @@ export async function GET(request: NextRequest) {
             }
           },
         },
-      }
+      },
     );
 
     await supabase.auth.exchangeCodeForSession(code);
   }
 
-  // Si es un popup (detectamos por window.opener en el cliente)
-  // Redirigir a una página que cierre el popup
   const successUrl = new URL("/auth/success", request.url);
   successUrl.searchParams.set("redirectTo", redirectTo);
 

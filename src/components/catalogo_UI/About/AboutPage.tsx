@@ -4,8 +4,8 @@ import { MapPin, Mail, Tag, Phone, Info } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
 import Image from "next/image";
 import React, { useContext, useState, useMemo, useCallback, memo } from "react";
-import { logoAdmin } from "@/lib/image";
-import { Map, Marker } from "pigeon-maps";
+import { logoAdmin } from "@/lib/core/image";
+import StoreMap from "@/components/map/StoreMap";
 import Link from "next/link";
 import { Star, ChevronRight, Clock } from "lucide-react";
 import { ScheduleInterface } from "@/types/InitialStatus";
@@ -13,9 +13,22 @@ import { Separator } from "@/components/ui/separator";
 import { format } from "@formkit/tempo";
 import PreviewRatingGeneral from "../General/PreviewRatingGeneral";
 import { useAuth } from "@/context/AppContext";
-import { IconSelect, SelectUser } from "../General/Footer";
 import HeroGlobal from "../home/Hero/HeroGlobal";
+import { socialHandleLabel, ContactIcon } from "@/lib/content/contactLinks";
+import ExpandableText from "../Specific/truncateText";
 
+const EYEBROW =
+  "text-[11px] font-medium uppercase tracking-widest text-muted-foreground";
+const CARD = "bg-card border border-border rounded-2xl p-4 shadow-sm";
+const WEEK = [
+  "lunes",
+  "martes",
+  "miércoles",
+  "jueves",
+  "viernes",
+  "sábado",
+  "domingo",
+];
 export default function AboutPage() {
   const { store } = useContext(MyContext);
   const { requireAuth } = useAuth();
@@ -42,29 +55,31 @@ export default function AboutPage() {
     [store.horario],
   );
 
-  const mapCenter = useMemo(
-    () =>
-      store.ubicacion?.latitude && store.ubicacion?.longitude
-        ? ([store.ubicacion.latitude, store.ubicacion.longitude] as [
-            number,
-            number,
-          ])
-        : null,
-    [store.ubicacion],
-  );
-
+  const mapCenter = useMemo(() => {
+    const location = store.ubicacion;
+    if (
+      !location ||
+      !Number.isFinite(location.latitude) ||
+      !Number.isFinite(location.longitude)
+    ) {
+      return null;
+    }
+    return [location.latitude, location.longitude] as [number, number];
+  }, [store.ubicacion]);
   const activeStar = ratingHover || ratingSelect;
 
   return (
     <div className="min-h-screen bg-background transition-colors duration-300">
       {/* ── HERO ── */}
-      <HeroGlobal expand />
+      <div className="">
+        <HeroGlobal />
+      </div>
 
       {/* ── INFO CARDS ── */}
-      <section className="px-6 pb-10 space-y-3">
+      <section className="px-4 pb-10 space-y-3">
         {/* Store name */}
         <LabeledCard
-          icon={<Info className="w-4 h-4 text-muted-foreground mt-0.5" />}
+          icon={<Info />}
           label="Nombre de la tienda"
           value={store.name}
         />
@@ -72,7 +87,7 @@ export default function AboutPage() {
         {/* History */}
         {store.history && (
           <LabeledCard
-            icon={<Info className="w-4 h-4 text-muted-foreground mt-0.5" />}
+            icon={<Info />}
             label="Sobre nosotros"
             value={store.history}
             clamp
@@ -81,24 +96,25 @@ export default function AboutPage() {
 
         {/* Map */}
         {mapCenter && (
-          <div className="bg-background border border-border rounded-xl p-5 shadow-sm">
+          <div className={CARD}>
             <div className="flex items-start gap-3">
-              <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
-              <div className="flex-1 space-y-2">
+              <IconCircle>
+                <MapPin />
+              </IconCircle>
+              <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+                <p className={EYEBROW}>Ubicación</p>
                 <div className="rounded-xl overflow-hidden">
-                  <Map
+                  <StoreMap
+                    latitude={mapCenter[0]}
+                    longitude={mapCenter[1]}
                     height={220}
-                    defaultCenter={mapCenter}
-                    mouseEvents={false}
-                    touchEvents={false}
-                    defaultZoom={15}
-                  >
-                    <Marker width={50} anchor={mapCenter} />
-                  </Map>
+                  />
                 </div>
                 <p className="text-sm text-foreground">{store?.direccion}</p>
                 <p className="text-xs text-muted-foreground">
-                  {store.municipio}, {store.Provincia}
+                  {store.municipio}
+                  {store.region.name && store.municipio ? ", " : ""}
+                  {store.region.name}
                 </p>
               </div>
             </div>
@@ -106,17 +122,17 @@ export default function AboutPage() {
         )}
 
         {/* Schedule */}
-        <div className="bg-background border border-border rounded-xl p-5 shadow-sm">
+        <div className={CARD}>
           <div className="flex items-start gap-3">
-            <Clock className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
-            <div className="flex-1">
+            <IconCircle>
+              <Clock />
+            </IconCircle>
+            <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+              <p className={EYEBROW}>Horario comercial</p>
               <HorariosComponent
                 groupedHorarios={groupedHorarios}
                 horario={store.horario || []}
               />
-              <p className="text-xs text-muted-foreground mt-2">
-                Horario comercial
-              </p>
             </div>
           </div>
         </div>
@@ -124,7 +140,7 @@ export default function AboutPage() {
         {/* Email */}
         {store.email && (
           <LabeledCard
-            icon={<Mail className="w-4 h-4 text-muted-foreground mt-0.5" />}
+            icon={<Mail />}
             label="Correo electrónico"
             value={store.email}
             isLink={`mailto:${store.email}`}
@@ -133,7 +149,7 @@ export default function AboutPage() {
 
         {/* Phone */}
         <LabeledCard
-          icon={<Phone className="w-4 h-4 text-muted-foreground mt-0.5" />}
+          icon={<Phone />}
           label="Número de teléfono"
           value={`+${store.cell}`}
           isLink={`tel:+${store.cell}`}
@@ -141,31 +157,27 @@ export default function AboutPage() {
 
         {/* Category */}
         {store.tipo && (
-          <LabeledCard
-            icon={<Tag className="w-4 h-4 text-muted-foreground mt-0.5" />}
-            label="Categoría"
-            value={store.tipo}
-          />
+          <LabeledCard icon={<Tag />} label="Categoría" value={store.tipo} />
         )}
       </section>
 
       {/* ── REVIEWS ── */}
-      <section className="px-6 py-12 bg-secondary/30">
+      <section className="px-4 py-12 bg-secondary/30">
         {/* Header */}
         <div className="mb-10 text-center">
-          <h3 className="font-serif text-2xl mb-2 text-foreground">
+          <h3 className="text-2xl font-semibold tracking-tight mb-2 text-foreground">
             Experiencias de Clientes
           </h3>
           <div className="flex items-center justify-center gap-1.5 mb-1">
             <span className="font-semibold text-amber-500">
-              {store.comentTienda.promedio.toFixed(1)}
+              {store.comentarios.promedio.toFixed(1)}
             </span>
             <div className="flex gap-0.5">
               {[1, 2, 3, 4, 5].map((s) => (
                 <Star
                   key={s}
                   className={`w-4 h-4 ${
-                    s <= Math.round(store.comentTienda.promedio)
+                    s <= Math.round(store.comentarios.promedio)
                       ? "fill-amber-400 text-amber-400"
                       : "text-muted-foreground/30"
                   }`}
@@ -174,17 +186,14 @@ export default function AboutPage() {
             </div>
           </div>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Basado en {store.comentTienda.total} reseñas
+            Basado en {store.comentarios.total} reseñas
           </p>
         </div>
 
         {/* Review list */}
         <div className="space-y-4 mb-8">
-          {store.comentTienda.data.map((review) => (
-            <div
-              key={review.id}
-              className="bg-background border border-border rounded-xl p-5 shadow-sm"
-            >
+          {store.comentarios.data.map((review) => (
+            <div key={review.id} className={CARD}>
               <div className="flex justify-between items-start mb-2">
                 <div>
                   <p className="font-medium text-sm text-foreground">
@@ -219,7 +228,7 @@ export default function AboutPage() {
         {/* Ver todas */}
         <Link
           href={`/t/${store.sitioweb}/about/ratings`}
-          className="w-full py-4 border border-border rounded-xl text-xs font-medium uppercase tracking-widest hover:bg-background transition-colors flex items-center justify-center gap-2 text-foreground"
+          className="w-full h-11 border border-border rounded-full bg-card shadow-sm text-xs font-medium uppercase tracking-widest hover:bg-accent/60 transition-colors flex items-center justify-center gap-2 text-foreground"
         >
           Ver todas las reseñas
           <ChevronRight className="w-4 h-4" />
@@ -237,7 +246,7 @@ export default function AboutPage() {
                 onClick={() => handleStarClick(starValue)}
                 onMouseEnter={() => setRatingHover(starValue)}
                 onMouseLeave={() => setRatingHover(0)}
-                className="w-10 h-10 rounded-full border border-border bg-background flex items-center justify-center hover:bg-primary/10 transition-colors"
+                className="size-11 rounded-full border border-border bg-card flex items-center justify-center hover:bg-accent/60 transition-colors"
                 type="button"
               >
                 <Star
@@ -255,18 +264,18 @@ export default function AboutPage() {
 
       {/* ── REDES SOCIALES ── */}
       {store.redes.length > 0 && (
-        <section className="px-6 py-10">
-          <h3 className="font-serif text-2xl mb-6 text-foreground">
+        <section className="px-4 py-10">
+          <h3 className="text-2xl font-semibold tracking-tight mb-6 text-foreground">
             Redes Sociales
           </h3>
           <div className="space-y-3">
             {store.redes.map((red, idx) => (
               <div
                 key={idx}
-                className="bg-secondary/50 border border-border rounded-xl p-4 flex items-center gap-3"
+                className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3"
               >
                 <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
-                  <IconSelect
+                  <ContactIcon
                     iconName={red.tipo}
                     className="w-4 h-4 text-muted-foreground"
                   />
@@ -277,7 +286,7 @@ export default function AboutPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {SelectUser(red.tipo, red.user)}
+                  {socialHandleLabel(red.tipo, red.user)}
                 </Link>
               </div>
             ))}
@@ -286,8 +295,8 @@ export default function AboutPage() {
       )}
 
       {/* ── CONTACTO ── */}
-      <section className="px-6 py-10">
-        <h3 className="font-serif text-2xl mb-6 text-foreground">
+      <section className="px-4 py-10">
+        <h3 className="text-2xl font-semibold tracking-tight mb-6 text-foreground">
           Información de Contacto
         </h3>
 
@@ -296,7 +305,7 @@ export default function AboutPage() {
           <ContactRow
             icon={<MapPin className="w-5 h-5 opacity-60" />}
             label="Ubicación & Servicios"
-            value={`${store.municipio}, ${store.Provincia}. Envíos a domicilio disponibles.`}
+            value={`${store.municipio}, ${store.region.name}. Envíos a domicilio disponibles.`}
           />
 
           {/* Teléfono */}
@@ -322,7 +331,7 @@ export default function AboutPage() {
       <Separator className="bg-border" />
 
       {/* ── FOOTER ── */}
-      <footer className="py-12 px-6 text-center bg-background border-t border-border">
+      <footer className="py-12 px-4 text-center bg-background border-t border-border">
         <div className="mb-6 flex justify-center">
           <div className="w-12 h-12 bg-foreground text-background rounded-lg flex items-center justify-center font-serif text-xl italic">
             {(store.name || "SP").slice(0, 2).toUpperCase()}
@@ -366,6 +375,14 @@ export default function AboutPage() {
 
 /* ── Sub-components ── */
 
+function IconCircle({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-background text-muted-foreground [&_svg]:m-0 [&_svg]:size-4">
+      {children}
+    </span>
+  );
+}
+
 const LabeledCard = memo(function LabeledCard({
   icon,
   label,
@@ -381,25 +398,27 @@ const LabeledCard = memo(function LabeledCard({
 }) {
   if (!value) return null;
   return (
-    <div className="bg-background border border-border rounded-xl p-5 shadow-sm">
+    <div className={CARD}>
       <div className="flex items-start gap-3">
-        <div className="shrink-0">{icon}</div>
-        <div className="flex-1">
+        <IconCircle>{icon}</IconCircle>
+        <div className="min-w-0 flex-1 space-y-1 pt-0.5">
+          <p className={EYEBROW}>{label}</p>
           {isLink ? (
             <a
               href={isLink}
-              className={`text-sm text-primary hover:opacity-75 transition-opacity ${clamp ? "line-clamp-3" : ""}`}
+              className="block text-sm text-primary hover:opacity-75 transition-opacity"
             >
               {value}
             </a>
+          ) : clamp ? (
+            <ExpandableText
+              text={value}
+              lines={3}
+              className="text-sm text-foreground"
+            />
           ) : (
-            <p
-              className={`text-sm text-foreground ${clamp ? "line-clamp-3" : ""}`}
-            >
-              {value}
-            </p>
+            <p className="text-sm text-foreground">{value}</p>
           )}
-          <p className="text-xs text-muted-foreground mt-1">{label}</p>
         </div>
       </div>
     </div>
@@ -465,28 +484,38 @@ function normalizarTurno(turno: TurnoHorario) {
   return `${ap}-${ci}-${turno.cruza_medianoche ? 1 : 0}`;
 }
 
+const diaIndex = (nombre: string) => {
+  const i = WEEK.indexOf(nombre.toLowerCase().trim());
+  return i === -1 ? 99 : i; // desconocidos al final, sort estable
+};
+
 function agruparHorarios(horarios: ScheduleInterface[]): HorarioGroup[] {
   if (!horarios?.length) return [];
+
+  const ordenados = [...horarios].sort(
+    (a, b) => diaIndex(a.nombre) - diaIndex(b.nombre),
+  );
+
   const groups: HorarioGroup[] = [];
   let current: HorarioGroup | null = null;
   let currentKey = "";
 
-  for (const dia of horarios) {
+  for (const dia of ordenados) {
     const turnos = (dia.turnos ?? []).filter((t) => t.open);
     const key =
       turnos.length === 0 ? "closed" : turnos.map(normalizarTurno).join("|");
 
     if (current && key === currentKey) {
-      current.dias.push(dia.dia);
+      current.dias.push(dia.nombre);
     } else {
       if (current) groups.push(current);
-      current = { dias: [dia.dia], turnos };
+      current = { dias: [dia.nombre], turnos };
       currentKey = key;
     }
   }
 
   if (current) groups.push(current);
-  return groups;
+  return groups; // sin console.log ni sort aquí
 }
 
 function formatearDias(dias: string[]): string {

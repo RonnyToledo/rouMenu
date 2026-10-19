@@ -10,7 +10,7 @@ import {
   buildContactUrl,
   contactDisplayLabel,
   socialHandleLabel,
-} from "@/lib/contactLinks";
+} from "@/lib/content/contactLinks";
 
 export function CatalogFooter() {
   const { store } = useContext(MyContext);
@@ -90,14 +90,28 @@ export function CatalogFooter() {
             © {new Date().getFullYear()} {store?.name}. Todos los derechos
             reservados.
           </p>
+          <div className="mt-2 flex justify-center gap-4">
+            <Link
+              href="/privacidad"
+              className="text-white/70 underline-offset-2 hover:text-white hover:underline"
+            >
+              Privacidad
+            </Link>
+            <Link
+              href="/terminos"
+              className="text-white/70 underline-offset-2 hover:text-white hover:underline"
+            >
+              Términos y condiciones
+            </Link>
+          </div>
           <p className="mt-0.5">
             Diseñado por{" "}
-            <a
+            <Link
               className="text-white/80 hover:text-white transition-colors underline"
-              href="#"
+              href="/"
             >
               rou-dev
-            </a>
+            </Link>
           </p>
         </div>
       </div>

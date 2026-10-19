@@ -37,7 +37,7 @@ function useTestimonialCard() {
   const context = React.useContext(TestimonialCardContext);
   if (!context)
     throw new Error(
-      "useTestimonialCard must be used within a <TestimonialCard />"
+      "useTestimonialCard must be used within a <TestimonialCard />",
     );
   return context;
 }
@@ -77,7 +77,7 @@ function TestimonialCard({
         scrollNext();
       }
     },
-    [scrollPrev, scrollNext]
+    [scrollPrev, scrollNext],
   );
 
   React.useEffect(() => {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/core/supabase";
 import type { NextRequest } from "next/server";
 
 // Tipamos el comentario si tienes una interfaz (opcional pero recomendado)
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { message: err || "JSON inválido" },
-      { status: 400 }
+      { status: 400 },
     );
   }
   const { data: tienda, error } = await supabase

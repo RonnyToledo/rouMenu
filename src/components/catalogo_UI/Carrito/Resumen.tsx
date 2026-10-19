@@ -6,6 +6,7 @@ import { Truck } from "lucide-react";
 import { CompraInterface } from "@/types/interfaces_Cart";
 import { GrCurrency } from "react-icons/gr";
 import { smartRound } from "@/functions/precios";
+import { formatAmount } from "@/lib/pricing/currency";
 
 type Props = {
   compra: CompraInterface;
@@ -51,7 +52,7 @@ export default function Resumen({ compra }: Props) {
         <div className="space-y-1.5 text-sm">
           <div className="flex justify-between text-muted-foreground">
             <span>Subtotal ({totalItems} productos)</span>
-            <span className="text-foreground">${subtotal.toFixed(2)}</span>
+            <span className="text-foreground">${formatAmount(subtotal)}</span>
           </div>
 
           {compra.pedido.some(
@@ -65,7 +66,7 @@ export default function Resumen({ compra }: Props) {
           {compra.code.discount > 0 && (
             <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
               <span>Descuento ({compra.code.discount}%)</span>
-              <span>-${discount.toFixed(2)}</span>
+              <span>-${formatAmount(discount)}</span>
             </div>
           )}
 
@@ -77,7 +78,7 @@ export default function Resumen({ compra }: Props) {
             <span className="text-foreground">
               {compra.shipping === 0
                 ? "GRATIS"
-                : `$${smartRound(compra.shipping).toFixed(2)}`}
+                : `$${formatAmount(smartRound(compra.shipping))}`}
             </span>
           </div>
 
@@ -94,7 +95,7 @@ export default function Resumen({ compra }: Props) {
 
         <div className="flex justify-between font-semibold text-foreground">
           <span>Total</span>
-          <span className="text-lg">${grandTotal.toFixed(2)}</span>
+          <span className="text-lg">${formatAmount(grandTotal)}</span>
         </div>
 
         <p className="text-[10px] text-muted-foreground text-center pt-1">

@@ -4,22 +4,38 @@ import { cn } from "@/lib/utils";
 
 type ProductPriceProps = {
   price: number;
-  oldPrice?: number | null;
+  old_price?: number | null;
   currency: string;
   size?: "sm" | "lg";
   /** Para el hero destacado, sobre fondo oscuro */
   onDark?: boolean;
+  /** true cuando la variante no está disponible en la moneda actual (force_price: disabled) */
+  unavailable?: boolean;
 };
 
 export function ProductPrice({
   price,
-  oldPrice,
+  old_price,
   currency,
   size = "sm",
   onDark = false,
+  unavailable = false,
 }: ProductPriceProps) {
-  const hasDiscount = !!oldPrice && oldPrice > price;
+  const hasDiscount = !unavailable && !!old_price && old_price > price;
 
+  if (unavailable) {
+    return (
+      <span
+        className={cn(
+          "font-medium",
+          size === "lg" ? "text-sm" : "text-[11px]",
+          onDark ? "text-white/55" : "text-muted-foreground",
+        )}
+      >
+        No disponible en {currency}
+      </span>
+    );
+  }
   return (
     <div
       className={cn("flex items-baseline", size === "lg" ? "gap-2" : "gap-1.5")}
@@ -57,7 +73,7 @@ export function ProductPrice({
             onDark ? "text-rose-400" : "text-rose-500",
           )}
         >
-          ${smartRound(oldPrice!)}
+          ${smartRound(old_price!)}
         </span>
       )}
     </div>

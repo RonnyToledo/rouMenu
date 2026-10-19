@@ -11,7 +11,7 @@
  */
 
 import { useNotifications } from "@/hooks/useNotifications";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 interface ShopCartMonitorProps {
   shopKey: string;
@@ -40,8 +40,6 @@ export function ShopCartMonitor({
     enableCartMonitoring: true,
   });
 
-  const [isMonitoring, setIsMonitoring] = useState(false);
-
   useEffect(() => {
     if (typeof document === "undefined") return;
 
@@ -63,7 +61,6 @@ export function ShopCartMonitor({
     if (!autoMonitor || !isSupported || !isPermitted) return;
 
     monitorCart(shopKey, shopName, { onlyNotifyWhenHidden });
-    setIsMonitoring(true);
   }, [
     isSupported,
     isPermitted,

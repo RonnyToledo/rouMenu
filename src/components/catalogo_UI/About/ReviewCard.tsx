@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useCallback, useMemo, memo } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Review } from "./CommentPage";
 import {
@@ -12,7 +11,6 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -29,7 +27,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import { useAuth } from "@/context/AppContext";
 import { ReordenateData } from "@/functions/ReordenateDataReviews";
 import { MyContext } from "@/context/MyContext";
@@ -67,27 +65,11 @@ function StarRating({ star }: { star: number }) {
   );
 }
 
-function getRatingVariant(star: number): {
-  badgeClass: string;
-  label: string;
-} {
-  if (star >= 4)
-    return {
-      badgeClass:
-        "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800",
-      label: "Positivo",
-    };
-  if (star === 3)
-    return {
-      badgeClass:
-        "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800",
-      label: "Neutro",
-    };
-  return {
-    badgeClass:
-      "bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800",
-    label: "Negativo",
-  };
+// Chips sólidos y saturados, igual que "-14%" / "AGOTADO" en tus product cards
+function getRatingChip(star: number): { bgClass: string; label: string } {
+  if (star >= 4) return { bgClass: "bg-emerald-500", label: "Positivo" };
+  if (star === 3) return { bgClass: "bg-amber-500", label: "Neutro" };
+  return { bgClass: "bg-rose-500", label: "Negativo" };
 }
 
 export const ReviewCard = memo(function ReviewCard({
@@ -123,7 +105,7 @@ export const ReviewCard = memo(function ReviewCard({
   );
 
   const formattedDate = useMemo(() => formatDate(created_at), [created_at]);
-  const { badgeClass } = useMemo(() => getRatingVariant(star), [star]);
+  const { bgClass } = useMemo(() => getRatingChip(star), [star]);
 
   const handleSubmitReply = useCallback(async () => {
     if (!replyText.trim()) return;
@@ -170,37 +152,37 @@ export const ReviewCard = memo(function ReviewCard({
 
   return (
     <Card
-      className={`border-border shadow-sm transition-all hover:shadow-md hover:border-border/80 gap-2 ${
+      className={`border-border rounded-2xl shadow-sm transition-all hover:shadow-md hover:border-foreground/20 gap-2 overflow-hidden ${
         reply ? "py-3 bg-secondary/30" : "py-4"
       }`}
     >
       <CardHeader className="pb-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Avatar className="w-9 h-9 border border-border shrink-0">
+            <Avatar className="w-10 h-10 border-2 border-foreground/10 shrink-0">
               <AvatarImage src={avatarSrc} />
-              <AvatarFallback className="bg-secondary text-foreground text-xs font-semibold">
+              <AvatarFallback className="bg-foreground text-background text-xs font-bold">
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col">
-              <p className="text-sm font-semibold text-foreground leading-none">
+              <p className="font-serif text-sm font-bold text-foreground leading-none">
                 {user.name}
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-1">
                 {formattedDate}
               </p>
             </div>
           </div>
 
           {!reply && star > 0 && (
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-col items-end gap-1.5">
               <StarRating star={star} />
-              <Badge
-                className={`rounded-full text-[10px] px-2 py-0 h-4 border font-medium ${badgeClass}`}
+              <span
+                className={`rounded-full text-[10px] font-bold text-white px-2.5 py-0.5 leading-none ${bgClass}`}
               >
                 {star}/5
-              </Badge>
+              </span>
             </div>
           )}
         </div>
@@ -214,21 +196,17 @@ export const ReviewCard = memo(function ReviewCard({
 
       {!reply && (
         <CardFooter className="flex flex-col pt-0 gap-0">
-          <div className="flex items-center gap-1 pb-2 w-full">
+          <div className="flex items-center gap-2 pb-1 pt-1 w-full">
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
               <DialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-full gap-1.5 text-xs text-muted-foreground hover:text-foreground h-8 px-3"
-                >
+                <button className="flex items-center gap-1.5 rounded-full bg-foreground text-background text-xs font-medium h-8 px-3.5 hover:opacity-90 transition-opacity">
                   <MessageCircle className="w-3.5 h-3.5" />
                   Responder
-                </Button>
+                </button>
               </DialogTrigger>
-              <DialogContent className="border-border bg-background">
+              <DialogContent className="border-border bg-background rounded-2xl">
                 <DialogHeader>
-                  <DialogTitle className="text-foreground text-base">
+                  <DialogTitle className="font-serif text-foreground text-base">
                     Responder a {user.name}
                   </DialogTitle>
                   <DialogDescription className="text-muted-foreground text-sm">
@@ -239,20 +217,19 @@ export const ReviewCard = memo(function ReviewCard({
                   placeholder="Escribe tu respuesta aquí..."
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  className="min-h-28 border-border bg-background text-foreground placeholder:text-muted-foreground resize-none text-sm"
+                  className="min-h-28 border-border bg-background text-foreground placeholder:text-muted-foreground resize-none text-sm rounded-xl"
                 />
                 <DialogFooter>
-                  <Button
-                    variant="ghost"
+                  <button
                     onClick={() => setIsDialogOpen(false)}
-                    className="rounded-full text-xs"
+                    className="rounded-full text-xs font-medium text-muted-foreground hover:text-foreground px-4 h-9"
                   >
                     Cancelar
-                  </Button>
-                  <Button
+                  </button>
+                  <button
                     onClick={handleSubmitReply}
                     disabled={!replyText.trim() || loadingReplies}
-                    className="rounded-full gap-2 text-xs"
+                    className="flex items-center gap-2 rounded-full bg-foreground text-background text-xs font-medium px-4 h-9 disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
                   >
                     {loadingReplies ? (
                       <Loader className="animate-spin w-3.5 h-3.5" />
@@ -260,17 +237,15 @@ export const ReviewCard = memo(function ReviewCard({
                       <Send className="w-3.5 h-3.5" />
                     )}
                     Enviar
-                  </Button>
+                  </button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
 
             {replyCount > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
                 onClick={toggleReplies}
-                className="rounded-full gap-1.5 text-xs text-muted-foreground hover:text-foreground h-8 px-3"
+                className="flex items-center gap-1.5 rounded-full border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:border-foreground/40 h-8 px-3.5 transition-colors"
               >
                 {showReplies ? (
                   <ChevronUp className="w-3 h-3" />
@@ -279,12 +254,12 @@ export const ReviewCard = memo(function ReviewCard({
                 )}
                 {showReplies ? "Ocultar" : "Ver"}{" "}
                 {replyCount === 1 ? "1 respuesta" : `${replyCount} respuestas`}
-              </Button>
+              </button>
             )}
           </div>
 
           {showReplies && replyCount > 0 && (
-            <div className="w-full space-y-2 pl-3 border-l-2 border-border/50 mt-1">
+            <div className="w-full space-y-2 pl-3 border-l-2 border-border/50 mt-2">
               {replies!.map((r) => (
                 <ReviewCard
                   key={r.id ?? `${r.user_id}-${r.created_at}`}

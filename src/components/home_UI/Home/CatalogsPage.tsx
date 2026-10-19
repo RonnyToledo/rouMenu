@@ -22,7 +22,6 @@ import {
   FaTools,
 } from "react-icons/fa";
 import {
-  MdVerified,
   MdLocalShipping,
   MdDevices,
   MdOutlineTrendingUp,
@@ -30,9 +29,11 @@ import {
   MdOutlineRestaurantMenu,
   MdMonetizationOn,
 } from "react-icons/md";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { IoColorPaletteOutline } from "react-icons/io5";
 import { FaMedrt, FaMoneyBillTransfer } from "react-icons/fa6";
 import { GiClothes } from "react-icons/gi";
+import { BannerApp } from "@/lib/core/image";
 /* ─── tokens (tema white) ────────────────────────────────
    Paleta propia de esta página (coral/gold), llevada a claro.
 ──────────────────────────────────────────────────────────*/
@@ -212,7 +213,7 @@ function SpotlightSection({ spotlight }: { spotlight: SpotlightItem[] }) {
       >
         {(item.banner || item.image) && (
           <Image
-            src={item.banner || item.image}
+            src={item.banner || item.image || BannerApp}
             alt={item.name}
             width={700}
             height={500}
@@ -230,8 +231,14 @@ function SpotlightSection({ spotlight }: { spotlight: SpotlightItem[] }) {
               </span>
             )}
           </div>
-          <h3 className="mb-1 font-serif text-2xl font-bold text-white">
+          <h3 className="mb-1 flex items-center gap-2 font-serif text-2xl font-bold text-white">
             {item.name}
+            {item.verified && (
+              <RiVerifiedBadgeFill
+                aria-label="Negocio verificado"
+                className="shrink-0 text-blue-500"
+              />
+            )}
           </h3>
           <p className="mb-3 text-xs text-white/60">
             {item.provincia}
@@ -281,7 +288,7 @@ function TrendingStrip({ items }: { items: TrendingCatalogItem[] }) {
           Tendencia esta semana
         </h2>
       </div>
-      <div className="mx-0 flex gap-3 overflow-x-auto px-5 pb-2 snap-x snap-mandatory scrollbar-none md:scrollbar-auto">
+      <div className="mx-0 flex gap-1 overflow-x-auto px-5 pb-2 snap-x snap-mandatory scrollbar-none md:scrollbar-auto">
         {top.map((c) => {
           const growth = growthPct(c.views_7d, c.views_prev_7d);
           return (
@@ -303,7 +310,7 @@ function TrendingStrip({ items }: { items: TrendingCatalogItem[] }) {
               </div>
               <div className="p-3">
                 <p
-                  className="mb-1 text-xs font-bold text-[#1A1613]"
+                  className="mb-1 flex items-center gap-1 text-xs font-bold text-[#1A1613]"
                   style={{
                     display: "-webkit-box",
                     WebkitLineClamp: 1,
@@ -312,6 +319,12 @@ function TrendingStrip({ items }: { items: TrendingCatalogItem[] }) {
                   }}
                 >
                   {c.name}
+                  {c.verified && (
+                    <RiVerifiedBadgeFill
+                      aria-label="Negocio verificado"
+                      className="shrink-0 text-blue-500"
+                    />
+                  )}
                 </p>
                 <p className="text-[10px] text-[#6B5F56]">
                   {nfmt(c.views_7d)} visitas
@@ -371,8 +384,14 @@ function TopSalesSection({ items }: { items: TopSalesCatalogItem[] }) {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-[#1A1613]">
+              <p className="flex items-center gap-1 truncate text-sm font-bold text-[#1A1613]">
                 {c.name}
+                {c.verified && (
+                  <RiVerifiedBadgeFill
+                    aria-label="Negocio verificado"
+                    className="shrink-0 text-blue-500"
+                  />
+                )}
               </p>
               <p className="text-[11px] text-[#6B5F56]">
                 {c.units_sold_30d} unidades
@@ -406,7 +425,7 @@ function MunicipiosSection({ items }: { items: TopMunicipioItem[] }) {
             key={p.municipio}
             className="group block w-52 shrink-0 snap-start rounded-xl border border-[#E7E0D6] bg-white p-4 transition-shadow hover:shadow-md"
           >
-            <Link href={`/location/${encodeURIComponent(p.municipio)}`}>
+            <Link href={`/lugares/${encodeURIComponent(p.municipio)}`}>
               <p className="mb-1 text-sm font-bold text-[#1A1613]">
                 {p.municipio}
               </p>
@@ -421,7 +440,7 @@ function MunicipiosSection({ items }: { items: TopMunicipioItem[] }) {
                 <a
                   key={s.UUID}
                   href={`/t/${s.sitioweb}`}
-                  className="h-9 w-9 overflow-hidden rounded-full border-2 border-white bg-[#F6F2EC]"
+                  className="relative h-9 w-9 overflow-hidden rounded-full border-2 border-white bg-[#F6F2EC]"
                   title={s.name}
                 >
                   {s.image && (
@@ -431,6 +450,12 @@ function MunicipiosSection({ items }: { items: TopMunicipioItem[] }) {
                       width={36}
                       height={36}
                       className="h-full w-full object-cover"
+                    />
+                  )}
+                  {s.verified && (
+                    <RiVerifiedBadgeFill
+                      aria-label="Negocio verificado"
+                      className="absolute bottom-0 right-0 rounded-full bg-white text-[10px] text-blue-500"
                     />
                   )}
                 </a>
@@ -489,13 +514,13 @@ function CategoryScroller({
               href={sitioweb ? `/t/${sitioweb}` : "/catalogs"}
               className="group w-28 shrink-0 snap-start text-center"
             >
-              <div className="mb-2 h-24 w-24 mx-auto overflow-hidden rounded-2xl border border-[#E7E0D6] bg-[#F6F2EC]">
+              <div className="mb-2 h-24  overflow-hidden rounded-2xl border border-[#E7E0D6] bg-[#F6F2EC]">
                 {c.image && (
                   <Image
                     src={c.image}
                     alt={name}
-                    width={96}
-                    height={96}
+                    width={150}
+                    height={150}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 )}
@@ -536,7 +561,7 @@ function TopProductsSection({
   items: TopPostItem[] | ProductItem[];
 }) {
   if (items.length === 0) return null;
-  const top = items.slice(0, 6);
+  const top = items.slice(0, 4);
 
   return (
     <section className={`${CONTAINER} py-5 px-4 border-t border-[#E7E0D6]`}>
@@ -567,8 +592,14 @@ function TopProductsSection({
               )}
             </div>
             <div className="p-3">
-              <p className="mb-0.5 text-[10px] uppercase tracking-wide text-[#6B5F56]">
+              <p className="mb-0.5 flex items-center gap-1 text-[10px] uppercase tracking-wide text-[#6B5F56]">
                 {p.store_name}
+                {p.store_verified && (
+                  <RiVerifiedBadgeFill
+                    aria-label="Negocio verificado"
+                    className="shrink-0 text-blue-500"
+                  />
+                )}
               </p>
               <p
                 className="mb-1 text-xs font-bold text-[#1A1613]"
@@ -732,7 +763,7 @@ function CatalogsGridSection({
               <div className="relative h-36 w-full overflow-hidden bg-[#F6F2EC]">
                 {(c.banner || c.image) && (
                   <Image
-                    src={c.banner || c.image}
+                    src={c.banner || c.image || BannerApp}
                     alt={c.name}
                     width={400}
                     height={280}
@@ -763,7 +794,10 @@ function CatalogsGridSection({
                     {c.name}
                   </p>
                   {c.verified && (
-                    <MdVerified className="shrink-0 text-[13px] text-[#C84B31]" />
+                    <RiVerifiedBadgeFill
+                      aria-label="Negocio verificado"
+                      className="shrink-0 text-blue-500"
+                    />
                   )}
                 </div>
                 <p className="mb-2 flex items-center gap-1 text-[11px] text-[#6B5F56]">

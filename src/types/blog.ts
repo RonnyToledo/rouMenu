@@ -3,6 +3,7 @@ export interface Sitio {
   sitioweb: string;
   tipo: string;
   urlPoster?: string;
+  verified?: boolean;
 }
 
 export interface Post {
@@ -15,4 +16,6 @@ export interface Post {
   abstract: string;
   created_at: string;
   Sitios: Sitio;
+  former: string;
+  next: string;
 }

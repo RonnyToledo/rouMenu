@@ -1,4 +1,5 @@
 import { Review } from "@/components/catalogo_UI/About/CommentPage";
+import { logoUser } from "@/lib/core/image";
 import { AppState } from "@/types/InitialStatus";
 
 export function ReordenateData(data: Review[], store: AppState) {
@@ -7,22 +8,28 @@ export function ReordenateData(data: Review[], store: AppState) {
     reply: false,
     user: {
       ...obj.user,
-      image: obj.user_id === store.Editor ? store?.urlPoster : obj.user.image,
+      image:
+        (obj.user_id === store.Editor
+          ? store?.urlPoster
+          : obj.user?.image || logoUser) || logoUser,
       name:
         obj.user_id === store.Editor
           ? store?.name || "Anonymous"
-          : obj.user.name,
+          : obj.user.name || "Anonymous",
     },
     replies: (obj.replies || obj.replies_coment || []).map((rep: Review) => ({
       ...rep,
       reply: true,
       user: {
         ...rep.user,
-        image: rep.user_id === store.Editor ? store?.urlPoster : rep.user.image,
+        image:
+          rep.user_id === store.Editor
+            ? store?.urlPoster
+            : rep.user?.image || logoUser,
         name:
           rep.user_id === store.Editor
             ? store?.name || "Anonymous"
-            : rep.user.name,
+            : rep.user?.name || "Anonymous",
       },
     })),
   }));

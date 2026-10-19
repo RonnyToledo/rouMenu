@@ -8,13 +8,12 @@ import React, {
   useMemo,
   createContext,
 } from "react";
-import { ShoppingBag, User } from "lucide-react";
+import { ShoppingBag, User, LogOut } from "lucide-react";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet";
 import { useAuth } from "@/context/AppContext";
 import Link from "next/link";
@@ -34,7 +33,7 @@ import { BsFileEarmarkPostFill } from "react-icons/bs";
 import { MdTravelExplore } from "react-icons/md";
 import { useRouter, usePathname } from "next/navigation";
 import PreviewRatingGeneral from "./PreviewRatingGeneral";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Categoria, Current } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
@@ -266,15 +265,18 @@ function SheetComponent({
   return (
     <>
       <Sheet onOpenChange={onOpenChange} open={isOpen}>
-        <SheetContent className="bg-secondary/95 backdrop-blur-lg border-border p-4 transition-colors duration-300">
+        <SheetContent className="bg-secondary/95 backdrop-blur-lg border-border rounded-l-3xl p-3 transition-colors duration-300">
           <SheetHeader>
             <SheetTitle>
-              <Link href="/user" className="flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-background border border-border rounded-full flex items-center justify-center overflow-hidden">
+              <Link
+                href="/user"
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm transition-colors hover:bg-accent/60"
+              >
+                <div className="size-10 bg-background border border-border rounded-full flex items-center justify-center overflow-hidden">
                   {isMounted && user?.user_metadata?.avatar_url ? (
                     <Image
-                      width={36}
-                      height={36}
+                      width={40}
+                      height={40}
                       src={user.user_metadata.avatar_url}
                       className="w-full h-full object-cover"
                       alt="Avatar"
@@ -285,18 +287,18 @@ function SheetComponent({
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-foreground">
-                    Hi, {displayName}
+                    Hola, {displayName}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
-                    {isMounted && user ? "Welcome back" : "Guest"}
+                    {isMounted && user ? "Bienvenido de nuevo" : "Invitado"}
                   </p>
                 </div>
+                <ChevronRight className="ml-auto size-4 text-muted-foreground" />
               </Link>
             </SheetTitle>
-            <SheetDescription />
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-2 mt-2">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-3 mt-3">
             {/* Búsqueda rápida */}
             <Button
               variant="outline"
@@ -304,7 +306,7 @@ function SheetComponent({
                 router.push(`/t/${store.sitioweb}/search`);
                 closeSheet();
               }}
-              className="justify-start rounded-full h-9 w-full border-border text-xs gap-2 text-muted-foreground"
+              className="h-11 w-full justify-start gap-2 rounded-full border-border bg-card px-4 text-xs text-muted-foreground shadow-sm hover:bg-accent/60"
             >
               <IoSearch className="w-3.5 h-3.5" />
               Búsqueda avanzada
@@ -322,7 +324,12 @@ function SheetComponent({
               )}
               {showState === "coins" && (
                 <CoinsView
-                  coins={store?.moneda || []}
+                  coins={store?.monedas || []}
+                  activeCoinId={
+                    store?.monedas?.find((coin) => coin.defecto)?.id ??
+                    store?.monedas?.[0]?.id ??
+                    null
+                  }
                   onBack={() => setShowState("home")}
                   onSelectCoin={handleCoinChange}
                 />
@@ -331,52 +338,50 @@ function SheetComponent({
           </div>
 
           {user ? (
-            <div className="space-y-1">
-              <Separator className="bg-border" />
+            <div className="rounded-2xl border border-border bg-card p-1.5 shadow-sm">
               <ListSheet
                 name="Cerrar Sesión"
-                icon={<User className="w-4 h-4 text-muted-foreground" />}
+                icon={<LogOut />}
                 icon2={
                   <ChevronRight className="w-4 h-4 text-muted-foreground" />
                 }
-                action={() => {
-                  signOut();
+                action={async () => {
+                  await signOut();
+                  router.refresh();
+
                   closeSheet();
                 }}
               />
             </div>
           ) : (
-            <div className="p-3 flex items-center justify-center">
-              <Button
-                variant="link"
-                className="p-0 h-auto flex-col"
-                onClick={() => {
-                  closeSheet();
-                  openLoginPopover();
-                }}
-              >
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  {" "}
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />{" "}
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />{" "}
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />{" "}
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />{" "}
-                </svg>
-                Acceder con Google
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                closeSheet();
+                openLoginPopover();
+              }}
+              className="h-11 w-full gap-2 rounded-full border-border bg-card shadow-sm hover:bg-accent/60"
+            >
+              <svg className="size-4" viewBox="0 0 24 24">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                />
+              </svg>
+              Acceder con Google
+            </Button>
           )}
         </SheetContent>
       </Sheet>
@@ -395,16 +400,46 @@ function HomeView({
 }) {
   return (
     <>
-      {items.map((item) => (
-        <ListSheet
-          key={item.name}
-          name={item.name}
-          icon={item.icon}
-          icon2={<ChevronRight className="w-4 h-4" />}
-          action={item.action}
-        />
-      ))}
+      <p className="mb-2 px-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+        Menú
+      </p>
+      <div className="rounded-2xl border border-border bg-card p-1.5 shadow-sm">
+        {items.map((item) => (
+          <ListSheet
+            key={item.name}
+            name={item.name}
+            icon={item.icon}
+            icon2={<ChevronRight className="w-4 h-4" />}
+            action={item.action}
+          />
+        ))}
+      </div>
     </>
+  );
+}
+
+function SubViewHeader({
+  title,
+  onBack,
+}: {
+  title: string;
+  onBack: () => void;
+}) {
+  return (
+    <div className="mb-2 flex items-center gap-2">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onBack}
+        aria-label="Atrás"
+        className="size-9 rounded-full border border-border bg-card shadow-sm"
+      >
+        <ChevronLeft className="size-4" />
+      </Button>
+      <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+        {title}
+      </span>
+    </div>
   );
 }
 
@@ -422,6 +457,7 @@ function CategoriesView({
   const router = useRouter();
   const pathname = usePathname();
   const { store } = useContext(MyContext);
+  const { isPremiumMember } = store;
   const [blinkingCategoryId, setBlinkingCategoryId] = useState<string | null>(
     null,
   );
@@ -468,67 +504,131 @@ function CategoriesView({
 
   return (
     <div className="flex-1 overflow-y-auto overflow-x-hidden py-1">
-      <ListSheet
-        name="Atrás"
-        icon2={<ChevronLeft className="w-4 h-4" />}
-        action={onBack}
-        className="font-semibold"
-      />
-      <Separator className="bg-border my-1" />
-      <ListSheet
-        name="Todas"
-        icon2={<ChevronRight className="w-4 h-4" />}
-        action={() => {
-          router.push(`/t/${store?.sitioweb}/category`);
-          onClose();
-        }}
-        className="font-semibold"
-      />
-      <Separator className="bg-border my-1" />
-      {getCategoriesWithProducts(store?.categorias, store.products).map(
-        (category: Categoria) => (
-          <ListSheet
-            key={category.id}
-            id={`category-${category.id}`}
-            name={category.name || ""}
-            icon2={<ChevronRight className="w-4 h-4" />}
-            action={() => handleCategoryClick(category)}
-            className={
-              blinkingCategoryId === category.id ? "animate-blink" : ""
-            }
-          />
-        ),
-      )}
+      <SubViewHeader title="Categorías" onBack={onBack} />
+      <div className="rounded-2xl border border-border bg-card p-1.5 shadow-sm">
+        <ListSheet
+          name="Todas"
+          icon={
+            pathname === `/t/${siteWeb}/category` ? (
+              <Check className="w-4 h-4 text-emerald-500" />
+            ) : (
+              <MdCategory className="w-4 h-4 text-muted-foreground" />
+            )
+          }
+          icon2={
+            pathname === `/t/${siteWeb}/category` ? (
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                Activa
+              </span>
+            ) : (
+              <ChevronRight className="w-4 h-4" />
+            )
+          }
+          action={() => {
+            router.push(`/t/${store?.sitioweb}/category`);
+            onClose();
+          }}
+          className={cn(
+            "font-semibold",
+            pathname === `/t/${siteWeb}/category` &&
+              "bg-emerald-500/5 border border-emerald-500/20 text-emerald-700",
+          )}
+        />
+        {getCategoriesWithProducts(
+          store?.categorias,
+          store.products,
+          isPremiumMember,
+        ).map((category: Categoria) => {
+          const isActive =
+            pathname === `/t/${siteWeb}/category/${category.id}` ||
+            blinkingCategoryId === category.id ||
+            highlightCategoryId === category.id;
+
+          return (
+            <ListSheet
+              key={category.id}
+              id={`category-${category.id}`}
+              name={category.name || ""}
+              icon={
+                isActive ? (
+                  <Check className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <MdCategory className="w-4 h-4 text-muted-foreground" />
+                )
+              }
+              icon2={
+                isActive ? (
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                    Activa
+                  </span>
+                ) : (
+                  <ChevronRight className="w-4 h-4" />
+                )
+              }
+              action={() => handleCategoryClick(category)}
+              className={cn(
+                isActive &&
+                  "bg-emerald-500/5 border border-emerald-500/20 text-emerald-700",
+                blinkingCategoryId === category.id && "animate-blink",
+              )}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 function CoinsView({
   coins,
+  activeCoinId,
   onBack,
   onSelectCoin,
 }: {
   coins: Current[];
+  activeCoinId: number | null;
   onBack: () => void;
   onSelectCoin: (id: number) => void;
 }) {
   return (
     <div className="flex-1 overflow-y-auto overflow-x-hidden py-1">
-      <ListSheet
-        name="Atrás"
-        icon2={<ChevronLeft className="w-4 h-4" />}
-        action={onBack}
-        className="font-semibold"
-      />
-      <Separator className="bg-border my-1" />
-      {coins.map((coin) => (
-        <ListSheet
-          key={coin.id}
-          name={coin.nombre || ""}
-          icon2={<MdCurrencyExchange />}
-          action={() => onSelectCoin(coin.id)}
-        />
-      ))}
+      <SubViewHeader title="Moneda de compra" onBack={onBack} />
+      <div className="rounded-2xl border border-border bg-card p-1.5 shadow-sm">
+        {coins.map((coin) => {
+          const isActive = coin.id === activeCoinId || coin.defecto;
+
+          return (
+            <ListSheet
+              key={coin.id}
+              name={coin.nombre || ""}
+              icon={
+                isActive ? (
+                  <Check className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <MdCurrencyExchange className="w-4 h-4 text-muted-foreground" />
+                )
+              }
+              icon2={
+                isActive ? (
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                    Activa
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-muted-foreground">
+                    Usar
+                  </span>
+                )
+              }
+              action={() => onSelectCoin(coin.id)}
+              className={cn(
+                isActive
+                  ? "bg-emerald-500/5 border border-emerald-500/20 text-emerald-700"
+                  : "text-foreground",
+              )}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -557,13 +657,15 @@ const ListSheet = React.memo(function ListSheet({
         onClick={action}
         variant="ghost"
         className={cn(
-          "w-full flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-background transition-colors text-foreground text-sm h-auto",
+          "w-full h-auto flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-sm text-foreground transition-colors hover:bg-accent/60",
           className,
         )}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {icon && (
-            <span className="shrink-0 text-muted-foreground">{icon}</span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-background text-muted-foreground [&_svg]:size-4">
+              {icon}
+            </span>
           )}
           <span className="truncate">{ReturnCurrentName(name)}</span>
         </div>
@@ -577,6 +679,7 @@ const ListSheet = React.memo(function ListSheet({
 });
 function ReturnCurrentName(name: string): string {
   if (name === "ECU") return "EURO";
+  if (name === "TRA") return "Transferencia".toUpperCase();
   if (name === "USDT_TRC20") return "USDT";
   return name;
 }

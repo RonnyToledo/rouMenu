@@ -1,50 +1,41 @@
-import React from "react";
-import BlogPage from "@/components/blog/Explore_Blog";
-import { BlogService } from "@/services/blogService";
-import { supabase } from "@/lib/supabase";
 import { Metadata } from "next";
-import { buildShopMetadata } from "@/lib/shopMeta";
+import { notFound } from "next/navigation";
+import { BlogExplorer } from "@/components/blog/BlogExplorer";
+import { getPostsByStore, getStoreBySlug } from "@/lib/store/blog-data";
+import { buildShopMetadata } from "@/lib/seo/shopMeta";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ shop: string }>;
-}): Promise<Metadata> {
-  const { shop } = await params;
-
-  // pageName lo puedes derivar del pathname que quieras mostrar (por ejemplo "Blog")
-  // Aquí lo usamos como ejemplo: tomar "Blog" como nombre de sección
-  const pageName = "Blog"; // o dedúcelo dinámicamente si lo necesitas
-  return await buildShopMetadata(shop, pageName);
-}
+export const revalidate = 600;
 
 interface PageProps {
   params: Promise<{ shop: string }>;
 }
 
-export default async function Pagea({ params }: PageProps) {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { shop } = await params;
-  const { data: uuid, error: err } = await supabase
-    .from("Sitios")
-    .select("UUID")
-    .eq("sitioweb", shop)
-    .single();
-  if (err || !uuid) {
-    return (
-      <div className="container dark:bg-slate-900 mx-auto p-4">
-        <p className="text-red-500">Tienda no encontrada</p>
-      </div>
-    );
-  }
-  const { posts, error } = await BlogService.getPostsBySite(uuid.UUID);
-  if (error) {
-    // Podrías retornar un componente de error personalizado
-    return (
-      <div className="container dark:bg-slate-900 mx-auto p-4">
-        <p className="text-red-500">Error al cargar los posts</p>
-      </div>
-    );
-  }
+  return await buildShopMetadata(shop, "Blog y novedades", {
+    path: "/blog",
+    description:
+      "Lee novedades, consejos e historias de este negocio en RouMenu. Descubre sus productos, servicios y lo que comparte con sus clientes.",
+  });
+}
 
-  return <BlogPage posts={posts || []} />;
+export default async function Page({ params }: PageProps) {
+  const { shop } = await params;
+  const store = await getStoreBySlug(shop);
+  if (!store) notFound();
+
+  const page = await getPostsByStore(store.UUID);
+
+  return (
+    <BlogExplorer
+      posts={page.posts}
+      hasMore={page.hasMore}
+      nextOffset={page.nextOffset}
+      storeId={store.UUID}
+      basePath={`/t/${shop}/blog`}
+      eyebrow="Blog"
+    />
+  );
 }

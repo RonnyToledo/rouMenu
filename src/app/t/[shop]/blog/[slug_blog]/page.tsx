@@ -1,33 +1,45 @@
-import React from "react";
-import PostPage from "@/components/blog/PostPage";
-import { BlogService } from "@/services/blogService";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { buildPostMetadata } from "@/lib/postMeta";
+import PostPage from "@/components/blog/PostPage";
+import {
+  getPostBySlug,
+  getPostNav,
+  getStoreBySlug,
+} from "@/lib/store/blog-data";
+import { buildPostMetadata } from "@/lib/seo/postMeta";
 
 interface PageProps {
-  params: Promise<{ slug_blog: string }>;
+  params: Promise<{ shop?: string; slug_blog: string }>;
 }
 
 export async function generateMetadata({
   params,
-}: {
-  params: Promise<{ slug_blog: string }>;
-}): Promise<Metadata> {
+}: PageProps): Promise<Metadata> {
   const { slug_blog } = await params;
-  const slug = await buildPostMetadata(slug_blog);
-
-  // Si quieres pasar opciones: buildPostMetadata(params.slug_blog, { siteName: "rouMenu", canonicalBase: "https://roumenu.vercel.app" });
-  return slug;
+  return buildPostMetadata(slug_blog, {
+    path: `/blog/${encodeURIComponent(slug_blog)}`,
+  });
 }
 
 export default async function Page({ params }: PageProps) {
-  const { slug_blog } = await params;
-  const { post, error } = await BlogService.getPostBySlug(slug_blog);
+  const { shop, slug_blog } = await params;
+  const post = await getPostBySlug(slug_blog);
+  if (!post) notFound();
 
-  if (error || !post) {
-    notFound();
+  // Evita servir el post de otra tienda bajo esta URL
+  if (shop) {
+    const store = await getStoreBySlug(shop);
+    if (!store || store.UUID !== post.ui_store) notFound();
   }
 
-  return <PostPage post={post} />;
+  const nav = await getPostNav(post);
+
+  return (
+    <PostPage
+      post={post}
+      nav={nav}
+      basePath={shop ? `/t/${shop}/blog` : "/blog"}
+      withNavOffset
+    />
+  );
 }

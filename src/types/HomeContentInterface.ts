@@ -18,7 +18,27 @@ export interface HeroItem {
   visitas: number;
   sitioweb: string;
 }
-
+export type MapPoint = {
+  /** Identificador único del punto */
+  id: string;
+  /** Nombre de la provincia (ES o EN). Ej: "La Habana", "Santiago de Cuba" */
+  provincia: string;
+  capital: string;
+  /** Título que se muestra en el tooltip */
+  titulo: string;
+  /** URL o ruta de la foto (ej: "/points/habana.png") */
+  foto: string;
+  /** Texto descriptivo opcional */
+  descripcion?: string;
+  /** Pares etiqueta/valor extra que se muestran en el tooltip */
+  datos?: {
+    name: string;
+    visitas: number;
+    municipio: string;
+    tipo: string;
+    urlPoster: string;
+  }[];
+};
 // Campos comunes a products[] y top_posts[]. Antes TopPostItem
 // hacía `Omit<ProductItem, "visitas">` pero en la práctica
 // products[] trae `sitioweb` y top_posts[] trae `store_sitioweb`
@@ -34,6 +54,7 @@ export interface ProductItemBase {
   score: number;
   store_uuid: string;
   store_name: string;
+  store_verified?: boolean;
   store_logo: string;
   category_id: string;
   category_name: string;
@@ -107,6 +128,7 @@ export interface ProvinceTopSite {
   image: string;
   visitas: number;
   sitioweb: string;
+  verified?: boolean;
 }
 
 export interface TopMunicipioItem {
@@ -122,6 +144,7 @@ export interface TopMunicipioItem {
 export interface SpotlightItem {
   UUID: string;
   name: string;
+  verified?: boolean;
   image: string;
   banner: string;
   tipo: string;
@@ -179,6 +202,7 @@ export interface CatalogTypeItem {
 export interface TrendingCatalogItem {
   UUID: string;
   name: string;
+  verified?: boolean;
   tipo: string;
   image: string;
   banner: string;
@@ -197,6 +221,7 @@ export interface TrendingCatalogItem {
 export interface TopSalesCatalogItem {
   UUID: string;
   name: string;
+  verified?: boolean;
   tipo: string;
   image: string;
   banner: string;
@@ -230,6 +255,7 @@ export interface HomeContentData {
   catalogs: HomeCatalogItem[];
   featured_catalogs: FeaturedCatalogItem[];
   products: ProductItem[];
+  map_points: MapPoint[];
   images?: string[]; // no aparece en el JSON de ejemplo, lo dejo opcional
   catalogsYouMightLike: CatalogYouMightLikeItem[];
   popularCatalogs: PopularCatalogItem[];

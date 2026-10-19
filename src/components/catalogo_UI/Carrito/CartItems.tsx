@@ -4,18 +4,19 @@ import { Product, ProductVariant } from "@/types/InitialStatus";
 import React, { useContext, useCallback, memo, useMemo } from "react";
 import Image from "next/image";
 import { smartRound } from "@/functions/precios";
-import { logoApp } from "@/lib/image";
+import { formatAmount } from "@/lib/pricing/currency";
 import { Button } from "@/components/ui/button";
 import { FaChevronUp, FaChevronDown, FaRegTrashCan } from "react-icons/fa6";
 import { motion, AnimatePresence, easeOut } from "framer-motion";
 import { CompraInterface } from "@/types/interfaces_Cart";
 import { cartKey } from "@/reducer/reducerGeneral";
-import { buildCartTitle } from "@/lib/variantUtils";
+import { logoApp } from "@/lib/core/image";
+import { buildCartTitle } from "@/lib/cart/variantUtils";
 import {
-  discountLabel,
-  getApplicableDiscount,
   repriceVariantForQuantity,
-} from "@/lib/discountUtils";
+  getApplicableDiscount,
+  discountLabel,
+} from "@/lib/cart/discountUtils";
 
 const trashVariants = {
   initial: { opacity: 0, scale: 0.8, rotate: -45 },
@@ -126,8 +127,8 @@ const CartItemRow = memo(function CartItemRow({
   const { store } = useContext(MyContext);
 
   const moneda = useMemo(
-    () => store.moneda.find((m) => m.defecto)?.nombre || "",
-    [store.moneda],
+    () => store.monedas.find((m) => m.defecto)?.nombre || "",
+    [store.monedas],
   );
 
   const stockTop =
@@ -155,7 +156,7 @@ const CartItemRow = memo(function CartItemRow({
           {item.title}
         </h4>
         <p className="text-xs text-muted-foreground">
-          ${price} {moneda}
+          ${formatAmount(price)} {moneda}
           {activeDiscount && (
             <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
               {discountLabel(activeDiscount)}

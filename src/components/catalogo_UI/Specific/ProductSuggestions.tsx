@@ -1,17 +1,19 @@
 "use client";
 import React, { useContext } from "react";
-import Image from "next/image";
+import AppImage from "@/components/ui/AppImage";
 import Link from "next/link";
-import { Product } from "@/types/InitialStatus";
-import { getVariantBasePrice } from "@/lib/discountUtils";
+import { Current, Product } from "@/types/InitialStatus";
+import { getVariantBasePrice } from "@/lib/cart/discountUtils";
+
 import { smartRound } from "@/functions/precios";
-import { logoApp } from "@/lib/image";
+import { BannerApp, logoApp } from "@/lib/core/image";
+
 import { MyContext } from "@/context/MyContext";
 
 interface Props {
   products: Product[];
   sitioweb: string;
-  currentCurrency: string;
+  currentCurrency: Current[];
   title?: string;
 }
 export default function ProductSuggestions({
@@ -35,7 +37,10 @@ export default function ProductSuggestions({
             key={p.productId}
             product={p}
             sitioweb={sitioweb}
-            currentCurrency={currentCurrency}
+            currentCurrency={
+              currentCurrency.find((c) => c.id == p.default_moneda)?.nombre ||
+              ""
+            }
           />
         ))}
       </div>
@@ -56,11 +61,11 @@ function SuggestionCard({
 
   const variant = product.selected_variant;
   const price = getVariantBasePrice(variant);
-  const oldPrice = variant?.oldPrice ?? 0;
+  const old_price = variant?.old_price ?? 0;
   const inStock = (variant?.stock ?? 0) > 0;
   const image = variant?.image || "";
   const pct =
-    oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : null;
+    old_price > price ? Math.round(((old_price - price) / old_price) * 100) : null;
 
   return (
     <Link
@@ -69,8 +74,8 @@ function SuggestionCard({
       style={{ aspectRatio: "3/4" }}
     >
       {/* Imagen de fondo */}
-      <Image
-        src={image || store.urlPoster || logoApp}
+      <AppImage
+        src={[image, store.urlPoster, BannerApp, logoApp]}
         alt={product.title || ""}
         fill
         sizes="140px"
@@ -107,9 +112,9 @@ function SuggestionCard({
             ${smartRound(price)}
           </span>
           <span className="text-[9px] text-white/50">{currentCurrency}</span>
-          {oldPrice > price && (
+          {old_price > price && (
             <span className="text-[9px] text-white/50 line-through">
-              ${smartRound(oldPrice)}
+              ${smartRound(old_price)}
             </span>
           )}
         </div>

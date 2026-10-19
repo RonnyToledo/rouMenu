@@ -1,48 +1,198 @@
-// app/sitemap.ts
-import { MetadataRoute } from "next";
-import { supabase } from "@/lib/supabase";
+import type { MetadataRoute } from "next";
+import { supabase } from "@/lib/core/supabase";
+import { SITE_URL } from "@/lib/seo/siteMeta";
 
-type SitioRow = {
+type SitemapEntry = MetadataRoute.Sitemap[number];
+type StoreRow = {
+  UUID: string;
   sitioweb: string | null;
   updated: string | null;
+  vence: string | null;
 };
+type CategoryRow = {
+  id: string;
+  storeId: string | null;
+  active: boolean | null;
+  premium: boolean | null;
+};
+type ProductRow = {
+  productId: string | null;
+  storeId: string | null;
+  caja: string | null;
+};
+type ArticleRow = { slug: string | null; ui_store: string | null };
 
-async function getPostsFromDB({ limit = 50 } = {}): Promise<SitioRow[]> {
-  const { data, error } = await supabase
-    .from("Sitios")
-    .select("sitioweb, updated")
-    .order("updated", { ascending: false })
-    .limit(limit);
+function sitemapEntry(
+  path: string,
+  priority: number,
+  changeFrequency: SitemapEntry["changeFrequency"],
+  lastModified?: string | null,
+): SitemapEntry {
+  const parsedDate = lastModified ? new Date(lastModified) : null;
 
-  if (error) throw new Error(`Supabase error: ${error.message}`);
-  return data ?? [];
+  return {
+    url: new URL(path, SITE_URL).toString(),
+    priority,
+    changeFrequency,
+    ...(parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? { lastModified: parsedDate }
+      : {}),
+  };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://roumenu.vercel.app";
+  const now = new Date().toISOString();
+  const [
+    storesResult,
+    municipalitiesResult,
+    categoriesResult,
+    productsResult,
+    articlesResult,
+  ] = await Promise.all([
+    supabase
+      .from("Sitios")
+      .select("UUID,sitioweb,updated,vence")
+      .eq("active", true)
+      .or(`vence.is.null,vence.gt.${now}`)
+      .not("sitioweb", "is", null)
+      .limit(5000),
+    supabase
+      .from("Sitios")
+      .select("municipio")
+      .eq("active", true)
+      .or(`vence.is.null,vence.gt.${now}`)
+      .not("municipio", "is", null)
+      .limit(5000),
+    supabase
+      .from("categorias")
+      .select("id,storeId,active,premium")
+      .eq("active", true)
+      .eq("premium", false)
+      .limit(10000),
+    supabase
+      .from("Products")
+      .select("productId,storeId,caja,publish_at")
+      .eq("visible", true)
+      .or(`publish_at.is.null,publish_at.lte.${now}`)
+      .limit(10000),
+    supabase
+      .from("blogs")
+      .select("slug,ui_store,publish_at")
+      .eq("published", true)
+      .not("slug", "is", null)
+      .or(`publish_at.is.null,publish_at.lte.${now}`)
+      .limit(10000),
+  ]);
 
-  const posts = await getPostsFromDB({ limit: 20 });
+  for (const [source, error] of [
+    ["stores", storesResult.error],
+    ["municipalities", municipalitiesResult.error],
+    ["categories", categoriesResult.error],
+    ["products", productsResult.error],
+    ["articles", articlesResult.error],
+  ] as const) {
+    if (error) console.error(`Sitemap ${source} query failed:`, error.message);
+  }
 
-  // Elemento home con tipo explícito
-  const homeEntry: MetadataRoute.Sitemap[number] = {
-    url: baseUrl,
-    lastModified: new Date(),
-    changeFrequency: "daily", // literal permitida
-    priority: 1,
-  };
+  const stores = (storesResult.data ?? []) as StoreRow[];
+  const storesById = new Map(
+    stores
+      .filter((store): store is StoreRow & { sitioweb: string } =>
+        Boolean(store.sitioweb),
+      )
+      .map((store) => [store.UUID, store]),
+  );
 
-  // Mapeamos posts, dando a cada objeto el tipo correcto MetadataRoute.Sitemap[number]
-  const postEntries: MetadataRoute.Sitemap = posts
-    .filter((p): p is SitioRow & { sitioweb: string } => Boolean(p?.sitioweb))
-    .map((post): MetadataRoute.Sitemap[number] => {
-      const lastModified = post.updated ? new Date(post.updated) : undefined; // Date | undefined ok
-      return {
-        url: `${baseUrl}/t/${encodeURIComponent(post.sitioweb)}`,
-        lastModified,
-        changeFrequency: "weekly", // EXACTAMENTE una de las literales válidas
-        priority: 0.8,
-      };
-    });
+  const entries: MetadataRoute.Sitemap = [
+    sitemapEntry("/", 1, "daily"),
+    sitemapEntry("/lugares", 0.9, "daily"),
+    sitemapEntry("/productos", 0.9, "daily"),
+    sitemapEntry("/planes", 0.8, "monthly"),
+    sitemapEntry("/funcionalidades", 0.8, "monthly"),
+    sitemapEntry("/como-funciona", 0.8, "monthly"),
+    sitemapEntry("/registrar-negocio", 0.8, "monthly"),
+    sitemapEntry("/blog", 0.8, "daily"),
+    sitemapEntry("/ayuda", 0.5, "monthly"),
+    sitemapEntry("/contacto", 0.4, "monthly"),
+  ];
 
-  return [homeEntry, ...postEntries];
+  const municipalities = new Set(
+    (municipalitiesResult.data ?? [])
+      .map((row) => row.municipio?.trim())
+      .filter((municipio): municipio is string => Boolean(municipio)),
+  );
+  for (const municipality of municipalities) {
+    entries.push(
+      sitemapEntry(
+        `/lugares/${encodeURIComponent(municipality)}`,
+        0.7,
+        "weekly",
+      ),
+    );
+  }
+
+  const sitePathById = new Map(
+    [...storesById].map(([id, store]) => [id, store.sitioweb]),
+  );
+  const categoriesById = new Map(
+    ((categoriesResult.data ?? []) as CategoryRow[])
+      .filter(
+        (category) => category.storeId && storesById.has(category.storeId),
+      )
+      .map((category) => [category.id, category]),
+  );
+  const sites = [...storesById.values()];
+  for (const store of sites) {
+    const basePath = `/t/${encodeURIComponent(store.sitioweb)}`;
+    entries.push(
+      sitemapEntry(basePath, 0.8, "weekly", store.updated),
+      sitemapEntry(`${basePath}/about`, 0.5, "monthly"),
+      sitemapEntry(`${basePath}/about/ratings`, 0.5, "weekly"),
+      sitemapEntry(`${basePath}/blog`, 0.6, "weekly"),
+      sitemapEntry(`${basePath}/category`, 0.6, "weekly"),
+    );
+  }
+
+  for (const category of categoriesById.values()) {
+    const shop = category.storeId ? sitePathById.get(category.storeId) : null;
+    if (shop && category.id) {
+      entries.push(
+        sitemapEntry(
+          `/t/${encodeURIComponent(shop)}/category/${encodeURIComponent(category.id)}`,
+          0.6,
+          "weekly",
+        ),
+      );
+    }
+  }
+
+  for (const product of (productsResult.data ?? []) as ProductRow[]) {
+    const shop = product.storeId ? sitePathById.get(product.storeId) : null;
+    const category = product.caja ? categoriesById.get(product.caja) : null;
+    const categoryIsPublic =
+      !product.caja || category?.storeId === product.storeId;
+    if (shop && product.productId && categoryIsPublic) {
+      entries.push(
+        sitemapEntry(
+          `/t/${encodeURIComponent(shop)}/producto/${encodeURIComponent(product.productId)}`,
+          0.7,
+          "weekly",
+        ),
+      );
+    }
+  }
+
+  for (const article of (articlesResult.data ?? []) as ArticleRow[]) {
+    if (article.slug && article.ui_store && storesById.has(article.ui_store)) {
+      entries.push(
+        sitemapEntry(
+          `/blog/${encodeURIComponent(article.slug)}`,
+          0.6,
+          "monthly",
+        ),
+      );
+    }
+  }
+
+  return entries;
 }

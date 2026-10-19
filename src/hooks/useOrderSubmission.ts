@@ -40,7 +40,7 @@ export function useOrderSubmission({
   const hasSentWhatsappRef = useRef(false);
   const isUploadingRef = useRef(false);
 
-  const moneda = store.moneda.find((m) => m.defecto)?.nombre || "";
+  const moneda = store.monedas.find((m) => m.defecto)?.nombre || "";
 
   const goBackAfterOrder = useCallback(() => {
     if (store.compraUUID) router.push("/user");

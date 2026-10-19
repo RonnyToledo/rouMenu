@@ -1,9 +1,10 @@
 "use client";
 
+import { Fragment } from "react";
 import { ExternalLink, Globe, Loader2 } from "lucide-react";
 import useSWR from "swr";
 import Image from "next/image";
-import { logoApp } from "@/lib/image";
+import { logoApp } from "@/lib/core/image";
 
 interface OGData {
   url: string;
@@ -33,11 +34,9 @@ function LinkPreviewCard({ url }: { url: string }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 my-3">
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        <span className="text-sm text-muted-foreground">
-          Cargando vista previa...
-        </span>
+      <div className="not-prose my-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+        <Loader2 className="size-4 animate-spin text-slate-500" />
+        <span className="text-sm text-slate-500">Cargando vista previa...</span>
       </div>
     );
   }
@@ -48,11 +47,11 @@ function LinkPreviewCard({ url }: { url: string }) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 my-3 text-sm text-muted-foreground hover:bg-accent/50 transition-colors no-underline"
+        className="not-prose my-3 flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-500 no-underline transition-colors hover:bg-slate-50"
       >
-        <Globe className="h-4 w-4 shrink-0" />
+        <Globe className="size-4 shrink-0" />
         <span className="truncate">{url}</span>
-        <ExternalLink className="h-3.5 w-3.5 shrink-0 ml-auto" />
+        <ExternalLink className="ml-auto size-3.5 shrink-0" />
       </a>
     );
   }
@@ -62,33 +61,33 @@ function LinkPreviewCard({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex overflow-hidden rounded-lg border border-border bg-card my-3 hover:border-foreground/20 transition-all no-underline"
+      className="not-prose group my-3 flex overflow-hidden rounded-2xl border border-slate-200 bg-white no-underline transition hover:border-slate-400 hover:shadow-lg hover:shadow-slate-900/5"
     >
       {data.image && (
-        <div className="relative block w-24 shrink-0 bg-muted">
+        <div className="relative block w-24 shrink-0 bg-slate-100">
           <Image
             src={data.image || logoApp}
-            alt={data.title || "Link preview"}
+            alt={data.title || "Vista previa del enlace"}
             width={100}
             height={100}
+            unoptimized
             className="h-full w-full object-cover"
-            crossOrigin="anonymous"
             onError={(e) => {
               (e.target as HTMLImageElement).style.display = "none";
             }}
           />
         </div>
       )}
-      <div className="flex flex-1 flex-col justify-center gap-1 p-3 min-w-0">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-3">
+        <div className="flex items-center gap-2 text-xs text-slate-500">
           {data.favicon && (
             <Image
               src={data.favicon || logoApp}
               alt=""
-              width={100}
-              height={100}
-              className="h-4 w-4 rounded-sm"
-              crossOrigin="anonymous"
+              width={16}
+              height={16}
+              unoptimized
+              className="size-4 rounded-sm"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = "none";
               }}
@@ -97,18 +96,18 @@ function LinkPreviewCard({ url }: { url: string }) {
           <span className="truncate">{data.siteName}</span>
         </div>
         {data.title && (
-          <p className="text-sm font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+          <p className="line-clamp-2 text-sm font-semibold text-slate-950 transition-colors group-hover:text-slate-600">
             {data.title}
           </p>
         )}
         {data.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2">
+          <p className="line-clamp-2 text-xs text-slate-500">
             {data.description}
           </p>
         )}
       </div>
       <div className="flex items-center pr-3">
-        <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+        <ExternalLink className="size-4 text-slate-400 transition-colors group-hover:text-slate-900" />
       </div>
     </a>
   );
@@ -122,100 +121,81 @@ export function extractLinksFromHTML(html: string): string[] {
 
   while ((match = regex.exec(html)) !== null) {
     const url = match[1];
-    // Only include http/https URLs
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      if (!urls.includes(url)) {
-        urls.push(url);
-      }
-    }
+    if (/^https?:\/\//.test(url) && !urls.includes(url)) urls.push(url);
   }
 
   return urls;
 }
 
+const VOID = new Set([
+  "br",
+  "hr",
+  "img",
+  "input",
+  "meta",
+  "link",
+  "source",
+  "wbr",
+  "col",
+]);
+
 /**
- * Splits HTML so that each <a href="https://..."> gets a preview card
- * rendered immediately after it in the flow.
- *
- * Strategy: walk the HTML string, find every <a> that points to an external
- * URL, and split around the *closing block element* that contains it
- * (e.g. </p>, </li>, </h1>…). This way the card appears right below the
- * paragraph / list-item / heading that contains the link.
+ * Divide el HTML en bloques de primer nivel (p, ul, h2, blockquote…) llevando
+ * la profundidad de etiquetas, para no partir listas ni tablas por la mitad.
  */
+function splitTopLevel(html: string): string[] {
+  const out: string[] = [];
+  const re = /<(\/?)([a-z][a-z0-9]*)\b[^>]*?(\/?)>/gi;
+  let depth = 0;
+  let start = 0;
+  let m: RegExpExecArray | null;
 
-interface HTMLSegment {
-  html: string;
-  linkUrl: string | null; // URL to preview after this segment, or null
-}
+  const cut = (end: number) => {
+    if (end > start) out.push(html.slice(start, end));
+    start = end;
+  };
 
-function splitHTMLByLinks(html: string): HTMLSegment[] {
-  // Regex that matches a full <a ...href="https://..."...>...</a> tag
-  const linkRegex =
-    /<a\s[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>[\s\S]*?<\/a>/gi;
-
-  const segments: HTMLSegment[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = linkRegex.exec(html)) !== null) {
-    const url = match[1];
-    const matchEnd = match.index + match[0].length;
-
-    // Find the next closing block tag after this <a> to split there
-    const afterLink = html.slice(matchEnd);
-    const closingBlockRegex =
-      /(<\/(?:p|li|div|h[1-6]|blockquote|section|article|td|th|figcaption|dd|dt)>)/i;
-    const closingMatch = closingBlockRegex.exec(afterLink);
-
-    let splitPoint: number;
-    if (closingMatch) {
-      splitPoint = matchEnd + closingMatch.index + closingMatch[0].length;
-    } else {
-      // No closing block found — split right after the </a>
-      splitPoint = matchEnd;
+  while ((m = re.exec(html)) !== null) {
+    const tag = m[2].toLowerCase();
+    if (VOID.has(tag) || m[3]) {
+      if (depth === 0) cut(re.lastIndex);
+      continue;
     }
-
-    // Grab everything from lastIndex to splitPoint as one segment
-    const segmentHtml = html.slice(lastIndex, splitPoint);
-    segments.push({ html: segmentHtml, linkUrl: url });
-    lastIndex = splitPoint;
+    if (m[1]) {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) cut(re.lastIndex);
+    } else {
+      depth++;
+    }
   }
-
-  // Push any remaining HTML after the last link
-  if (lastIndex < html.length) {
-    segments.push({ html: html.slice(lastIndex), linkUrl: null });
-  }
-
-  // If no links were found at all, return a single segment with the full HTML
-  if (segments.length === 0) {
-    segments.push({ html, linkUrl: null });
-  }
-
-  return segments;
+  cut(html.length);
+  return out;
 }
-function styledHTML(html: string): string {
+
+// Los enlaces externos se abren en pestaña nueva. El color y el subrayado
+// los aplica `.prose a` desde globals.css.
+function externalLinks(html: string): string {
   return html.replace(
-    /<a\s([^>]*href=["'](?:https?:\/\/[^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi,
-    '<a $1 target="_blank" rel="noopener noreferrer" style="color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 2px;">$2</a>',
+    /<a\s([^>]*href=["']https?:\/\/[^"']+["'][^>]*)>/gi,
+    '<a $1 target="_blank" rel="noopener noreferrer">',
   );
 }
 
 export function HTMLPreviewWithLinkPreviews({ html }: { html: string }) {
-  const segments = splitHTMLByLinks(html);
+  const blocks = splitTopLevel(html);
 
   return (
     <div>
-      {segments.map((segment, i) => (
-        <div key={i}>
-          {/* Render the HTML chunk */}
+      {blocks.map((block, i) => (
+        <Fragment key={i}>
           <div
-            className="prose prose-slate dark:prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: styledHTML(segment.html) }}
+            className="prose prose-slate max-w-none"
+            dangerouslySetInnerHTML={{ __html: externalLinks(block) }}
           />
-
-          {/* Inline link preview card right after */}
-          {segment.linkUrl && <LinkPreviewCard url={segment.linkUrl} />}
-        </div>
+          {extractLinksFromHTML(block).map((url) => (
+            <LinkPreviewCard key={url} url={url} />
+          ))}
+        </Fragment>
       ))}
     </div>
   );

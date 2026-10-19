@@ -1,14 +1,73 @@
 // reducerGeneral.ts
-import { StarDistribution, AppState, Product } from "@/types/InitialStatus";
+import {
+  StarDistribution,
+  AppState,
+  Product,
+  ProductVariant,
+  ForcePriceMap,
+} from "@/types/InitialStatus";
 import { smartRound } from "@/functions/precios";
 import { sileo } from "sileo";
 import {
   convertQuantityDiscount,
   repriceVariantForQuantity,
-} from "@/lib/discountUtils";
-import { roundToNearestFive } from "@/lib/pricing/currency";
+} from "@/lib/cart/discountUtils";
+import { resolveForcedPrice, roundToNearestFive } from "@/lib/pricing/currency";
 
-import { saveCartToIDB, clearCartFromIDB } from "@/lib/indexedDBCart";
+import { saveCartToIDB, clearCartFromIDB } from "@/lib/cart/indexedDBCart";
+
+// ─── Force price (precio por moneda) ──────────────────────────────────────────
+// Contrato definido en el admin (VariantsManager → product_variants.force_price)
+// y tipado en @/types/InitialStatus junto a ProductVariant:
+//   { [monedaId: string]: { mode: "default" | "fixed" | "disabled", value?: number } }
+// - "default"  → usa la tasa general de la moneda (monedas.valor)
+// - "fixed"    → ignora la tasa general y usa "value" como precio final directo
+// - "disabled" → la variante no se vende en esa moneda
+
+/**
+ * Resuelve la conversión efectiva de una moneda para una variante puntual,
+ * respetando el override de force_price si existe. Si el modo es "disabled",
+ * la tasa general se devuelve igual (para no romper el cálculo de precio de
+ * referencia) pero marcada con disabled:true para que la UI la trate como
+ * no comprable en esa moneda.
+ */
+function resolveVariantRate(
+  forcePrice: ForcePriceMap | undefined,
+  monedaId: number,
+  fallbackValor: number,
+  valorOrigen: number,
+): { valor: number; disabled: boolean; direct: boolean } {
+  const cfg = forcePrice?.[String(monedaId)];
+  if (!cfg || cfg.mode === "default") {
+    return {
+      valor: valorOrigen / fallbackValor,
+      disabled: false,
+      direct: false,
+    };
+  }
+  if (cfg.mode === "disabled") {
+    return {
+      valor: valorOrigen / fallbackValor,
+      disabled: true,
+      direct: false,
+    };
+  }
+  if (cfg.mode === "fixed" && Number(cfg.value) > 0) {
+    return { valor: Number(cfg.value), disabled: false, direct: true };
+  }
+  return { valor: valorOrigen / fallbackValor, disabled: false, direct: false };
+}
+
+/**
+ * true si la variante quedó marcada como no disponible en la moneda
+ * actualmente seleccionada por el store. Útil en componentes de UI para
+ * ocultar/deshabilitar botones de agregar al carrito.
+ */
+export function isCurrencyDisabled(
+  variant: { currencyDisabled?: boolean } | null | undefined,
+): boolean {
+  return !!variant?.currencyDisabled;
+}
 
 // ─── Acciones tipadas ────────────────────────────────────────────────────────
 
@@ -77,6 +136,86 @@ export function cartKey(
   return `${product.productId}:${product.selected_variant!.id}`;
 }
 
+function getSafeCartQuantity(
+  rawQty: number | string | undefined,
+  fallback = 0,
+): number {
+  const value = Number(rawQty ?? fallback);
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+}
+
+function normalizeStoredVariant(
+  product: Product,
+  variant: ProductVariant | undefined,
+  requestedQty?: number,
+  stockControlled = true,
+): ProductVariant | undefined {
+  if (!variant) return undefined;
+
+  const catalogVariant =
+    product.variants?.find((candidate) => candidate.id === variant.id) ??
+    product.selected_variant;
+
+  const availableStock = Math.max(
+    0,
+    Number(catalogVariant?.stock ?? variant.stock ?? 0) || 0,
+  );
+  const safeQty = getSafeCartQuantity(requestedQty ?? variant.Cant ?? 0, 0);
+  const clampedQty =
+    availableStock > 0
+      ? stockControlled
+        ? Math.min(safeQty, availableStock)
+        : safeQty
+      : 0;
+
+  if (clampedQty <= 0) return undefined;
+
+  const normalizedVariant = {
+    ...catalogVariant,
+    ...variant,
+    stock: availableStock,
+    Cant: clampedQty,
+    price: variant.price ?? catalogVariant?.price ?? 0,
+    old_price: variant.old_price ?? catalogVariant?.old_price ?? 0,
+    image: variant.image ?? catalogVariant?.image ?? "",
+  };
+
+  return (
+    repriceVariantForQuantity(normalizedVariant, clampedQty) ??
+    normalizedVariant
+  );
+}
+
+function sanitizeHydratedProduct(
+  savedProduct: Partial<Product> | undefined,
+  catalogProducts: Product[],
+  stockControlled = true,
+): Product | null {
+  if (!savedProduct || !savedProduct.productId) return null;
+
+  const catalog = catalogProducts.find(
+    (item) => item.productId === savedProduct.productId,
+  );
+  if (!catalog) return null;
+
+  const variant = savedProduct.selected_variant;
+  const normalizedVariant = normalizeStoredVariant(
+    catalog,
+    variant,
+    getSafeCartQuantity(variant?.Cant ?? savedProduct?.Cant, 0),
+    stockControlled,
+  );
+
+  if (!normalizedVariant) return null;
+
+  return {
+    ...catalog,
+    ...savedProduct,
+    selected_variant: normalizedVariant,
+  };
+}
+
 // ─── mergeCartDataWithProducts ───────────────────────────────────────────────
 /**
  * Fusiona el carrito guardado (IDB) con el catálogo actual de productos.
@@ -86,86 +225,37 @@ export function cartKey(
 function mergeCartDataWithProducts(
   products: Product[],
   savedCart: Product[],
+  stockControlled = true,
 ): Product[] {
   if (!savedCart || !Array.isArray(savedCart) || savedCart.length === 0)
     return products;
 
-  // Construir mapa: cartKey -> savedProduct para búsqueda rápida
-  const savedMap = new Map<string, Product>();
-  for (const saved of savedCart) {
-    savedMap.set(cartKey(saved), saved);
+  const sanitized = savedCart
+    .map((saved) => sanitizeHydratedProduct(saved, products, stockControlled))
+    .filter((item): item is Product => !!item);
+
+  const deduped = new Map<string, Product>();
+  for (const product of sanitized) {
+    deduped.set(cartKey(product), product);
   }
 
-  const result: Product[] = [];
+  const stockSafeProducts = products.map(
+    (product) => deduped.get(cartKey(product)) ?? product,
+  );
 
-  for (const product of products) {
-    // Buscar coincidencia exacta (productId sin variante extra)
-    const baseKey = product.productId;
-    const baseSaved = savedMap.get(baseKey);
+  const mergedKeys = new Set(
+    stockSafeProducts.map((product) => cartKey(product)),
+  );
 
-    if (baseSaved) {
-      const updatedProduct = { ...product };
-
-      // ✅ Leer Cant desde top-level primero (así lo guarda persistCartIDB)
-      const savedCant = baseSaved.selected_variant?.Cant ?? 0;
-      if (savedCant > 0 && updatedProduct.selected_variant) {
-        const mergedVariant = {
-          ...updatedProduct.selected_variant,
-          ...baseSaved.selected_variant,
-          Cant:
-            (product.selected_variant?.stock || 0) < savedCant
-              ? product.selected_variant?.stock || 0
-              : savedCant,
-        };
-        updatedProduct.selected_variant = repriceVariantForQuantity(
-          mergedVariant,
-          mergedVariant.Cant ?? 0,
-        )!;
-      }
-
-      result.push(updatedProduct);
-    } else {
-      result.push(product);
-    }
-
-    // Buscar items de variantes no-default para este producto
-    for (const [key, saved] of savedMap.entries()) {
-      if (
-        key.startsWith(`${product.productId}:`) &&
-        saved.selected_variant &&
-        !isDefaultVariant(saved.selected_variant)
-      ) {
-        // Reconstruir el producto con la variante guardada
-        const variant = saved.selected_variant;
-        const stock = variant.stock ?? product.selected_variant?.stock ?? 0;
-        const restoredCant =
-          stock < (saved.selected_variant?.Cant || 0)
-            ? stock
-            : saved.selected_variant?.Cant || 0;
-
-        if (restoredCant > 0) {
-          const restoredVariant = repriceVariantForQuantity(
-            {
-              ...variant,
-              price: variant.price ?? 0,
-              oldPrice: variant.oldPrice ?? 0,
-              stock: variant.stock ?? 0,
-              image: variant.image ?? "",
-            },
-            restoredCant,
-          );
-
-          result.push({
-            ...product,
-            // Datos de la variante
-            selected_variant: restoredVariant!,
-          });
-        }
-      }
+  for (const product of sanitized) {
+    const key = cartKey(product);
+    if (!mergedKeys.has(key)) {
+      stockSafeProducts.push(product);
+      mergedKeys.add(key);
     }
   }
 
-  return result;
+  return stockSafeProducts;
 }
 
 // ─── persistCartIDB ──────────────────────────────────────────────────────────
@@ -241,10 +331,98 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       return { ...state, afiliate: action.payload };
 
     case "AddCart": {
-      const newProduct: Product = JSON.parse(action.payload);
-      const incomingKey = cartKey(newProduct);
+      let newProduct: Product;
+      try {
+        newProduct = JSON.parse(action.payload);
+      } catch {
+        return state;
+      }
 
-      // Buscar si ya existe una entrada con esa clave en el carrito
+      const catalogProduct = state.products.find(
+        (p) => p.productId === newProduct.productId,
+      );
+
+      if (!catalogProduct || !newProduct.productId) {
+        return state;
+      }
+
+      const variantFromCatalog =
+        catalogProduct.selected_variant ||
+        catalogProduct.variants?.find(
+          (variant) => variant.id === newProduct.selected_variant?.id,
+        );
+
+      const availableStock = Math.max(
+        0,
+        Number(
+          variantFromCatalog?.stock ?? newProduct.selected_variant?.stock ?? 0,
+        ) || 0,
+      );
+      const requestedQty = getSafeCartQuantity(
+        newProduct.selected_variant?.Cant,
+        0,
+      );
+
+      const incomingKey = cartKey({
+        ...catalogProduct,
+        ...newProduct,
+        selected_variant: {
+          ...(variantFromCatalog ?? newProduct.selected_variant),
+          ...newProduct.selected_variant,
+        },
+      } as Product);
+
+      // Cant=0 es la operación de quitar la línea; no debe depender del stock.
+      if (requestedQty <= 0) {
+        const updatedProducts = state.products.map((product) =>
+          cartKey(product) === incomingKey
+            ? {
+                ...product,
+                selected_variant: product.selected_variant
+                  ? { ...product.selected_variant, Cant: 0 }
+                  : product.selected_variant,
+              }
+            : product,
+        );
+        persistCartIDB(state.sitioweb || "", updatedProducts);
+        return { ...state, products: updatedProducts };
+      }
+
+      if (availableStock <= 0) {
+        sileo.error({
+          title: "Producto agotado",
+          description: `${newProduct.title || "Este producto"} no tiene stock disponible en este momento.`,
+        });
+        return state;
+      }
+
+      const safeQty = state.stocks
+        ? Math.min(requestedQty, availableStock)
+        : requestedQty;
+      const safeProduct = {
+        ...catalogProduct,
+        ...newProduct,
+        selected_variant: {
+          ...(variantFromCatalog ?? newProduct.selected_variant),
+          ...newProduct.selected_variant,
+          stock: availableStock,
+          Cant: safeQty,
+        },
+      } as Product;
+
+      if (
+        isCurrencyDisabled(
+          safeProduct.selected_variant as ProductVariant | undefined,
+        ) &&
+        (safeProduct.selected_variant?.Cant ?? 0) > 0
+      ) {
+        sileo.error({
+          title: "No disponible",
+          description: `${safeProduct.title || "Este producto"} no está disponible en la moneda seleccionada.`,
+        });
+        return state;
+      }
+
       const existingIndex = state.products.findIndex(
         (p) => cartKey(p) === incomingKey,
       );
@@ -252,40 +430,35 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       let updatedProducts: Product[];
 
       if (existingIndex >= 0) {
-        // Actualizar la entrada existente
         updatedProducts = state.products.map((p) =>
-          cartKey(p) === incomingKey ? newProduct : p,
+          cartKey(p) === incomingKey ? safeProduct : p,
         );
       } else {
-        // Es una variante nueva — insertar después del producto base
         const baseIndex = state.products.findIndex(
           (p) =>
-            p.productId === newProduct.productId && p.selected_variant?.default,
+            p.productId === safeProduct.productId &&
+            p.selected_variant?.default,
         );
         if (baseIndex >= 0) {
           updatedProducts = [
             ...state.products.slice(0, baseIndex + 1),
-            newProduct,
+            safeProduct,
             ...state.products.slice(baseIndex + 1),
           ];
         } else {
-          updatedProducts = [...state.products, newProduct];
+          updatedProducts = [...state.products, safeProduct];
         }
       }
 
-      // Si la cantidad llega a 0 y es una variante no-default, eliminar la entrada
-      updatedProducts = updatedProducts.filter((p) => {
-        if (
-          !isDefaultVariant(p.selected_variant) &&
-          (p.selected_variant?.Cant ?? 0) <= 0
-        )
-          return false;
-        return true;
-      });
+      const uniqueProducts = new Map<string, Product>();
+      for (const item of updatedProducts) {
+        uniqueProducts.set(cartKey(item), item);
+      }
 
-      persistCartIDB(state.sitioweb || "", updatedProducts);
+      const cleanedProducts = Array.from(uniqueProducts.values());
+      persistCartIDB(state.sitioweb || "", cleanedProducts);
 
-      return { ...state, products: updatedProducts };
+      return { ...state, products: cleanedProducts };
     }
 
     case "AddComparar": {
@@ -312,12 +485,12 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
 
     case "AddComent": {
       const key = String(action.payload.star) as keyof StarDistribution;
-      const value = state.comentTienda.porEstrellas[key] + 1;
+      const value = state.comentarios.porEstrellas[key] + 1;
       return {
         ...state,
-        comentTienda: {
-          ...state.comentTienda,
-          porEstrellas: { ...state.comentTienda.porEstrellas, [key]: value },
+        comentarios: {
+          ...state.comentarios,
+          porEstrellas: { ...state.comentarios.porEstrellas, [key]: value },
         },
       };
     }
@@ -348,15 +521,15 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
 
     case "ChangeCurrent": {
       const id = action.payload as number;
-      const newDefault = state.moneda.find((m) => m.id === id);
+      const newDefault = state.monedas.find((m) => m.id === id);
       if (!newDefault) return state;
 
-      const oldDefault = state.moneda.find((m) => m.defecto) ?? { valor: 1 };
+      const oldDefault = state.monedas.find((m) => m.defecto) ?? { valor: 1 };
       const valorNew = Number(newDefault.valor ?? 1) || 1;
       const valorOld = Number(oldDefault.valor ?? 1) || 1;
 
-      const monedaMap = (state.moneda || []).reduce<
-        Record<number, (typeof state.moneda)[0]>
+      const monedaMap = (state.monedas || []).reduce<
+        Record<number, (typeof state.monedas)[0]>
       >((acc, m) => {
         acc[m.id] = m;
         return acc;
@@ -364,74 +537,122 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
 
       const envFactor = valorOld / valorNew;
 
+      // Se acumulan aquí los títulos de productos que quedaron fuera del
+      // carrito por no estar disponibles en la nueva moneda (force_price:
+      // disabled), para avisar al usuario con un solo toast al final.
+      const removedFromCart: string[] = [];
+
+      const nextProducts = (state.products || []).map((p) => {
+        const monedaOrigen = monedaMap[p.default_moneda] ?? oldDefault;
+        const valorOrigen = Number(monedaOrigen?.valor ?? 1) || 1;
+
+        const convertVariant = (
+          variant: ProductVariant | undefined,
+        ): ProductVariant | undefined => {
+          if (!variant) return variant;
+
+          // Factor de conversión REAL — siempre la tasa entre monedas,
+          // nunca el valor de un force_price "fixed"
+          const factor = valorOrigen / valorNew;
+
+          // Solo nos interesa "disabled" de acá; el "valor" de fixed
+          // ya no se usa para escalar nada, solo lo maneja resolveForcedPrice
+          const { disabled } = resolveVariantRate(
+            variant.force_price,
+            newDefault.id,
+            valorNew,
+            valorOrigen,
+          );
+
+          const convertPrice = (value: number | null | undefined) =>
+            value == null
+              ? undefined
+              : resolveForcedPrice(
+                  value,
+                  valorOrigen,
+                  valorNew,
+                  variant.force_price,
+                  newDefault.id,
+                );
+
+          // Si la variante queda deshabilitada en la nueva moneda y estaba
+          // en el carrito (Cant > 0), se saca del carrito.
+          const wasInCart = (variant.Cant ?? 0) > 0;
+          const mustDropFromCart = disabled && wasInCart;
+
+          return {
+            ...variant,
+            currencyDisabled: disabled,
+            ...(mustDropFromCart ? { Cant: 0 } : {}),
+            basePrice: convertPrice(variant.basePrice),
+            price: convertPrice(variant.price),
+            old_price: convertPrice(variant.old_price),
+            priceCompra:
+              variant.priceCompra != null
+                ? smartRound(
+                    roundToNearestFive((variant.priceCompra ?? 0) * factor),
+                  )
+                : undefined,
+            embalaje:
+              variant.embalaje != null
+                ? smartRound(
+                    roundToNearestFive((variant.embalaje ?? 0) * factor),
+                  )
+                : 0,
+            quantity_discounts:
+              variant.quantity_discounts?.map((rule) =>
+                convertQuantityDiscount(rule, factor),
+              ) ?? [],
+          };
+        };
+
+        const updatedVariant = convertVariant(
+          p.selected_variant as ProductVariant | undefined,
+        );
+
+        if (
+          (p.selected_variant?.Cant ?? 0) > 0 &&
+          updatedVariant?.currencyDisabled &&
+          (updatedVariant.Cant ?? 0) === 0
+        ) {
+          removedFromCart.push(p.title || "Producto");
+        }
+
+        return {
+          ...p,
+          default_moneda: newDefault.id,
+          variants: (p.variants || []).map(
+            (variant) =>
+              convertVariant(
+                variant as ProductVariant,
+              )! as Product["variants"][number],
+          ),
+          selected_variant: updatedVariant as Product["selected_variant"],
+        };
+      });
+
+      if (removedFromCart.length > 0) {
+        persistCartIDB(state.sitioweb || "", nextProducts);
+        sileo.error({
+          title: "Productos fuera del carrito",
+          description:
+            removedFromCart.length === 1
+              ? `${removedFromCart[0]} no está disponible en ${newDefault.nombre} y se quitó del carrito.`
+              : `${removedFromCart.length} productos no están disponibles en ${newDefault.nombre} y se quitaron del carrito.`,
+        });
+      }
+
       return {
         ...state,
         envios: (state.envios ?? []).map((env) => ({
           ...env,
           precio: smartRound(roundToNearestFive((env.precio ?? 0) * envFactor)),
         })),
-        moneda: (state.moneda || []).map((obj) => ({
+        monedas: (state.monedas || []).map((obj) => ({
           ...obj,
           defecto: obj.id === id,
         })),
-        products: (state.products || []).map((p) => {
-          const monedaOrigen = monedaMap[p.default_moneda] ?? oldDefault;
-          const valorOrigen = Number(monedaOrigen?.valor ?? 1) || 1;
-          const factor = valorOrigen / valorNew;
-          const convertVariant = (variant: Product["selected_variant"]) =>
-            variant
-              ? {
-                  ...variant,
-                  basePrice:
-                    variant.basePrice != null
-                      ? smartRound(
-                          roundToNearestFive((variant.basePrice ?? 0) * factor),
-                        )
-                      : undefined,
-                  price:
-                    variant.price != null
-                      ? smartRound(
-                          roundToNearestFive((variant.price ?? 0) * factor),
-                        )
-                      : undefined,
-                  oldPrice:
-                    variant.oldPrice != null
-                      ? smartRound(
-                          roundToNearestFive((variant.oldPrice ?? 0) * factor),
-                        )
-                      : undefined,
-                  priceCompra:
-                    variant.priceCompra != null
-                      ? smartRound(
-                          roundToNearestFive(
-                            (variant.priceCompra ?? 0) * factor,
-                          ),
-                        )
-                      : undefined,
-                  embalaje:
-                    variant.embalaje != null
-                      ? smartRound(
-                          roundToNearestFive((variant.embalaje ?? 0) * factor),
-                        )
-                      : 0,
-                  quantity_discounts:
-                    variant.quantity_discounts?.map((rule) =>
-                      convertQuantityDiscount(rule, factor),
-                    ) ?? [],
-                }
-              : variant;
-
-          const updatedVariant = convertVariant(p.selected_variant);
-
-          return {
-            ...p,
-            default_moneda: newDefault.id,
-            variants: (p.variants || []).map(
-              (variant) => convertVariant(variant)!,
-            ),
-            selected_variant: updatedVariant,
-          };
-        }),
+        products: nextProducts,
       };
     }
 
@@ -464,6 +685,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       const mergedProducts = mergeCartDataWithProducts(
         state.products,
         savedCart,
+        state.stocks,
       );
       return { ...state, products: mergedProducts };
     }

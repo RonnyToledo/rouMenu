@@ -4,7 +4,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { initialState, Rating, RatingInterface } from "../About/RatingModal";
 import { useAuth } from "@/context/AppContext";
-import { logoUser } from "@/lib/image";
+import { logoUser } from "@/lib/core/image";
 import { MyContext } from "@/context/MyContext";
 
 export default function PreviewRatingGeneral({

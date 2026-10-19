@@ -5,8 +5,8 @@ import { MyContext } from "@/context/MyContext";
 import { useRouter } from "next/navigation";
 import { v4 as uuidv4 } from "uuid";
 import { smartRound } from "@/functions/precios";
-import CartClean from "./CartClean";
-import { useApp, useAuth } from "@/context/AppContext";
+import { CartAddLoadingOverlay } from "./CartClean";
+import { useAuth } from "@/context/AppContext";
 import PreviewRatingGeneral from "../General/PreviewRatingGeneral";
 import { motion, AnimatePresence } from "framer-motion";
 import Details from "./Details";
@@ -46,7 +46,6 @@ const stepVariants = {
 
 export default function CartPage() {
   const router = useRouter();
-  const { generalData } = useApp();
   const { user, loading } = useAuth();
   const { store, dispatchStore } = useContext(MyContext);
 
@@ -71,7 +70,7 @@ export default function CartPage() {
     descripcion: persistedContact.descripcion || "",
   });
 
-  const { sentinelRef, isStuck } = useStickyHeader();
+  const { sentinelRef } = useStickyHeader();
 
   useSyncPurchaseWithStore(store, setPurchase);
 
@@ -122,6 +121,31 @@ export default function CartPage() {
     store.sitioweb,
   ]);
 
+  useEffect(() => {
+    const deliveryOptions = [
+      ...(store.local || (store.envios?.length ?? 0) === 0
+        ? [{ lugar: "Local", precio: 0 }]
+        : []),
+      ...(store.envios ?? []),
+    ];
+
+    if (deliveryOptions.length === 0) return;
+
+    const exists = deliveryOptions.some(
+      (option) => option.lugar === purchase.lugar,
+    );
+
+    if (!exists) {
+      const first = deliveryOptions[0];
+
+      setPurchase((prev) => ({
+        ...prev,
+        lugar: first.lugar,
+        shipping: first.precio,
+      }));
+    }
+  }, [store.local, store.envios, purchase.lugar]);
+
   const totalItems = useMemo(
     () =>
       purchase.pedido.reduce(
@@ -141,7 +165,7 @@ export default function CartPage() {
     [purchase.total, purchase.shipping, discountAmount],
   );
 
-  const moneda = store.moneda.find((m) => m.defecto)?.nombre || "";
+  const moneda = store.monedas.find((m) => m.defecto)?.nombre || "";
 
   if (loading) {
     return (
@@ -151,21 +175,12 @@ export default function CartPage() {
     );
   }
 
-  if (purchase.pedido.length === 0) return <CartClean count={count} />;
+  if (purchase.pedido.length === 0) return <CartAddLoadingOverlay />;
   return (
     <div className="bg-background min-h-screen pb-28">
       <div ref={sentinelRef} className="h-px" />
 
-      <div
-        className={
-          "sticky top-12 p-2 z-20 bg-background/80 backdrop-blur-lg border-b border-border/60 transition-transform duration-30"
-        }
-        style={{
-          transform: !(isStuck && generalData.top_hidden)
-            ? "translateY(0)"
-            : "translateY(-48px)",
-        }}
-      >
+      <div className="sticky top-(--header-offset,3.5rem) p-2 z-20 bg-background/80 backdrop-blur-lg border-b border-border/60 transition-[top] duration-300">
         <StepIndicator
           currentStep={currentStep}
           setCurrentStep={(s) => setCurrentStep(s as 1 | 2)}

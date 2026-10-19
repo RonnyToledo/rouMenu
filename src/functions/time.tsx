@@ -22,13 +22,13 @@ function nowMinutes(): number {
  */
 function diaHoy(): string {
   return [
-    "Domingo",
-    "Lunes",
-    "Martes",
-    "Miercoles",
-    "Jueves",
-    "Viernes",
-    "Sabado",
+    "domingo",
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
   ][new Date().getDay()];
 }
 
@@ -37,7 +37,8 @@ function diaHoy(): string {
  */
 export function isOpenNow(horario: ScheduleInterface[]): boolean {
   if (!horario?.length) return false;
-  const hoy = horario.find((h) => h.dia === diaHoy());
+  const hoy = horario.find((h) => h.nombre == diaHoy());
+
   if (!hoy || !hoy.turnos.length) return false;
   const now = nowMinutes();
 
@@ -60,7 +61,7 @@ export function isOpenNow(horario: ScheduleInterface[]): boolean {
  */
 export function minutosParaCierre(horario: ScheduleInterface[]): number | null {
   if (!horario?.length) return null;
-  const hoy = horario.find((h) => h.dia === diaHoy());
+  const hoy = horario.find((h) => h.nombre === diaHoy());
   if (!hoy || !hoy.turnos.length) return null;
   const now = nowMinutes();
 
@@ -92,7 +93,7 @@ export function minutosParaApertura(
     const fecha = horario[offset];
     if (!fecha || !fecha.turnos.length) continue;
     for (const turno of fecha.turnos) {
-      if (!turno.open) continue;
+      if (!turno?.open) continue;
       const ap = timeToMinutes(turno.apertura);
       if (offset === 0 && ap > now) return ap - now;
       if (offset > 0) return offset * 24 * 60 - now + ap;
@@ -142,7 +143,7 @@ export function isOpen(horario: ScheduleInterface[]): IsOpenStoreInteface {
  * ¿Es 24h hoy?
  */
 export function isOpen24HoursToday(horario: ScheduleInterface[]): boolean {
-  const hoy = horario?.find((h) => h.dia === diaHoy());
+  const hoy = horario?.find((h) => h.nombre === diaHoy());
   return hoy?.turnos.some((t) => t.open && t.es_24h) ?? false;
 }
 

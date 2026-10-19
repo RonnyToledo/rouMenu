@@ -7,13 +7,13 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
-  DrawerDescription,
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MyContext } from "@/context/MyContext";
 import { smartRound } from "@/functions/precios";
+import { formatAmount } from "@/lib/pricing/currency";
 import { Categoria, Product, ProductVariant } from "@/types/InitialStatus";
 import {
   MdOutlineShoppingCart,
@@ -22,12 +22,13 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Image from "next/image";
-import { logoApp } from "@/lib/image";
 import { getTotalFinal } from "@/functions/getTotalPedido";
 import { toast } from "sonner";
 import { ScrollTo } from "@/functions/ScrollTo";
-import { buildCartTitle } from "@/lib/variantUtils";
-import { discountLabel, getApplicableDiscount } from "@/lib/discountUtils";
+import { logoApp, BannerApp } from "@/lib/core/image";
+import { buildCartTitle } from "@/lib/cart/variantUtils";
+import { getApplicableDiscount, discountLabel } from "@/lib/cart/discountUtils";
+import { buildShareCartUrl } from "@/lib/cart/shareCart";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -35,7 +36,6 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Share2, Copy, Check, Trash2 } from "lucide-react";
-import { buildShareCartUrl } from "@/lib/shareCart";
 import { cartKey, isDefaultVariant } from "@/reducer/reducerGeneral";
 import { useShareOrCopy } from "@/hooks/useShareOrCopy";
 import FloatingDock from "@/components/cart/FloatingDock";
@@ -90,6 +90,11 @@ export default function DrawerCart() {
     () => getTotalFinal(store, store.products),
     [store],
   );
+  const cartCurrency =
+    store.monedas.find((currency) => currency.defecto)?.nombre ||
+    store.monedas[0]?.nombre ||
+    "";
+  const formattedCartTotal = `$${formatAmount(cartTotal)}${cartCurrency ? ` ${cartCurrency}` : ""}`;
 
   const redirectToProductOrCategory = useCallback(
     (id: string, categoria: string) => {
@@ -163,7 +168,7 @@ export default function DrawerCart() {
                   {totalItems} {totalItems === 1 ? "producto" : "productos"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Total: ${cartTotal}
+                  Total: {formattedCartTotal}
                 </p>
               </div>
             </div>
@@ -191,7 +196,7 @@ export default function DrawerCart() {
                     {totalItems} {totalItems === 1 ? "producto" : "productos"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Total: ${cartTotal}
+                    Total: {formattedCartTotal}
                   </p>
                 </div>
               </div>
@@ -234,7 +239,6 @@ export default function DrawerCart() {
               </DropdownMenu>
             </div>
           </DrawerTitle>
-          <DrawerDescription />
         </DrawerHeader>
 
         <div className="max-h-80 overflow-y-auto">
@@ -252,7 +256,10 @@ export default function DrawerCart() {
                       item.selected_variant,
                     )}
                     image={
-                      item.selected_variant?.image || store.urlPoster || logoApp
+                      item.selected_variant?.image ||
+                      store.urlPoster ||
+                      BannerApp ||
+                      logoApp
                     }
                     cantidad={item.selected_variant?.Cant || 0}
                     embalaje={item.selected_variant?.embalaje || 0}
@@ -292,7 +299,7 @@ export default function DrawerCart() {
               Total:
             </span>
             <span className="font-bold text-lg text-foreground">
-              ${cartTotal}
+              {formattedCartTotal}
             </span>
           </div>
           <Button
@@ -381,7 +388,7 @@ export function ListCard({
             <p className="text-[10px] text-muted-foreground">
               ${price}
               {embalaje > 0 ? ` + ${embalaje} emb.` : ""} {" · "}
-              {store.moneda.find((m) => m.id == default_moneda)?.nombre || ""}
+              {store.monedas.find((m) => m.id == default_moneda)?.nombre || ""}
             </p>
             {discountLabelText ? (
               <p className="text-[10px] text-emerald-600 dark:text-emerald-400">

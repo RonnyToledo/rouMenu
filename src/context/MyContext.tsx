@@ -1,7 +1,6 @@
 "use client";
 // MyContextProvider.tsx
 import React, {
-  useState,
   createContext,
   useReducer,
   ReactNode,
@@ -9,6 +8,7 @@ import React, {
   useMemo,
   useEffect,
   useRef,
+  useSyncExternalStore,
 } from "react";
 import { reducerStore, AppAction } from "@/reducer/reducerGeneral";
 import { AppState, initialState, Product } from "../types/InitialStatus";
@@ -17,7 +17,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { sileo } from "sileo";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { loadCartFromIDB } from "@/lib/indexedDBCart";
+import { loadCartFromIDB } from "@/lib/cart/indexedDBCart";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,9 +31,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import Header from "@/components/catalogo_UI/General/Header";
 import { SheetProvider } from "@/components/catalogo_UI/General/SheetComponent";
-import { supabase } from "@/lib/supabase";
-import { LoadingScreen } from "@/components/catalogo_UI/General/LoadingScreen";
-import { decodeShareCart } from "@/lib/shareCart";
+import { supabase } from "@/lib/core/supabase";
+import { decodeShareCart } from "@/lib/cart/shareCart";
 
 interface ContextType {
   store: AppState;
@@ -49,16 +48,21 @@ interface MyProviderProps {
   children: ReactNode;
   storeSSD: AppState;
   color: string;
+  imageUrl: string;
 }
 
 export default function MyProvider({
   children,
   storeSSD,
   color,
+  imageUrl,
 }: MyProviderProps) {
   const storeArreglado = storeSSD ?? initialState;
-  const [mounted, setMounted] = useState(false);
-  const [ready, setReady] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -74,16 +78,58 @@ export default function MyProvider({
   });
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    // Aplicar color a través de la prop "color" (preferencia sobre store.color)
-    const colorToApply = color || store.color;
-    if (colorToApply) {
-      document.documentElement.style.setProperty("--primary", colorToApply);
+    const initialColor = color || store.color;
+    if (initialColor) {
+      document.documentElement.style.setProperty("--primary", initialColor);
     }
-  }, [color, store.color]);
+
+    if (
+      !store.edit.colorAutomatic ||
+      !store.color ||
+      !imageUrl ||
+      !store.sitioweb
+    )
+      return;
+
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/image-color", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageUrl, shop: store.sitioweb }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Color extraction failed (${response.status})`);
+        }
+
+        const data: { darkColor?: string } = await response.json();
+        if (!data.darkColor) {
+          throw new Error("Color extraction returned no color");
+        }
+
+        document.documentElement.style.setProperty(
+          "--primary",
+          data.darkColor,
+        );
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error("Error applying extracted store color:", error);
+        }
+      }
+    })();
+
+    return () => controller.abort();
+  }, [
+    color,
+    imageUrl,
+    store.color,
+    store.edit.colorAutomatic,
+    store.sitioweb,
+  ]);
 
   useEffect(() => {
     dispatchStore({ type: "Add", payload: storeSSD });
@@ -187,17 +233,6 @@ export default function MyProvider({
   const contextValue = useMemo(() => ({ store, dispatchStore }), [store]);
 
   const isSearchPage = pathname.includes("/search");
-  // Mostrar loading screen hasta que onLoadComplete se llame
-  if (!ready) {
-    return (
-      <LoadingScreen
-        comments={store.comentTienda.data}
-        loadingDuration={6000}
-        onLoadComplete={() => setReady(true)}
-      />
-    );
-  }
-
   return (
     <MyContext.Provider value={contextValue}>
       <div ref={generalRef}>

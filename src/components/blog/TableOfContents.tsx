@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 interface TableOfContentsProps {
   headings: { id: string; text: string; level: number }[];
@@ -17,14 +16,11 @@ export function TableOfContents({ headings }: TableOfContentsProps) {
     e.preventDefault();
     const element = document.getElementById(id);
     if (element) {
-      const offset = 80; // Espacio desde el top (útil si tienes navbar fijo)
-      const elementPosition = element.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - offset;
+      const offset = 96; // espacio para el header fijo
+      const offsetPosition =
+        element.getBoundingClientRect().top + window.scrollY - offset;
 
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: "smooth",
-      });
+      window.scrollTo({ top: offsetPosition, behavior: "smooth" });
 
       // Actualiza la URL sin recargar la página
       window.history.pushState(null, "", `#${id}`);
@@ -32,29 +28,30 @@ export function TableOfContents({ headings }: TableOfContentsProps) {
   };
 
   return (
-    <div className="my-8 border rounded-lg bg-muted/30">
-      <Button
-        variant="ghost"
-        className="w-full justify-between p-4 h-auto font-semibold text-base hover:bg-transparent"
+    <div className="my-8 rounded-2xl border border-slate-200 bg-slate-50">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className="flex w-full items-center justify-between p-5 text-left text-sm font-semibold text-slate-950"
         onClick={() => setIsOpen(!isOpen)}
       >
-        Tabla de Contenidos
+        Tabla de contenidos
         <ChevronDown
-          className={`h-5 w-5 transition-transform ${isOpen ? "rotate-180" : ""}`}
+          className={`size-5 text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
         />
-      </Button>
+      </button>
       {isOpen ? (
-        <div className="px-4 pb-4">
-          <ul className="space-y-2">
-            {headings.map((heading) => (
+        <div className="px-5 pb-5">
+          <ul className="space-y-1">
+            {headings.map((heading, i) => (
               <li
-                key={heading.id}
+                key={`${heading.id}-${i}`}
                 style={{ paddingLeft: `${(heading.level - 2) * 1}rem` }}
               >
                 <a
                   href={`#${heading.id}`}
                   onClick={(e) => handleClick(e, heading.id)}
-                  className="text-sm text-muted-foreground hover:text-foreground transition-colors block py-1"
+                  className="block py-1 text-sm text-slate-500 transition-colors hover:text-slate-950"
                 >
                   {heading.text}
                 </a>

@@ -10,7 +10,8 @@ import { Product } from "@/types/InitialStatus";
 import Image from "next/image";
 import { smartRound } from "@/functions/precios";
 import { Minus, Plus } from "lucide-react";
-import { logoApp } from "@/lib/image";
+import { logoApp } from "@/lib/core/image";
+
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -85,16 +86,16 @@ export default function ComparePage() {
             : "tie",
       discount: (() => {
         const da =
-          (a.selected_variant?.oldPrice || 0) > 0
-            ? ((a.selected_variant?.oldPrice || 0) -
+          (a.selected_variant?.old_price || 0) > 0
+            ? ((a.selected_variant?.old_price || 0) -
                 (a.selected_variant?.price || 0)) /
-              (a.selected_variant?.oldPrice || 0)
+              (a.selected_variant?.old_price || 0)
             : 0;
         const db =
-          (b.selected_variant?.oldPrice || 0) > 0
-            ? ((b.selected_variant?.oldPrice || 0) -
+          (b.selected_variant?.old_price || 0) > 0
+            ? ((b.selected_variant?.old_price || 0) -
                 (b.selected_variant?.price || 0)) /
-              (b.selected_variant?.oldPrice || 0)
+              (b.selected_variant?.old_price || 0)
             : 0;
         return da > db ? "left" : da < db ? "right" : "tie";
       })(),
@@ -204,34 +205,46 @@ export default function ComparePage() {
           <div className="grid grid-cols-2 border-b border-border">
             <div className={cellClass("left", "price")}>
               {left ? (
-                <div className="space-y-0.5">
-                  <p className="text-xl font-bold text-foreground">
-                    ${smartRound(left.selected_variant?.price || 0)}
+                left.selected_variant?.currencyDisabled ? (
+                  <p className="text-xs font-medium text-muted-foreground">
+                    No disponible en tu moneda
                   </p>
-                  {(left.selected_variant?.oldPrice || 0) >
-                    (left.selected_variant?.price || 0) && (
-                    <p className="text-xs text-muted-foreground line-through">
-                      ${left.selected_variant?.oldPrice}
+                ) : (
+                  <div className="space-y-0.5">
+                    <p className="text-xl font-bold text-foreground">
+                      ${smartRound(left.selected_variant?.price || 0)}
                     </p>
-                  )}
-                </div>
+                    {(left.selected_variant?.old_price || 0) >
+                      (left.selected_variant?.price || 0) && (
+                      <p className="text-xs text-muted-foreground line-through">
+                        ${left.selected_variant?.old_price}
+                      </p>
+                    )}
+                  </div>
+                )
               ) : (
                 <Skeleton className="h-7 w-full rounded-xl" />
               )}
             </div>
             <div className={cellClass("right", "price")}>
               {right ? (
-                <div className="space-y-0.5">
-                  <p className="text-xl font-bold text-foreground">
-                    ${smartRound(right.selected_variant?.price || 0)}
+                right.selected_variant?.currencyDisabled ? (
+                  <p className="text-xs font-medium text-muted-foreground">
+                    No disponible en tu moneda
                   </p>
-                  {(right.selected_variant?.oldPrice || 0) >
-                    (right.selected_variant?.price || 0) && (
-                    <p className="text-xs text-muted-foreground line-through">
-                      ${right.selected_variant?.oldPrice}
+                ) : (
+                  <div className="space-y-0.5">
+                    <p className="text-xl font-bold text-foreground">
+                      ${smartRound(right.selected_variant?.price || 0)}
                     </p>
-                  )}
-                </div>
+                    {(right.selected_variant?.old_price || 0) >
+                      (right.selected_variant?.price || 0) && (
+                      <p className="text-xs text-muted-foreground line-through">
+                        ${right.selected_variant?.old_price}
+                      </p>
+                    )}
+                  </div>
+                )
               ) : (
                 <Skeleton className="h-7 w-full rounded-xl" />
               )}
@@ -328,7 +341,10 @@ export default function ComparePage() {
                       variant="outline"
                       size="sm"
                       className="rounded-full text-xs w-full border-border gap-1.5"
-                      disabled={!prod.selected_variant?.stock}
+                      disabled={
+                        !prod.selected_variant?.stock ||
+                        !!prod.selected_variant?.currencyDisabled
+                      }
                       onClick={() =>
                         handleToCart({
                           ...prod,
@@ -337,9 +353,11 @@ export default function ComparePage() {
                       }
                     >
                       <ShoppingCart className="w-3.5 h-3.5" />
-                      {prod.selected_variant?.stock
-                        ? "Agregar"
-                        : "No disponible"}
+                      {prod.selected_variant?.currencyDisabled
+                        ? "No disp. en tu moneda"
+                        : prod.selected_variant?.stock
+                          ? "Agregar"
+                          : "No disponible"}
                     </Button>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -382,21 +400,27 @@ export default function ComparePage() {
           </div>
 
           {/* Descripción */}
-          <div className="grid grid-cols-2 border-b border-border">
-            <div className="p-3 border-r border-border text-xs text-muted-foreground">
-              {left ? (
-                <ExpandableText text={left.descripcion || ""} />
-              ) : (
-                <Skeleton className="h-7 w-full rounded-xl" />
-              )}
-            </div>
-            <div className="p-3 text-xs text-muted-foreground">
-              {right ? (
-                <ExpandableText text={right.descripcion || ""} />
-              ) : (
-                <Skeleton className="h-7 w-full rounded-xl" />
-              )}
-            </div>
+          <div className="p-3 border-r border-border">
+            {left ? (
+              <ExpandableText
+                text={left.descripcion || ""}
+                lines={4}
+                className="text-xs text-muted-foreground"
+              />
+            ) : (
+              <Skeleton className="h-7 w-full rounded-xl" />
+            )}
+          </div>
+          <div className="p-3">
+            {right ? (
+              <ExpandableText
+                text={right.descripcion || ""}
+                lines={4}
+                className="text-xs text-muted-foreground"
+              />
+            ) : (
+              <Skeleton className="h-7 w-full rounded-xl" />
+            )}
           </div>
 
           {/* Características */}

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import { userContext } from "@/context/userContext";
-import { logoApp } from "@/lib/image";
+import { logoApp } from "@/lib/core/image";
 
 type EventRow = {
   event_id: number;

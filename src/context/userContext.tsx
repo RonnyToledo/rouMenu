@@ -4,9 +4,9 @@ import React, { createContext, useState, ReactNode, useEffect } from "react";
 import { sileo } from "sileo";
 import PageLoading from "@/components/GeneralComponents/loading";
 import { useAuth } from "./AppContext";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import SeoClient from "@/lib/SeoClient";
-import { logoUser } from "@/lib/image";
+import { logoUser } from "@/lib/core/image";
 
 export type EventRow = {
   event_id: number;

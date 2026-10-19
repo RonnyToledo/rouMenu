@@ -7,10 +7,13 @@ import React, {
   useRef,
   useState,
 } from "react";
-import Image from "next/image";
-import { logoApp } from "@/lib/image";
+import { BannerApp } from "@/lib/core/image";
+import ExpandableText from "../../Specific/truncateText";
 import { MyContext } from "@/context/MyContext";
-import { ChevronLeft, ChevronRight, Star, MapPin } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import AppImage from "@/components/ui/AppImage";
+import { FaStarHalf, FaStar, FaRegStar } from "react-icons/fa";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 const AUTOPLAY_MS = 4500;
 
@@ -71,11 +74,13 @@ function StoreSlide({
   name,
   subtitle,
   expand,
+  tag,
 }: {
   image: string;
   name: string;
   subtitle?: string;
   expand: boolean;
+  tag?: string;
 }) {
   return (
     <div className="relative w-full shrink-0">
@@ -83,27 +88,40 @@ function StoreSlide({
       <div
         className={`w-full overflow-hidden ${expand ? "aspect-video" : "aspect-square"}`}
       >
-        <Image fill src={image} alt={name} className="object-cover" priority />
-        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-black/10 to-transparent" />
+        <AppImage
+          width={300}
+          height={400}
+          src={image}
+          alt={name}
+          className="object-cover w-full h-full"
+          priority
+        />
+        <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
       </div>
+
+      {/* Badge del tipo de negocio */}
+      {tag && (
+        <span className="absolute left-3 top-3 rounded-sm bg-black/60 px-2 py-1 text-[9px] font-medium uppercase tracking-[0.12em] text-white backdrop-blur-sm">
+          {tag}
+        </span>
+      )}
 
       {/* Contenido sobre la imagen */}
       <div className="absolute inset-0 flex flex-col justify-end gap-1 p-5">
         <h2
-          className={`font-serif leading-tight text-white drop-shadow-sm ${
+          className={`font-serif leading-tight tracking-tight text-white drop-shadow-sm ${
             expand ? "text-4xl" : "text-2xl"
           }`}
         >
           {name}
         </h2>
         {subtitle && (
-          <p
-            className={`text-sm text-white/75 leading-relaxed ${
-              expand ? "line-clamp-4 max-w-[85%]" : "line-clamp-2"
-            }`}
-          >
-            {subtitle}
-          </p>
+          <ExpandableText
+            text={subtitle}
+            lines={expand ? 4 : 2}
+            className="text-sm text-white/75 max-w-[85%]"
+            buttonClassName="text-white hover:text-white/80"
+          />
         )}
       </div>
     </div>
@@ -114,16 +132,16 @@ function StoreSlide({
 
 export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
   const { store } = useContext(MyContext);
-
   // Construye el array de slides — por ahora solo el de la tienda.
   // En el futuro: [...storeSlide, ...eventos, ...promos]
   const slides: HeroSlide[] = [
     {
       id: "store",
       type: "store",
-      image: store.banner || logoApp,
-      title: "Bienvenido",
-      subtitle: store.history,
+      image: store.banner || BannerApp,
+      title: "",
+      subtitle: "",
+      tag: "",
     },
   ];
 
@@ -132,12 +150,12 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
     useCarousel(count);
   return (
     <section
-      className=""
+      className="p-2"
       aria-roledescription="carrusel"
       aria-label="Información de la tienda"
     >
       <div
-        className="relative overflow-hidden rounded-2xl border border-border shadow-sm"
+        className="relative overflow-hidden rounded-xl border border-border"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onTouchStart={onTouchStart}
@@ -163,6 +181,7 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
                   name={slide.title}
                   subtitle={slide.subtitle}
                   expand={expand}
+                  tag={slide.tag}
                 />
               )}
               {/* slide.type === "event" → <EventSlide ... /> */}
@@ -210,40 +229,65 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
         )}
       </div>
       {/* Info de la tienda */}
-      <div className="mt-4 flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-1">
-          <h1 className="font-serif text-xl leading-tight text-foreground">
-            {store.name}
-          </h1>
-
-          {store.comentTienda.total > 0 && (
-            <div className="flex shrink-0 items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-sm text-accent">
-              <Star className="h-3.5 w-3.5 fill-gray-200 text-primary" />
-              <span className="font-medium">{store.comentTienda.promedio}</span>
-              <span className="text-xs text-foreground">
-                ({store.comentTienda.total})
+      <div className="mt-0 flex flex-col gap-2 rounded-xl p-4 px-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex w-fit items-start gap-1  text-sm text-foreground">
+              <div className="flex items-center gap-1">
+                <RatingStars value={store.comentarios.promedio || 0} />
+              </div>
+              <span className="truncate text-xs text-foreground">
+                ({store.comentarios.total || 0} reseñas)
               </span>
             </div>
-          )}
+
+            {(store.municipio || store.region.name) && (
+              <div className="line-clamp-1 flex items-center gap-1.5 border rounded-md p-0.5 border-border text-xs text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate text-foreground text-xs">
+                  {store.municipio}
+                  {store.region.name && store.municipio ? ", " : ""}
+                  {store.region.name}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-start gap-2">
+            <h1 className="font-serif text-2xl leading-[1.05] tracking-tighter  text-foreground">
+              {store.name}
+            </h1>
+            {store.verified ? (
+              <RiVerifiedBadgeFill className="text-primary" />
+            ) : null}
+          </div>
         </div>
 
         {store.parrrafo && (
-          <p className="text-sm leading-relaxed text-muted-foreground line-clamp-3">
-            {store.parrrafo}
-          </p>
-        )}
-
-        {(store.municipio || store.Provincia) && (
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <MapPin className="h-4 w-4 shrink-0 text-primary" />
-            <span>
-              {store.municipio}
-              {store.Provincia && store.municipio ? ", " : ""}
-              {store.Provincia}
-            </span>
-          </div>
+          <ExpandableText
+            text={store.parrrafo}
+            lines={3}
+            className="text-sm leading-relaxed text-muted-foreground"
+          />
         )}
       </div>
     </section>
+  );
+}
+function RatingStars({ value }: { value: number }) {
+  return (
+    <>
+      {[1, 2, 3, 4, 5].map((n) =>
+        n <= Math.floor(value) ? (
+          <FaStar
+            key={n}
+            className="h-3.5 w-3.5 fill-slate-400 text-slate-400"
+          />
+        ) : n - value <= 0.5 ? (
+          <FaStarHalf key={n} className="h-3.5 w-3.5 text-slate-400" />
+        ) : (
+          <FaRegStar key={n} className="h-3.5 w-3.5 text-slate-400" />
+        ),
+      )}
+    </>
   );
 }

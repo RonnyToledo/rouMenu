@@ -1,7 +1,7 @@
 "use client";
 import { Input } from "@/components/ui/input";
 import { MyContext } from "@/context/MyContext";
-import { Search, X, Clock, Star, TrendingUp } from "lucide-react";
+import { Search, X, Clock, Star, TrendingUp, ArrowLeft } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, {
   useContext,
@@ -14,24 +14,45 @@ import React, {
 import Fuse from "fuse.js";
 import { smartRound } from "@/functions/precios";
 import Link from "next/link";
-import Image from "next/image";
-import { logoApp } from "@/lib/image";
-import { TbMenuDeep } from "react-icons/tb";
+import { BannerApp, logoApp, logoUser } from "@/lib/core/image";
 import { Button } from "@/components/ui/button";
 import { useSheet } from "../General/SheetComponent";
 import { useApp } from "@/context/AppContext";
-import { FaChevronLeft } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { BiMenuAltRight } from "react-icons/bi";
+import AppImage from "@/components/ui/AppImage";
+
+const SEARCH_KEYS = [
+  { name: "title", weight: 3 },
+  { name: "categoria", weight: 2 },
+  { name: "variantes", weight: 1.5 },
+  { name: "descripcion", weight: 1 },
+  { name: "info", weight: 1 },
+  { name: "categoriaDesc", weight: 0.5 },
+];
 
 const fuseOptions = {
   includeScore: true,
-  threshold: 0.4,
-  location: 0,
-  distance: 100,
-  maxPatternLength: 32,
-  minMatchCharLength: 1,
-  keys: ["title", "descripcion"],
+  threshold: 0.3,
+  ignoreLocation: true,
+  minMatchCharLength: 2,
+  keys: SEARCH_KEYS,
 };
+
+// minúsculas y sin tildes: "cafe" encuentra "café"
+const norm = (s: unknown) =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+// info_sections.content a veces llega como literal de array de Postgres: {"a","b"}
+const cleanText = (s: unknown) =>
+  norm(s)
+    .replace(/[{}"\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const SUGGESTIONS_LIMIT = 10;
 const MIN_SEARCH_LENGTH = 2;
@@ -48,7 +69,7 @@ function readSuggestions(storageKey: string): string[] {
 }
 
 export default function SearchPage() {
-  const { smartBack } = useApp();
+  const { smartBack, user } = useApp();
   const { open } = useSheet();
   const { store } = useContext(MyContext);
   const router = useRouter();
@@ -66,10 +87,38 @@ export default function SearchPage() {
     [store.sitioweb],
   );
 
-  const fuse = useMemo(
-    () => new Fuse(store.products, fuseOptions),
-    [store.products],
-  );
+  const searchDocs = useMemo(() => {
+    const catById = new Map((store.categorias ?? []).map((c) => [c.id, c]));
+    return store.products.map((product) => {
+      const cat = catById.get(product?.caja || "");
+      const variants = product.variants ?? [];
+      return {
+        product,
+        title: norm(product.title),
+        categoria: norm(cat?.name),
+        categoriaDesc: norm(cat?.description),
+        descripcion: cleanText(product.descripcion),
+        info: cleanText(
+          (product.info_sections ?? []).map((s) => s.content).join(" "),
+        ),
+        // la etiqueta solo cuenta si hay varias variantes ("Variante principal" es ruido)
+        variantes: cleanText(
+          variants
+            .map((v) =>
+              [
+                variants.length > 1 ? v.label : "",
+                ...Object.entries(v.attributes ?? {})
+                  .filter(([k]) => k !== "tipo" && k !== "es_default")
+                  .map(([, val]) => val),
+              ].join(" "),
+            )
+            .join(" "),
+        ),
+      };
+    });
+  }, [store.products, store.categorias]);
+
+  const fuse = useMemo(() => new Fuse(searchDocs, fuseOptions), [searchDocs]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -110,7 +159,16 @@ export default function SearchPage() {
   const listSearch = useMemo(() => {
     const trimmed = search.trim();
     if (trimmed && trimmed.length >= MIN_SEARCH_LENGTH) {
-      return fuse.search(trimmed).map((r) => r.item);
+      const words = norm(trimmed).split(/\s+/).filter(Boolean);
+      const tokens = words.filter((w) => w.length >= 3);
+      const terms = tokens.length ? tokens : words;
+      return fuse
+        .search({
+          $and: terms.map((t) => ({
+            $or: SEARCH_KEYS.map((k) => ({ [k.name]: t })),
+          })),
+        })
+        .map((r) => r.item.product);
     }
     const favorites = store.products.filter((p) => p.favorito);
     return (favorites.length > 0 ? favorites : store.products).slice(0, 6);
@@ -182,21 +240,21 @@ export default function SearchPage() {
   return (
     <main className="scroll-smooth bg-background min-h-screen">
       {/* Search Bar */}
-      <header className="sticky top-0 z-50 px-3 pt-3 pb-2 bg-background/90 backdrop-blur-lg border-b border-border">
-        <div className="relative flex items-center gap-2 h-11">
-          {/* Back */}
+      <header className="sticky top-0 z-50 w-full bg-background/80 px-2 py-1 backdrop-blur-md">
+        <div className="relative mx-auto flex h-12 max-w-2xl items-center gap-1 rounded-full border border-border bg-card px-1 shadow-sm transition-colors hover:bg-accent/60 focus-within:bg-accent/60">
+          {/* Volver */}
           <Button
             variant="ghost"
             onClick={smartBack}
             size="icon"
-            className="rounded-full w-9 h-9 shrink-0 border border-border"
+            aria-label="Volver"
+            className="size-11 shrink-0 p-0! gap-0! text-foreground rounded-full focus:outline-none"
           >
-            <FaChevronLeft className="w-3.5 h-3.5 text-foreground" />
+            <ArrowLeft className="size-4.5" strokeWidth={1.75} />
           </Button>
 
           {/* Input */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+          <div className="relative min-w-0 flex-1">
             <Input
               ref={inputRef}
               placeholder="Buscar productos..."
@@ -207,78 +265,99 @@ export default function SearchPage() {
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 150)}
               onKeyDown={handleKeyDown}
-              className="w-full h-10 rounded-full pl-9 pr-10 text-sm border-border bg-secondary text-foreground placeholder:text-muted-foreground focus:ring-0 focus:bg-background transition-colors"
+              className="h-10 w-full rounded-full border-0 bg-transparent px-2 text-sm text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-muted-foreground/20 flex items-center justify-center hover:bg-muted-foreground/30 transition-colors"
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-muted-foreground/20 flex items-center justify-center hover:bg-muted-foreground/30 transition-colors"
               >
                 <X className="w-3 h-3 text-muted-foreground" />
               </button>
             )}
           </div>
 
-          {/* Menu */}
+          {/* Avatar / menú (igual que el Header general) */}
           <Button
             variant="ghost"
             size="icon"
             onClick={open}
-            className="rounded-full w-9 h-9 shrink-0 border border-border"
+            aria-label="Perfil de usuario"
+            className="size-11 shrink-0 p-1 text-foreground rounded-full focus:outline-none"
           >
-            <TbMenuDeep className="w-4 h-4 text-foreground" />
+            {user ? (
+              <Avatar className="w-8 h-8 border border-border">
+                <AvatarImage
+                  src={
+                    user?.user_metadata.picture ||
+                    user?.user_metadata.avatar_url ||
+                    logoUser
+                  }
+                  alt={user?.user_metadata.full_name || "Usuario"}
+                />
+                <AvatarFallback className="text-xs">
+                  {user?.user_metadata.full_name?.split(" ")[0]?.[0] ?? "U"}
+                </AvatarFallback>
+              </Avatar>
+            ) : (
+              <BiMenuAltRight className="size-5" />
+            )}
           </Button>
         </div>
 
-        {/* Dropdown sugerencias */}
-        <AnimatePresence>
-          {focused && suggestions.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18 }}
-              className="absolute left-3 right-3 top-full mt-1 bg-background border border-border rounded-2xl shadow-lg overflow-hidden z-50"
-            >
-              <div className="flex items-center justify-between px-4 py-2 border-b border-border">
-                <div className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground font-medium">
-                    Recientes
-                  </span>
-                </div>
-                <button
-                  onClick={handleClearSuggestions}
-                  className="text-xs text-primary hover:opacity-75 transition-opacity"
-                >
-                  Limpiar
-                </button>
-              </div>
-              <div className="max-h-56 overflow-y-auto">
-                {suggestions.map((sug, i) => (
-                  <div
-                    key={i}
-                    onMouseDown={() => handleSelectSuggestion(sug)}
-                    className="flex items-center justify-between px-4 py-2.5 hover:bg-secondary cursor-pointer group transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      <Clock className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
-                      <span className="text-sm text-foreground truncate">
-                        {sug}
-                      </span>
-                    </div>
-                    <button
-                      onClick={(e) => handleRemoveSuggestion(sug, e)}
-                      className="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full hover:bg-border flex items-center justify-center transition-all"
-                    >
-                      <X className="w-3 h-3 text-muted-foreground" />
-                    </button>
+        {/* Dropdown sugerencias: alineado al ancho de la burbuja */}
+        <div className="relative mx-auto max-w-2xl">
+          <AnimatePresence>
+            {focused && suggestions.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="absolute inset-x-0 top-full mt-1 bg-background border border-border rounded-2xl shadow-lg overflow-hidden z-50"
+              >
+                <div className="flex items-center justify-between px-4 py-2 border-b border-border">
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground font-medium">
+                      Recientes
+                    </span>
                   </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                  <button
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={handleClearSuggestions}
+                    className="text-xs text-primary hover:opacity-75 transition-opacity"
+                  >
+                    Limpiar
+                  </button>
+                </div>
+                <div className="max-h-56 overflow-y-auto">
+                  {suggestions.map((sug, i) => (
+                    <div
+                      key={i}
+                      onMouseDown={() => handleSelectSuggestion(sug)}
+                      className="flex items-center justify-between px-4 py-2.5 hover:bg-secondary cursor-pointer group transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <Clock className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+                        <span className="text-sm text-foreground truncate">
+                          {sug}
+                        </span>
+                      </div>
+                      <button
+                        onClick={(e) => handleRemoveSuggestion(sug, e)}
+                        className="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full hover:bg-border flex items-center justify-center transition-all"
+                      >
+                        <X className="w-3 h-3 text-muted-foreground" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </header>
 
       <div className="px-3 py-3">
@@ -310,16 +389,17 @@ export default function SearchPage() {
                 >
                   {/* Imagen */}
                   <div className="w-16 h-16 shrink-0 rounded-xl overflow-hidden border border-border bg-secondary">
-                    <Image
+                    <AppImage
                       width={100}
                       height={100}
                       alt={product.title || ""}
                       src={
                         product.selected_variant?.image ||
                         store.urlPoster ||
+                        BannerApp ||
                         logoApp
                       }
-                      className={`w-full h-full object-cover transition-transform group-hover:scale-105 duration-300 ${!product.selected_variant?.stock ? "grayscale opacity-60" : ""}`}
+                      className={`w-full h-full object-cover transition-transform group-hover:scale-105 duration-300 ${!product.selected_variant?.stock || product.selected_variant?.currencyDisabled ? "grayscale opacity-60" : ""}`}
                     />
                   </div>
 
@@ -336,14 +416,20 @@ export default function SearchPage() {
                       )}
                     </div>
                     <div className="flex items-center justify-between mt-1">
-                      <span className="text-sm font-bold text-foreground">
-                        ${smartRound(product.selected_variant?.price || 0)}{" "}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {store.moneda.find(
-                            (m) => m.id === product.default_moneda,
-                          )?.nombre || ""}
+                      {product.selected_variant?.currencyDisabled ? (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          No disponible en tu moneda
                         </span>
-                      </span>
+                      ) : (
+                        <span className="text-sm font-bold text-foreground">
+                          ${smartRound(product.selected_variant?.price || 0)}{" "}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            {store.monedas.find(
+                              (m) => m.id === product.default_moneda,
+                            )?.nombre || ""}
+                          </span>
+                        </span>
+                      )}
                       {product.coment.promedio > 0 && (
                         <div className="flex items-center gap-1">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
@@ -355,13 +441,21 @@ export default function SearchPage() {
                     </div>
                   </div>
 
-                  {/* Indicador stock */}
-                  {!product.selected_variant?.stock && (
+                  {/* Indicador stock / moneda */}
+                  {product.selected_variant?.currencyDisabled ? (
                     <div className="shrink-0 flex items-center self-center">
-                      <span className="text-[10px] font-medium text-red-500 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
-                        Agotado
+                      <span className="text-[10px] font-medium text-neutral-500 bg-neutral-500/10 border border-neutral-500/20 px-2 py-0.5 rounded-full">
+                        No disp.
                       </span>
                     </div>
+                  ) : (
+                    !product.selected_variant?.stock && (
+                      <div className="shrink-0 flex items-center self-center">
+                        <span className="text-[10px] font-medium text-red-500 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
+                          Agotado
+                        </span>
+                      </div>
+                    )
                   )}
                 </Link>
               </motion.div>

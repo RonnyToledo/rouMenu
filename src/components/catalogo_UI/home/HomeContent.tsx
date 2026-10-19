@@ -7,6 +7,7 @@ import { CategoryStories } from "./ProductUI/CategoryStories";
 import { CatalogFooter } from "@/components/catalogo_UI/General/Footer";
 import TestimonialCarouselDemo from "@/components/catalogo_UI/home/Testimonial";
 import BlogCarousel from "./BlogCarousel";
+import BusinessInfo from "./BussinessInfo";
 import { MyContext } from "@/context/MyContext";
 
 export default function HomeContent() {
@@ -14,9 +15,9 @@ export default function HomeContent() {
   return (
     <main>
       {/* Hero + categorías: se colapsan cuando hay resultados activos */}
-      <div className="transition-[max-height,opacity] duration-300 ease-out overflow-hidden p-2">
+      <div className="transition-[max-height,opacity] duration-300 ease-out overflow-hidden">
         <HeroSelector />
-        <CategoryStories />
+        {store.edit.view_news ? <CategoryStories /> : null}
       </div>
 
       <Products />
@@ -25,6 +26,7 @@ export default function HomeContent() {
       ) : (
         <TestimonialCarouselDemo />
       )}
+      <BusinessInfo />
       <CatalogFooter />
     </main>
   );

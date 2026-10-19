@@ -14,6 +14,7 @@ import {
 import { MyContext } from "@/context/MyContext";
 import { ContactInterface, Current } from "@/types/InitialStatus";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 export default function CatalogHero() {
   const { store } = useContext(MyContext);
@@ -21,7 +22,7 @@ export default function CatalogHero() {
   const s = store;
   if (!s) return <HeroSkeleton />;
 
-  const currencies = s.moneda?.map((m: Current) => m.nombre).join(" · ");
+  const currencies = s.monedas?.map((m: Current) => m.nombre).join(" · ");
   const waContact = s.contacto?.find((c: ContactInterface) => c.tipo === "wa");
 
   return (
@@ -49,7 +50,7 @@ export default function CatalogHero() {
         <div className="flex flex-col gap-3.5 max-w-2xl">
           {/* Tags */}
           <div className="flex flex-wrap gap-2">
-            {[s.tipo, s.country, s.Provincia]
+            {[s.tipo, s.region.country_name, s.region.name]
               .filter((tag): tag is string => Boolean(tag))
               .map((tag) => (
                 <span
@@ -63,12 +64,17 @@ export default function CatalogHero() {
           </div>
 
           {/* Nombre */}
-          <h1
-            className="font-serif text-4xl md:text-6xl font-bold text-white leading-tight"
-            style={{ fontFamily: "var(--font-serif)" }}
-          >
-            {s.name}
-          </h1>
+          <div className="flex items-center justify-start gap-2">
+            <h1
+              className="font-serif truncate text-4xl md:text-6xl font-bold text-white leading-tight"
+              style={{ fontFamily: "var(--font-serif)" }}
+            >
+              {s.name}
+            </h1>
+            {store.verified ? (
+              <RiVerifiedBadgeFill className="text-white" />
+            ) : null}
+          </div>
 
           {/* Descripción */}
           {s.parrrafo && (
@@ -81,7 +87,7 @@ export default function CatalogHero() {
           <div className="flex flex-wrap gap-2">
             {s.municipio && (
               <Pill icon={<MapPin size={13} />}>
-                {s.municipio}, {s.Provincia}
+                {s.municipio}, {s.region.name}
               </Pill>
             )}
             {s.domicilio && (
@@ -90,10 +96,10 @@ export default function CatalogHero() {
                 {s.envios?.length !== 1 ? "s" : ""}
               </Pill>
             )}
-            {s.comentTienda?.total > 0 && (
+            {s.comentarios?.total > 0 && (
               <Link href={`/t/${s.sitioweb}/about/ratings`}>
                 <Pill icon={<Star size={13} />}>
-                  {s.comentTienda.promedio.toFixed(1)} · {s.comentTienda.total}{" "}
+                  {s.comentarios.promedio.toFixed(1)} · {s.comentarios.total}{" "}
                   reseñas
                 </Pill>
               </Link>

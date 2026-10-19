@@ -1,8 +1,9 @@
 import React from "react";
-import Product from "@/components/catalogo_UI/Specific/ProductSpecific";
-import { getProductDetail } from "@/lib/storeData";
+import ProductDetailsPage from "@/components/catalogo_UI/Specific/ProductDetailsPage";
+import { getProductDetail } from "@/lib/store/storeData";
 import { notFound } from "next/navigation";
-import axios from "axios";
+import { ColorExtracted } from "@/lib/colorExtracted";
+
 export default async function page({
   params,
 }: {
@@ -13,22 +14,15 @@ export default async function page({
 
   const extractedColor = await ColorExtracted(
     product?.selected_variant.image || "",
+    shop,
   );
   if (!product) notFound();
 
   return (
-    <Product id={id} initialProductData={product} color={extractedColor} />
+    <ProductDetailsPage
+      id={id}
+      initialProductData={product}
+      color={extractedColor}
+    />
   );
-}
-export async function ColorExtracted(
-  imageUrl: string | undefined,
-): Promise<string> {
-  if (imageUrl === undefined || imageUrl === "") return "#171717";
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-  const res = await axios.post(`${baseUrl}/api/image-color`, {
-    imageUrl: imageUrl,
-  });
-
-  const data = res.data;
-  return data.darkColor;
 }

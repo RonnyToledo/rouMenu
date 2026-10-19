@@ -3,23 +3,39 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 
+const SAFE_ORIGINS = [
+  "http://localhost:3000",
+  "https://roumenu.vercel.app",
+  "https://www.roumenu.vercel.app",
+];
+
+function isSafeRedirect(value: string | null) {
+  if (!value || value.startsWith("//")) return "/dashboard";
+
+  if (value.startsWith("/")) {
+    return value;
+  }
+
+  try {
+    const url = new URL(value);
+    return SAFE_ORIGINS.includes(url.origin) ? url.pathname + url.search : "/dashboard";
+  } catch {
+    return "/dashboard";
+  }
+}
+
 export default function AuthSuccess() {
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirectTo") || "/dashboard";
+  const redirectTo = isSafeRedirect(searchParams.get("redirectTo"));
 
   useEffect(() => {
-    // Si estamos en un popup, notificar y cerrar
     if (window.opener && !window.opener.closed) {
-      // Enviar mensaje de éxito a la ventana principal
       window.opener.postMessage(
         { type: "supabase-auth-success" },
-        window.location.origin
+        window.location.origin,
       );
-
-      // Cerrar el popup
       window.close();
     } else {
-      // Si NO es un popup, redirigir normalmente
       window.location.href = redirectTo;
     }
   }, [redirectTo]);

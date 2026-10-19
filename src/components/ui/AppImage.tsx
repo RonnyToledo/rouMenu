@@ -2,9 +2,10 @@
 
 import React, { useState, useCallback, useMemo, memo } from "react";
 import Image from "next/image";
+import { logoApp } from "@/lib/core/image";
 
 interface AppImageProps {
-  src: string;
+  src: string | string[];
   alt: string;
   width?: number;
   height?: number;
@@ -16,9 +17,12 @@ interface AppImageProps {
   fill?: boolean;
   sizes?: string;
   onClick?: () => void;
-  fallbackSrc?: string;
+  onLoad?: React.ComponentProps<typeof Image>["onLoad"];
+  onError?: React.ComponentProps<typeof Image>["onError"];
+  fallbackSrc?: string | string[];
   loading?: "lazy" | "eager";
   unoptimized?: boolean;
+  style?: React.CSSProperties;
   [key: string]: unknown;
 }
 
@@ -35,14 +39,31 @@ const AppImage = memo(function AppImage({
   fill = false,
   sizes,
   onClick,
-  fallbackSrc = "/assets/images/no_image.png",
+  fallbackSrc = logoApp,
   loading = "lazy",
   unoptimized = false,
+  style,
+  onLoad,
+  onError,
   ...props
 }: AppImageProps) {
-  const [imageSrc, setImageSrc] = useState(src);
+  const sources = useMemo(
+    () =>
+      [
+        ...(Array.isArray(src) ? src : [src]),
+        ...(Array.isArray(fallbackSrc) ? fallbackSrc : [fallbackSrc]),
+      ].filter(Boolean),
+    [src, fallbackSrc],
+  );
+  const sourceKey = sources.join("\u0000");
+  const [imageState, setImageState] = useState({ key: sourceKey, index: 0 });
+
+  if (imageState.key !== sourceKey) {
+    setImageState({ key: sourceKey, index: 0 });
+  }
+
+  const imageSrc = sources[imageState.index];
   const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
 
   const isExternalUrl = useMemo(
     () => typeof imageSrc === "string" && imageSrc.startsWith("http"),
@@ -50,18 +71,27 @@ const AppImage = memo(function AppImage({
   );
   const resolvedUnoptimized = unoptimized || isExternalUrl;
 
-  const handleError = useCallback(() => {
-    if (!hasError && imageSrc !== fallbackSrc) {
-      setImageSrc(fallbackSrc);
-      setHasError(true);
-    }
-    setIsLoading(false);
-  }, [hasError, imageSrc, fallbackSrc]);
+  const handleError = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement>) => {
+      if (imageState.index < sources.length - 1) {
+        setImageState((current) => ({
+          ...current,
+          index: current.index + 1,
+        }));
+      }
+      setIsLoading(false);
+      onError?.(event);
+    },
+    [imageState.index, onError, sources.length],
+  );
 
-  const handleLoad = useCallback(() => {
-    setIsLoading(false);
-    setHasError(false);
-  }, []);
+  const handleLoad = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement>) => {
+      setIsLoading(false);
+      onLoad?.(event);
+    },
+    [onLoad],
+  );
 
   const imageClassName = useMemo(() => {
     const classes = [className];
@@ -74,7 +104,7 @@ const AppImage = memo(function AppImage({
   }, [className, isLoading, onClick]);
 
   const imageProps = useMemo(() => {
-    const baseProps: any = {
+    const baseProps: React.ComponentProps<typeof Image> = {
       src: imageSrc,
       alt,
       className: imageClassName,
@@ -84,6 +114,7 @@ const AppImage = memo(function AppImage({
       onError: handleError,
       onLoad: handleLoad,
       onClick,
+      style,
     };
 
     if (priority) {
@@ -110,20 +141,21 @@ const AppImage = memo(function AppImage({
     handleError,
     handleLoad,
     onClick,
+    style,
   ]);
 
   if (fill) {
     return (
       <div className="relative" style={{ width: "100%", height: "100%" }}>
         <Image
-          alt={alt}
           {...imageProps}
           fill
           sizes={
             sizes || "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           }
-          style={{ objectFit: "cover" }}
+          style={{ objectFit: "cover", ...style }}
           {...props}
+          alt={alt}
         />
       </div>
     );
@@ -136,6 +168,7 @@ const AppImage = memo(function AppImage({
       height={height || 300}
       sizes={sizes}
       {...props}
+      alt={alt}
     />
   );
 });

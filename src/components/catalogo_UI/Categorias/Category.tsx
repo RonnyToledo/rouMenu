@@ -1,9 +1,10 @@
 "use client";
 import Image from "next/image";
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { MyContext } from "@/context/MyContext";
 import { notFound } from "next/navigation";
-import { logoApp } from "@/lib/image";
+import { BannerApp, logoApp } from "@/lib/core/image";
+
 import ProductGrid from "../home/ProductUI/Product-Grid";
 import { FaBookmark } from "react-icons/fa";
 
@@ -21,64 +22,60 @@ export default function Category({ categoria }: Props) {
     }
   }, [categoria, finCategory, store?.categorias]);
 
+  const items = useMemo(
+    () =>
+      (store?.products ?? [])
+        .filter((obj) => obj.caja == categoria)
+        .sort((a, b) => Number(a?.order ?? 0) - Number(b?.order ?? 0)),
+    [store?.products, categoria],
+  );
+
+  const cover = finCategory?.image || store?.urlPoster || BannerApp || logoApp;
+
   return (
     <div>
-      <section className="space-y-6">
-        <div className="relative">
+      <section className="space-y-4 px-4 pb-4 pt-2">
+        {/* Hero */}
+        <div className="relative overflow-hidden rounded-2xl border border-border shadow-sm">
           <Image
             width={250}
             height={250}
             placeholder="blur"
-            blurDataURL={finCategory?.image || store?.urlPoster || logoApp}
+            blurDataURL={cover}
             alt={finCategory?.name || "Categoria"}
-            className={`${"w-full h-72"} object-cover rounded-b-3xl`}
-            src={finCategory?.image || store?.urlPoster || logoApp}
+            className="h-56 w-full object-cover"
+            src={cover}
           />
-          <div className="">
-            <h1 className="absolute  left-1/2 -translate-x-1/2 -translate-y-1/2 text-2xl font-bold p-3 text-center bg-white/40 w-1/2 truncate rounded-full backdrop-blur-lg">
-              {finCategory?.name}
-            </h1>
-          </div>
+          <h1 className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-full border border-border bg-background/80 px-4 py-1.5 text-sm font-semibold tracking-tight text-foreground backdrop-blur-md">
+            {finCategory?.name}
+          </h1>
         </div>
 
-        <div className="px-4 py-2 flex flex-col gap-1 ">
+        {/* Descripción + conteo */}
+        <div className="flex flex-col gap-3">
           {!store?.edit?.minimalista && finCategory?.description && (
-            <p className="text-xs text-muted-foreground line-clamp-2 whitespace-pre-line">
+            <p className="line-clamp-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
               {finCategory.description}
             </p>
           )}
-          <div className="flex items-center gap-2">
-            <FaBookmark className="w-4 h-4 text-muted-foreground" />
-            <p className="text-xs text-muted-foreground">
-              {
-                store?.products.filter((obj) => obj.caja == finCategory?.id)
-                  .length
-              }{" "}
-              Productos
-            </p>
-          </div>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
+            <FaBookmark className="size-3" />
+            {items.length} {items.length === 1 ? "producto" : "productos"}
+          </span>
         </div>
       </section>
 
-      <section className="bg-background rounded-xl p-2">
+      {/* Productos */}
+      <section className="px-3 pb-8">
         <div className="grid grid-cols-2 gap-2 grid-flow-row-dense">
-          {store?.products
-            .filter((obj) => obj.caja == categoria)
-            .sort((a, b) => {
-              const pa = a?.coment?.promedio;
-              const pb = b?.coment?.promedio;
-              return pa === pb
-                ? Number(a?.order ?? 0) - Number(b?.order ?? 0)
-                : pb - pa;
-            })
-            .map((product, index) => (
-              <ProductGrid
-                product={product}
-                key={index}
-                i={index}
-                banner={store?.urlPoster || logoApp}
-              />
-            ))}
+          {items.map((product, index) => (
+            <ProductGrid
+              product={product}
+              key={product.productId ?? index}
+              i={index}
+              banner={store?.urlPoster || BannerApp || logoApp}
+            />
+          ))}
         </div>
       </section>
     </div>

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/core/supabase";
 import { NextRequest, NextResponse } from "next/server";
 import webpush, { PushSubscription as WebPushSubscription } from "web-push";
 

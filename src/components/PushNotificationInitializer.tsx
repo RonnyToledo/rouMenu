@@ -6,7 +6,7 @@
  * NO renderiza nada — solo configura el sistema en background.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 interface PushInitializerProps {
@@ -20,7 +20,11 @@ export function PushNotificationInitializer({
   autoRequest = false,
   debug = false,
 }: PushInitializerProps) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   const { isClient, supported, permission, isSubscribed } =
     usePushNotifications({
@@ -28,10 +32,6 @@ export function PushNotificationInitializer({
       autoRequest,
       debug,
     });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (!mounted || !isClient) return;

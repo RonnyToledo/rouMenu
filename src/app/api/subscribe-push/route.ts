@@ -9,7 +9,7 @@
  * El schema de la tabla soporta ambos casos (user_id nullable).
  */
 
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/core/supabase";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 

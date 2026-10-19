@@ -3,58 +3,74 @@ import Image from "next/image";
 import { useContext } from "react";
 import { MyContext } from "@/context/MyContext";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { Categoria } from "@/types/InitialStatus";
 import { usePathname } from "next/navigation";
-import { logoApp } from "@/lib/image";
+import { BannerApp } from "@/lib/core/image";
 import { getCategoriesWithProducts } from "@/lib/catalog/categorySelectors";
 
 export default function AllCategoryShowcase() {
   const { store } = useContext(MyContext);
   const pathname = usePathname();
 
-  return (
-    <div>
-      <div className="h-16" />
+  const categories = getCategoriesWithProducts(
+    store?.categorias || [],
+    store?.products || [],
+    store?.isPremiumMember,
+  );
 
-      <section className="bg-background rounded-xl m-2 p-2 space-y-3">
-        <h1 className="font-serif text-2xl font-bold text-center text-foreground px-2">
+  return (
+    <section className="space-y-5 px-4 py-6">
+      <header className="space-y-1 text-center">
+        <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+          Catálogo
+        </span>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Todas las categorías
         </h1>
-        <div className="grid gap-2 grid-flow-row-dense">
-          {getCategoriesWithProducts(
-            store?.categorias || [],
-            store?.products || [],
-          ).map((obj: Categoria) => (
+      </header>
+
+      <div className="grid gap-3">
+        {categories.map((obj: Categoria) => {
+          const count = store.products.filter(
+            (prod) => prod.caja === obj.id,
+          ).length;
+
+          return (
             <Link
               key={obj.id}
-              className="relative rounded-xl overflow-hidden border border-border bg-secondary/50 hover:bg-secondary transition-colors"
               href={`${pathname}/${obj.id}`}
+              className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-colors hover:bg-accent/40"
             >
               <Image
-                src={obj?.image || store?.urlPoster || logoApp}
+                src={obj?.image || store?.urlPoster || BannerApp}
                 alt={obj?.name || "Tienda"}
                 width={300}
                 height={300}
-                className="object-cover w-full aspect-video"
+                className="aspect-video w-full object-cover"
               />
-              <div className="p-3">
-                <h2 className="text-sm font-semibold text-foreground mb-0.5 line-clamp-2">
-                  {obj?.name}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {store.products.filter((prod) => prod.caja === obj.id).length}{" "}
-                  Productos
-                </p>
-                {obj?.description && (
-                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                    {obj.description}
+              <div className="flex items-center gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <h2 className="line-clamp-2 text-sm font-semibold text-foreground">
+                    {obj?.name}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {count} {count === 1 ? "producto" : "productos"}
                   </p>
-                )}
+                  {obj?.description && (
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                      {obj.description}
+                    </p>
+                  )}
+                </div>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors group-hover:text-foreground">
+                  <ChevronRight className="size-4" />
+                </span>
               </div>
             </Link>
-          ))}
-        </div>
-      </section>
-    </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

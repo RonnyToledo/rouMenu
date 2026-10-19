@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/core/supabase";
 import { BlogService } from "./service";
 
 // GET /api/blog/[shop]?page=1&limit=20

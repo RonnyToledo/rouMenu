@@ -1,7 +1,7 @@
 import React from "react";
 import CarritoPage from "@/components/catalogo_UI/Carrito/CarritoPage";
 import { Metadata } from "next";
-import { buildShopMetadata } from "@/lib/shopMeta";
+import { buildShopMetadata } from "@/lib/seo/shopMeta";
 
 export async function generateMetadata({
   params,
@@ -10,10 +10,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shop } = await params;
 
-  // pageName lo puedes derivar del pathname que quieras mostrar (por ejemplo "Blog")
-  // Aquí lo usamos como ejemplo: tomar "Blog" como nombre de sección
-  const pageName = "Carrito"; // o dedúcelo dinámicamente si lo necesitas
-  return await buildShopMetadata(shop, pageName);
+  return await buildShopMetadata(shop, "Carrito de compras", {
+    path: "/carrito",
+    noindex: true,
+  });
 }
 export default function page() {
   return (

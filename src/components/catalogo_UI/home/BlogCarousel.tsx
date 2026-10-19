@@ -4,7 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useContext, useRef } from "react";
 import { ArrowRight, Calendar } from "lucide-react";
-import { logoApp } from "@/lib/image";
+import { logoApp } from "@/lib/core/image";
+
 import { MyContext } from "@/context/MyContext";
 
 export default function BlogCarousel() {

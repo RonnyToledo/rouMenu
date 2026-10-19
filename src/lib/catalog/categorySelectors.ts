@@ -3,9 +3,16 @@ import { Categoria, Product } from "@/types/InitialStatus";
 export function getCategoriesWithProducts(
   categories: Categoria[],
   products: Product[],
+  isPremiumMember = false,
 ): Categoria[] {
-  const categoryIdsWithProducts = new Set(products.map((product) => product.caja));
-  return categories.filter((category) => categoryIdsWithProducts.has(category.id));
+  const categoryIdsWithProducts = new Set(
+    products.map((product) => product.caja),
+  );
+  return categories.filter(
+    (category) =>
+      categoryIdsWithProducts.has(category.id) &&
+      (!category.premium || isPremiumMember),
+  );
 }
 
 export function getUncategorizedProducts(

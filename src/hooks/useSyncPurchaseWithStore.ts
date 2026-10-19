@@ -3,8 +3,11 @@ import type { Dispatch, SetStateAction } from "react";
 import type { CompraInterface } from "@/types/interfaces_Cart";
 import type { AppState, Product, ProductVariant } from "@/types/InitialStatus";
 import { smartRound } from "@/functions/precios";
-import { getVariantBasePrice } from "@/lib/discountUtils";
-import { convertAndRoundCurrency } from "@/lib/pricing/currency";
+import { getVariantBasePrice } from "@/lib/cart/discountUtils";
+import {
+  convertAndRoundCurrency,
+  resolveForcedPrice,
+} from "@/lib/pricing/currency";
 
 // TODO: reemplazar por el tipo real de `store` (el de MyContext) si ya existe
 // uno exportado; lo dejo mínimo acá para no acoplar este hook a ese archivo.
@@ -33,7 +36,7 @@ export function useSyncPurchaseWithStore(
       : { discount: 0, name: "" };
 
     setPurchase((previousPurchase) => {
-      const targetCurrency = store.moneda.find((m) => m.defecto) ?? {
+      const targetCurrency = store.monedas.find((m) => m.defecto) ?? {
         id: 0,
         valor: 1,
         nombre: "",
@@ -45,7 +48,7 @@ export function useSyncPurchaseWithStore(
         .map((p) =>
           convertProductToTargetCurrency(
             p,
-            store.moneda,
+            store.monedas,
             targetCurrency,
             targetRate,
           ),
@@ -71,7 +74,7 @@ export function useSyncPurchaseWithStore(
   }, [
     store.envios,
     store.products,
-    store.moneda,
+    store.monedas,
     store.afiliate,
     store.codeDiscount,
     setPurchase,
@@ -92,15 +95,19 @@ function convertProductToTargetCurrency(
 
   const selectedVariant: ProductVariant = {
     ...product.selected_variant,
-    basePrice: convertAndRoundCurrency(
+    basePrice: resolveForcedPrice(
       getVariantBasePrice(product.selected_variant),
       sourceRate,
       targetRate,
+      product.selected_variant.force_price,
+      targetCurrency.id,
     ),
-    price: convertAndRoundCurrency(
+    price: resolveForcedPrice(
       product.selected_variant.price ?? 0,
       sourceRate,
       targetRate,
+      product.selected_variant.force_price,
+      targetCurrency.id,
     ),
     embalaje: convertAndRoundCurrency(
       product.selected_variant.embalaje ?? 0,

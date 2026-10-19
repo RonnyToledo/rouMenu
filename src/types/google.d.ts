@@ -17,6 +17,7 @@ interface GoogleIdConfig {
   callback: (response: { credential: string }) => void;
   auto_select?: boolean;
   cancel_on_tap_outside?: boolean;
+  itp_support?: boolean;
 }
 
 interface PromptNotification {

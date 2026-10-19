@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
-import { logoUser } from "@/lib/image";
+import { logoUser } from "@/lib/core/image";
 import { IoIosSend } from "react-icons/io";
 import { Spinner } from "@/components/ui/spinner";
 
