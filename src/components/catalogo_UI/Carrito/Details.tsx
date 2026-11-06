@@ -11,6 +11,7 @@ import style from "./style.module.css";
 import { smartRound } from "@/functions/precios";
 import { formatAmount } from "@/lib/pricing/currency";
 import { Sends } from "@/types/InitialStatus";
+import { requiresDeliveryAddress } from "@/lib/store/orderAvailability";
 
 export type Props = {
   compra: CompraInterface;
@@ -19,6 +20,7 @@ export type Props = {
 
 export default function Details({ compra, setCompra }: Props) {
   const { store } = useContext(MyContext);
+  const needsDeliveryAddress = requiresDeliveryAddress(store, compra.lugar);
 
   return (
     <div className="space-y-2">
@@ -71,12 +73,12 @@ export default function Details({ compra, setCompra }: Props) {
           <span className="w-6 h-6 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
             <MapPin className="w-3 h-3 text-foreground" />
           </span>
-          ¿Dónde la entregamos?
+          ¿Cómo prefieres recibirla?
         </h3>
         <div className="space-y-1.5">
           {[
             ...(store.local || store.envios?.length == 0
-              ? [{ lugar: "Take Away", precio: 0 } as Sends]
+              ? [{ lugar: "Local", precio: 0 } as Sends]
               : []),
             ...(store.envios ?? []),
           ].map((obj, index) => {
@@ -111,7 +113,7 @@ export default function Details({ compra, setCompra }: Props) {
                 </span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground">
-                    {obj.lugar}
+                    {obj.lugar === "Local" ? "Recoger en el local" : obj.lugar}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {formatAmount(smartRound(obj.precio))}{" "}
@@ -124,13 +126,15 @@ export default function Details({ compra, setCompra }: Props) {
         </div>
       </div>
 
-      {compra.lugar !== "Local" && (
+      {needsDeliveryAddress && (
         <>
           <div className="bg-secondary/50 border border-border rounded-2xl p-4 space-y-2">
             <Label className="text-xs font-semibold text-foreground block">
-              Tu dirección exacta
+              Tu dirección exacta <span className="text-destructive">*</span>
             </Label>
             <Textarea
+              required
+              aria-label="Dirección exacta de entrega"
               className="w-full min-h-20 text-xs border-border bg-background text-foreground placeholder:text-muted-foreground resize-none rounded-xl"
               placeholder="Escribe tu dirección completa..."
               value={compra.direccion}

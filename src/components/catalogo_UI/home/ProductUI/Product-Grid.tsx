@@ -100,7 +100,7 @@ export default React.memo(function ProductGrid({
   const handleNavigateToProduct = useCallback(() => {
     router.push(productUrl);
   }, [router, productUrl]);
-console.log(product)
+
   /* ── Featured card ── */
   if (featured) {
     return (

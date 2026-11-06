@@ -7,7 +7,7 @@ type StoreRow = {
   UUID: string;
   sitioweb: string | null;
   updated: string | null;
-  vence: string | null;
+  plan_vence: string | null;
 };
 type CategoryRow = {
   id: string;
@@ -51,16 +51,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ] = await Promise.all([
     supabase
       .from("Sitios")
-      .select("UUID,sitioweb,updated,vence")
+      .select("UUID,sitioweb,updated,plan_vence")
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`)
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .not("sitioweb", "is", null)
       .limit(5000),
     supabase
       .from("Sitios")
       .select("municipio")
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`)
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .not("municipio", "is", null)
       .limit(5000),
     supabase

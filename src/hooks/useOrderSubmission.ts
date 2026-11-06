@@ -8,6 +8,11 @@ import { buildWhatsAppOrderMessage } from "../components/catalogo_UI/Carrito/Wha
 import { openWhatsAppLink } from "../components/catalogo_UI/Carrito/WhatsappLink ";
 import type { CompraInterface } from "@/types/interfaces_Cart";
 import { AppState } from "@/types/InitialStatus";
+import { supabase } from "@/lib/core/supabase";
+import {
+  isAcceptingOrdersNow,
+  requiresDeliveryAddress,
+} from "@/lib/store/orderAvailability";
 
 type PendingOrder = {
   snapshot: CompraInterface;
@@ -69,7 +74,7 @@ export function useOrderSubmission({
   const handleOrderClick = useCallback(async () => {
     if (isUploadingRef.current || hasSentWhatsappRef.current) return;
 
-    if (purchase.people === "") {
+    if (!purchase.people.trim()) {
       sileo.error({
         title: "Sin destinatario",
         description: "Ingrese un nombre para continuar con su pedido",
@@ -90,7 +95,34 @@ export function useOrderSubmission({
       });
       return;
     }
-    if (!store.sitioweb) return;
+    if (
+      !store.compraUUID &&
+      !isAcceptingOrdersNow(store)
+    ) {
+      sileo.error({
+        title: "Tienda cerrada",
+        description:
+          "Esta tienda no está aceptando pedidos fuera del horario de atención.",
+      });
+      return;
+    }
+    if (
+      requiresDeliveryAddress(store, purchase.lugar) &&
+      !purchase.direccion.trim()
+    ) {
+      sileo.error({
+        title: "Falta la dirección de entrega",
+        description: "Escribe la dirección completa para continuar.",
+      });
+      return;
+    }
+    if (!store.sitioweb) {
+      sileo.error({
+        title: "No se pudo identificar la tienda",
+        description: "Actualiza la página e inténtalo nuevamente.",
+      });
+      return;
+    }
 
     isUploadingRef.current = true;
     setDownloading(true);
@@ -116,8 +148,29 @@ export function useOrderSubmission({
         pendingOrderRef.current.eventId = data.event_id;
       }
 
-      const alreadyRated =
-        window.localStorage.getItem(`${store.sitioweb}-userRating`) !== null;
+      let alreadyRated = false;
+
+      if (userId) {
+        const { data: hasStoreReview, error: reviewCheckError } =
+          await supabase.rpc("has_store_review", {
+            tienda_slug: store.sitioweb,
+          });
+        if (reviewCheckError || typeof hasStoreReview !== "boolean") {
+          const error =
+            reviewCheckError ??
+            new Error("Respuesta de verificación de reseña no válida");
+          console.error("No se pudo verificar la reseña previa:", error);
+          sileo.error({
+            title: "No se pudo verificar la reseña",
+            description:
+              "Continuaremos con el pedido sin abrir el formulario de reseña.",
+          });
+          sendWhatsAppOnce(data.event_id);
+          goBackAfterOrder();
+          return;
+        }
+        alreadyRated ||= hasStoreReview;
+      }
 
       if (alreadyRated) {
         sendWhatsAppOnce(data.event_id);

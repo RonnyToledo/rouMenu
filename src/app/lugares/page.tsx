@@ -47,7 +47,7 @@ export default async function LugaresPage() {
       .from("Sitios")
       .select("municipio")
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`)
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .not("municipio", "is", null)
       .limit(1000),
 
@@ -57,7 +57,7 @@ export default async function LugaresPage() {
         "UUID, name, sitioweb, tipo, municipio, urlPoster, banner, visitas, verified",
       )
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`)
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .order("visitas", { ascending: false })
       .limit(9),
 
@@ -65,13 +65,13 @@ export default async function LugaresPage() {
       .from("Sitios")
       .select("tipo")
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`)
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .not("tipo", "is", null),
 
     supabase
       .from("Products")
       .select(
-        "productId, title, storeId, caja, publish_at, Sitios(name, sitioweb, municipio, verified, active, vence), monedas!Products_default_moneda_fkey(nombre), categorias!products_caja_fkey(active, premium), product_variants(price, image, default_variant)",
+        "productId, title, storeId, caja, publish_at, Sitios(name, sitioweb, municipio, verified, active, plan_vence), monedas!Products_default_moneda_fkey(nombre), categorias!products_caja_fkey(active, premium), product_variants(price, image, default_variant)",
       )
       .eq("visible", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
@@ -88,7 +88,7 @@ export default async function LugaresPage() {
       .from("Sitios")
       .select("*", { count: "exact", head: true })
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`),
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`),
   ]);
 
   if (municipiosRes.error)
@@ -134,7 +134,7 @@ export default async function LugaresPage() {
       : p.categorias;
     const storeIsPublic =
       store?.active &&
-      (!store.vence || new Date(store.vence).getTime() > nowMs);
+      (!store.plan_vence || new Date(store.plan_vence).getTime() > nowMs);
     const categoryIsPublic =
       !p.caja ||
       Boolean(category?.active === true && category.premium !== true);

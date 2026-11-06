@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: ProvinciaPageProps) {
     .select("name,urlPoster", { count: "exact" })
     .eq("municipio", municipio)
     .eq("active", true)
-    .or(`vence.is.null,vence.gt.${now}`)
+    .or(`plan_vence.is.null,plan_vence.gt.${now}`)
     .order("visitas", { ascending: false })
     .limit(1);
   const businessCount = count ?? 0;
@@ -96,7 +96,7 @@ export default async function ProvinciaPage({ params }: ProvinciaPageProps) {
     )
     .eq("municipio", municipio)
     .eq("active", true)
-    .or(`vence.is.null,vence.gt.${now}`)
+    .or(`plan_vence.is.null,plan_vence.gt.${now}`)
     .order("name", { ascending: true });
 
   if (error) {

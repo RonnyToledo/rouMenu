@@ -35,6 +35,8 @@ export default function Products() {
   const products = store.products;
   const { sentinelRef } = useStickyHeader();
 
+  console.log(store);
+
   const layoutMode: CatalogLayoutMode =
     store?.edit?.catalogLayout === "masonry" ? "masonry" : "classic";
 

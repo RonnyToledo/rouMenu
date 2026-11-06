@@ -29,7 +29,7 @@ async function getPublicStoreIds(now = new Date().toISOString()) {
     .from("Sitios")
     .select("UUID")
     .eq("active", true)
-    .or(`vence.is.null,vence.gt.${now}`);
+    .or(`plan_vence.is.null,plan_vence.gt.${now}`);
 
   if (error) {
     console.error("Error fetching public blog stores:", error.message);

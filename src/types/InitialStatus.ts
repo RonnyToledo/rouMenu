@@ -248,9 +248,11 @@ export interface RegionInterface {
   latitude: number;
   longitude: number;
   description: string;
-  region_code: string;
-  country_code: string;
+  municipio: string;
+  country: string;
   country_name: string;
+  region: string;
+  region_name: string;
 }
 export interface AppState {
   // datos
@@ -302,6 +304,7 @@ export interface AppState {
   productEnStock: string;
   visitas: number;
   verified: boolean;
+  accept_orders_when_closed: boolean;
   /** true si el usuario autenticado es cliente Premium activo de esta tienda (calculado por get_store_shell vía auth.uid()) */
   isPremiumMember: boolean;
 
@@ -343,9 +346,11 @@ export const initialState: AppState = {
     latitude: 0,
     longitude: 0,
     description: "",
-    region_code: "",
-    country_code: "",
+    municipio: "",
+    country: "",
     country_name: "",
+    region: "",
+    region_name: "",
   },
   domicilio: false,
   tipo: "",
@@ -391,5 +396,6 @@ export const initialState: AppState = {
   contacto: [],
   visitas: 0,
   verified: false,
+  accept_orders_when_closed: true,
   isPremiumMember: false,
 };

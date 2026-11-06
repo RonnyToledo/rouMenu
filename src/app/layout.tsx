@@ -2,6 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "react-phone-input-2/lib/style.css";
 import { Toaster } from "sileo";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import Header from "@/components/home_UI/Home/Header";

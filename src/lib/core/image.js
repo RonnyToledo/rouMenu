@@ -1,5 +1,5 @@
 export const logoUser =
-  "https://res.cloudinary.com/dbgnyc842/image/upload/v1753625183/Identidades/%C3%8Dcono-de-usuario-minimalista-en-gris_z11vpk.jpg";
+  "/images/user-placeholder.svg";
 export const BannerApp =
   "https://res.cloudinary.com/dbgnyc842/image/upload/v1788290771/Identidades/Roumenu_Banner_bzr0uo.png";
 export const Identies =

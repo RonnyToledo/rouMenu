@@ -163,7 +163,9 @@ export default async function PlansPage() {
                   variant={isPro ? "secondary" : "outline"}
                   className="mt-6 w-full rounded-full"
                 >
-                  <Link href="/signup">
+                  <Link
+                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
+                  >
                     {plan.id === "trial" ? "Probar gratis" : "Crear mi RouMenu"}
                     <ArrowRight size={14} className="ml-1" />
                   </Link>

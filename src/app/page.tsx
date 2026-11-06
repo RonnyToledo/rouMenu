@@ -25,7 +25,7 @@ export default async function CatalogExplorer() {
           "UUID, name, sitioweb, tipo, municipio, urlPoster, banner, verified",
         )
         .eq("active", true)
-        .or(`vence.is.null,vence.gt.${now}`)
+        .or(`plan_vence.is.null,plan_vence.gt.${now}`)
         .order("visitas", { ascending: false })
         .limit(4),
 
@@ -33,7 +33,7 @@ export default async function CatalogExplorer() {
       supabase
         .from("regions")
         .select(
-          "region_code,name,image,description,capital,Sitios(name,visitas,municipio,tipo,urlPoster,active,vence)",
+          "region_code,name,image,description,capital,Sitios(name,visitas,municipio,tipo,urlPoster,active,plan_vence)",
         )
         .eq("active", true),
 
@@ -48,13 +48,13 @@ export default async function CatalogExplorer() {
         .from("Sitios")
         .select("*", { count: "exact", head: true })
         .eq("active", true)
-        .or(`vence.is.null,vence.gt.${now}`),
+        .or(`plan_vence.is.null,plan_vence.gt.${now}`),
       //Total de tipos de negocios activos, para el eyebrow del hero
       supabase
         .from("Sitios")
         .select("tipo")
         .eq("active", true)
-        .or(`vence.is.null,vence.gt.${now}`),
+        .or(`plan_vence.is.null,plan_vence.gt.${now}`),
     ],
   );
 
@@ -81,7 +81,8 @@ export default async function CatalogExplorer() {
     datos: (s.Sitios ?? [])
       .filter(
         (sitio) =>
-          sitio.active && (!sitio.vence || new Date(sitio.vence) > new Date()),
+          sitio.active &&
+          (!sitio.plan_vence || new Date(sitio.plan_vence) > new Date()),
       )
       .map((sitio) => ({
         name: sitio.name ?? "",

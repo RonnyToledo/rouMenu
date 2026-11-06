@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   isOpenNow,
   estadoCierre,
@@ -10,12 +10,25 @@ import {
 import "@github/relative-time-element";
 
 const CIERRE_PROXIMO_MIN = 60; // avisa "Cierra…" solo dentro de esta ventana
+const subscribeToMount = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 function useScheduleStatus(horario) {
-  const abierto = useMemo(() => isOpenNow(horario), [horario]);
-  const cierre = useMemo(() => estadoCierre(horario), [horario]);
-  const apertura = useMemo(() => estadoApertura(horario), [horario]);
-  const minsCierre = useMemo(() => minutosParaCierre(horario), [horario]);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const abierto = useMemo(() => isOpenNow(horario, now), [horario, now]);
+  const cierre = useMemo(() => estadoCierre(horario, now), [horario, now]);
+  const apertura = useMemo(() => estadoApertura(horario, now), [horario, now]);
+  const minsCierre = useMemo(
+    () => minutosParaCierre(horario, now),
+    [horario, now],
+  );
   return { abierto, cierre, apertura, minsCierre };
 }
 
@@ -59,6 +72,13 @@ function Detail({ children }) {
 
 export function NextChange({ schedule }) {
   const { abierto, cierre, apertura, minsCierre } = useScheduleStatus(schedule);
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+
+  if (!mounted) return null;
 
   if (abierto) {
     const cierraPronto =

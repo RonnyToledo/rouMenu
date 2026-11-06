@@ -10,6 +10,7 @@ type Props = {
   moneda: string;
   downloading: boolean;
   isModification: boolean;
+  ordersAvailable: boolean;
   onContinue: () => void;
   onSubmitOrder: () => void;
 };
@@ -21,6 +22,7 @@ export default function CartDock({
   moneda,
   downloading,
   isModification,
+  ordersAvailable,
   onContinue,
   onSubmitOrder,
 }: Props) {
@@ -61,7 +63,8 @@ export default function CartDock({
           ) : (
             <Button
               onClick={onSubmitOrder}
-              disabled={downloading}
+              disabled={downloading || !ordersAvailable}
+              title={!ordersAvailable ? "La tienda está cerrada" : undefined}
               className="h-11 rounded-full font-semibold gap-1.5 px-5 active:scale-[0.98] transition-all shrink-0"
             >
               {downloading ? (
@@ -71,6 +74,8 @@ export default function CartDock({
                 </>
               ) : isModification ? (
                 "Modificar"
+              ) : !ordersAvailable ? (
+                "Tienda cerrada"
               ) : (
                 "Confirmar"
               )}

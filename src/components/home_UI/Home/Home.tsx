@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -30,6 +30,11 @@ import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { getPlanPriceLabel, isPlanFeatureEnabled } from "./helpers-functions";
 import { planFeatures } from "./plan-features";
 export { planFeatures } from "./plan-features";
+
+const subscribeToLocation = () => () => {};
+const getLocationOrigin = () => window.location.origin;
+const getServerLocationOrigin = () => "";
+
 // ─────────────────────────────────────────────────────────────
 // Tipos de las props que llegan desde page.tsx (ya resueltas
 // con datos reales de Supabase — nada fijo/hardcodeado aquí).
@@ -348,11 +353,11 @@ export default function Home({
   productsSlot,
 }: HomeProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [url, setUrl] = useState("");
-
-  useEffect(() => {
-    setUrl(window.location.origin);
-  }, []);
+  const url = useSyncExternalStore(
+    subscribeToLocation,
+    getLocationOrigin,
+    getServerLocationOrigin,
+  );
 
   return (
     <main className="bg-white text-slate-900">
@@ -851,7 +856,9 @@ export default function Home({
                     variant={isPro ? "secondary" : "outline"}
                     className="mt-6 w-full rounded-full"
                   >
-                    <Link href="/signup">
+                    <Link
+                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
+                    >
                       {plan.id === "trial"
                         ? "Probar gratis"
                         : "Crear mi RouMenu"}

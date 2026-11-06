@@ -52,7 +52,6 @@ export default function PreviewRatingGeneral({
       );
 
       if (res.status === 200 || res.status === 201) {
-        window.localStorage.setItem(`${store.sitioweb}-userRating`, "ok");
         toast.success("Tarea Ejecutada", {
           description: "Comentario realizado",
         });
@@ -61,6 +60,7 @@ export default function PreviewRatingGeneral({
     } catch (error) {
       console.error("Error al enviar el comentario:", error);
       toast("Error", { description: "No se pudo enviar el comentario." });
+      throw error;
     }
   };
 
@@ -76,6 +76,8 @@ export default function PreviewRatingGeneral({
       user={user ? user?.user_metadata.full_name : null}
       imageUser={user?.user_metadata.avatar_url || logoUser}
       handleSubmit={handleSubmit}
+      canSubmit={!!user?.id}
+      continueLabel="Continuar sin reseña"
     />
   );
 }

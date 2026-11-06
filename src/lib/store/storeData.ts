@@ -1,5 +1,11 @@
 import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
-import { AppState, Product } from "@/types/InitialStatus";
+import {
+  AppState,
+  DIA_NOMBRES,
+  Product,
+  ScheduleInterface,
+  Turno,
+} from "@/types/InitialStatus";
 import { BannerApp, logoApp } from "../core/image";
 
 function parseJsonArray<T>(value: unknown, fallback: T): T {
@@ -28,6 +34,85 @@ function parseCaracteristicas(value: unknown): string[] {
       .map((item) => item.trim())
       .filter(Boolean);
   }
+}
+
+function getDayIndex(value: unknown): number | null {
+  const numeric =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+$/.test(value)
+        ? Number(value)
+        : NaN;
+  if (Number.isInteger(numeric) && numeric >= 0 && numeric <= 6) {
+    return numeric;
+  }
+
+  if (typeof value !== "string") return null;
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("es");
+  const index = DIA_NOMBRES.findIndex(
+    (name) =>
+      name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLocaleLowerCase("es") === normalized,
+  );
+  return index < 0 ? null : index;
+}
+
+function normalizeTurno(value: unknown, fallbackId: number): Turno | null {
+  if (!value || typeof value !== "object") return null;
+  const turno = value as Record<string, unknown>;
+  return {
+    id: Number(turno.id ?? fallbackId),
+    open: turno.open === undefined ? true : turno.open === true,
+    apertura: typeof turno.apertura === "string" ? turno.apertura : "",
+    cierre: typeof turno.cierre === "string" ? turno.cierre : "",
+    es_24h: turno.es_24h === true,
+    cruza_medianoche: turno.cruza_medianoche === true,
+  };
+}
+
+function normalizeHorario(value: unknown): ScheduleInterface[] {
+  const entries = parseJsonArray<unknown[]>(value, []);
+  if (!Array.isArray(entries)) return [];
+
+  const days = new Map<number, ScheduleInterface>();
+  const getDay = (day: number) => {
+    let schedule = days.get(day);
+    if (!schedule) {
+      schedule = {
+        dia: day,
+        nombre: DIA_NOMBRES[day],
+        fecha: "",
+        turnos: [],
+      };
+      days.set(day, schedule);
+    }
+    return schedule;
+  };
+
+  entries.forEach((entry, index) => {
+    if (!entry || typeof entry !== "object") return;
+    const item = entry as Record<string, unknown>;
+    const day = getDayIndex(item.dia ?? item.nombre);
+    if (day === null) return;
+
+    const schedule = getDay(day);
+    if (typeof item.fecha === "string") schedule.fecha = item.fecha;
+    const turns = Array.isArray(item.turnos) ? item.turnos : [item];
+    turns.forEach((turn, turnIndex) => {
+      const normalized = normalizeTurno(
+        turn,
+        index * 10 + turnIndex + 1,
+      );
+      if (normalized) schedule.turnos.push(normalized);
+    });
+  });
+
+  return [...days.values()].sort((a, b) => a.dia - b.dia);
 }
 
 function normalizeProductPayload(payload: unknown): Product | null {
@@ -152,7 +237,6 @@ function normalizeStorePayload(payload: unknown): AppState | null {
     Provincia: typeof store.Provincia === "string" ? store.Provincia : "",
     domicilio: Boolean(store.domicilio),
     Editor: typeof store.Editor === "string" ? store.Editor : "",
-    country: typeof store.country === "string" ? store.country : "",
     cell: Number(store.cell ?? 0),
     CodePromo: Boolean(store.CodePromo),
     color: typeof store.color === "string" ? store.color : "",
@@ -169,6 +253,7 @@ function normalizeStorePayload(payload: unknown): AppState | null {
     municipio: typeof store.municipio === "string" ? store.municipio : "",
     visitas: Number(store.visitas ?? 0),
     stocks: Boolean(store.stocks),
+    accept_orders_when_closed: store.accept_orders_when_closed !== false,
     productEnStock:
       typeof store.productEnStock === "string" ? store.productEnStock : "",
     afiliate: "",
@@ -195,7 +280,7 @@ function normalizeStorePayload(payload: unknown): AppState | null {
       store.estadoHorario && typeof store.estadoHorario === "object"
         ? (store.estadoHorario as AppState["estadoHorario"])
         : undefined,
-    horario: parseJsonArray(store.horario, []),
+    horario: normalizeHorario(store.horario),
     envios: parseJsonArray(store.envios, []).map(
       (env: Record<string, unknown>) => ({
         ...env,

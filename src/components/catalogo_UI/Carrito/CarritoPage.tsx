@@ -23,6 +23,7 @@ import {
   saveStoredCartContact,
 } from "../../cart/CartContactStorage";
 import type { CompraInterface } from "@/types/interfaces_Cart";
+import { isAcceptingOrdersNow } from "@/lib/store/orderAvailability";
 
 const INITIAL_PURCHASE: CompraInterface = {
   pago: "cash",
@@ -52,6 +53,9 @@ export default function CartPage() {
   const newUID = useMemo(() => uuidv4(), []);
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   const [count, setCount] = useState(3);
+  const [scheduleCheckTime, setScheduleCheckTime] = useState(() => new Date());
+  const isAcceptingOrders =
+    !!store.compraUUID || isAcceptingOrdersNow(store, scheduleCheckTime);
 
   const persistedContact = useMemo(
     () => loadStoredCartContact(store.sitioweb || ""),
@@ -86,6 +90,14 @@ export default function CartPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [currentStep]);
+
+  useEffect(() => {
+    const interval = setInterval(
+      () => setScheduleCheckTime(new Date()),
+      30_000,
+    );
+    return () => clearInterval(interval);
+  }, []);
 
   // Redirige al home si el carrito quedó vacío (ej: tras enviar el pedido)
   useEffect(() => {
@@ -188,6 +200,15 @@ export default function CartPage() {
       </div>
 
       <div className="px-4 pt-4 relative overflow-hidden">
+        {!isAcceptingOrders && (
+          <div
+            role="status"
+            className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-foreground"
+          >
+            La tienda está cerrada y no acepta pedidos en este momento. Puedes
+            revisar el carrito, pero no confirmar el pedido.
+          </div>
+        )}
         <AnimatePresence mode="wait" custom={currentStep}>
           {currentStep === 1 ? (
             <motion.div
@@ -232,6 +253,7 @@ export default function CartPage() {
         isModification={!!store.compraUUID}
         onContinue={() => setCurrentStep(2)}
         onSubmitOrder={handleOrderClick}
+        ordersAvailable={isAcceptingOrders}
       />
 
       <PreviewRatingGeneral

@@ -41,7 +41,7 @@ export async function getPlatformStats() {
       .from("Sitios")
       .select("id", head)
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`),
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`),
     db
       .from("Products")
       .select("id", head)
@@ -72,7 +72,7 @@ export async function getSampleProducts(n = 3): Promise<SampleProduct[]> {
     .from("Products")
     .select(
       `productId,title,publish_at,caja,
-       Sitios!Products_storeId_fkey(name,municipio,active,vence,verified),
+       Sitios!Products_storeId_fkey(name,municipio,active,plan_vence,verified),
        monedas!Products_default_moneda_fkey(nombre),
        categorias!products_caja_fkey(active,premium),
        product_variants(price,stock,default_variant)`,
@@ -155,7 +155,7 @@ export async function getSearchSuggestions(): Promise<SearchSuggestions> {
     db
       .from("Products")
       .select(
-        "title,publish_at,caja,Sitios!Products_storeId_fkey(active,vence),categorias!products_caja_fkey(active,premium)",
+        "title,publish_at,caja,Sitios!Products_storeId_fkey(active,plan_vence),categorias!products_caja_fkey(active,premium)",
       )
       .eq("visible", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
@@ -163,7 +163,7 @@ export async function getSearchSuggestions(): Promise<SearchSuggestions> {
       .limit(100),
     db
       .from("categorias")
-      .select("name,Sitios!categorias_storeId_fkey(active,vence)")
+      .select("name,Sitios!categorias_storeId_fkey(active,plan_vence)")
       .eq("active", true)
       .eq("premium", false)
       .order("visitas", { ascending: false })
@@ -172,7 +172,7 @@ export async function getSearchSuggestions(): Promise<SearchSuggestions> {
       .from("Sitios")
       .select("name")
       .eq("active", true)
-      .or(`vence.is.null,vence.gt.${now}`)
+      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .order("visitas", { ascending: false })
       .limit(8),
   ]);
@@ -230,7 +230,7 @@ export async function getFeaturedStore() {
       "UUID,name,verified,tipo,municipio,regions!Sitios_region_fkey(name)",
     )
     .eq("active", true)
-    .or(`vence.is.null,vence.gt.${now}`)
+    .or(`plan_vence.is.null,plan_vence.gt.${now}`)
     .order("visitas", { ascending: false })
     .limit(1)
     .maybeSingle();
