@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RouMenu
 
-## Getting Started
+**RouMenu** es una plataforma SaaS para que negocios creen y administren catálogos digitales y presenten sus productos en una experiencia web accesible desde un enlace.
 
-First, run the development server:
+El proyecto busca facilitar la presencia digital de pequeños negocios y conectar el catálogo público con las herramientas de administración de RouAdmin.
+
+## Producto
+
+- Sitio público: [roumenu.vercel.app](https://roumenu.vercel.app)
+- Panel administrativo: [rouadmin.vercel.app](https://rouadmin.vercel.app)
+- Organización y desarrollo: [RouDev](https://roudev.vercel.app)
+
+## Funcionalidades principales
+
+- Catálogos públicos independientes por negocio.
+- Visualización de productos, categorías, imágenes y variantes.
+- Experiencia de compra y carrito.
+- Flujos de pedido y contacto con el negocio.
+- Configuración de monedas, horarios, datos comerciales y opciones de entrega o recogida.
+- Gestión de catálogo conectada con RouAdmin.
+- Planes de suscripción y límites de funcionalidades.
+- Descubrimiento de negocios y catálogos.
+- Integración con mapas y servicios de analítica.
+- Optimización de imágenes y recursos para la experiencia web.
+
+Las funciones disponibles pueden depender de la configuración y el plan contratado por cada negocio.
+
+## Tecnologías
+
+- Next.js 16 — App Router
+- React 19
+- TypeScript
+- Tailwind CSS 4
+- Supabase — PostgreSQL, autenticación y acceso a datos
+- Supabase SSR
+- MapLibre GL y React Map GL
+- Framer Motion
+- Vercel
+- Cloudinary y servicios complementarios según los módulos utilizados
+
+## Requisitos
+
+- Node.js compatible con Next.js 16.
+- npm.
+- Proyecto de Supabase configurado.
+- Variables de entorno y servicios externos que utilice la instalación.
+
+## Instalación local
+
+```bash
+git clone https://github.com/RonnyToledo/rouMenu.git
+cd rouMenu
+npm install
+```
+
+Crea un archivo `.env.local` en la raíz:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+```
+
+Configura los valores de tu proyecto Supabase. Si habilitas integraciones adicionales, revisa sus módulos y añade las variables requeridas. Nunca expongas claves privadas o `service_role` en variables públicas.
+
+## Desarrollo
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Comando | Descripción |
+| --- | --- |
+| `npm run dev` | Inicia el entorno de desarrollo |
+| `npm run build` | Compila la aplicación |
+| `npm run start` | Ejecuta el servidor de producción |
+| `npm run lint` | Ejecuta ESLint |
 
-## Learn More
+Los scripts `predev` y `prebuild` preparan el worker de MapLibre antes del desarrollo y la compilación.
 
-To learn more about Next.js, take a look at the following resources:
+## Arquitectura del ecosistema
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+RouMenu se encarga de la experiencia pública de los catálogos. RouAdmin proporciona las herramientas privadas para gestionar los negocios y su información. Ambos proyectos comparten la plataforma de datos y los servicios configurados en Supabase.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Seguridad
 
-## Deploy on Vercel
+- Configura las políticas RLS de Supabase para proteger los datos de cada negocio.
+- No subas archivos de entorno ni credenciales privadas.
+- No utilices claves `service_role` en el cliente.
+- Valida permisos y operaciones sensibles en el servidor.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Autor
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Creado y desarrollado por **Ronny Toledo Ramos** · [GitHub](https://github.com/RonnyToledo) · [RouDev](https://roudev.vercel.app)
