@@ -11,6 +11,7 @@ import { buildSiteMetadata } from "@/lib/seo/siteMeta";
 import { AppProvider } from "@/context/AppContext";
 import { NotificationWrapper } from "@/components/NotificationWrapper";
 import { PushNotificationInitializer } from "@/components/PushNotificationInitializer";
+import { ErrorMonitoring } from "@/components/monitoring/ErrorMonitoring";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -51,6 +52,7 @@ export default function RootLayout({
         <div className="flex justify-center bg-secondary transition-colors duration-500 font-normal font-serif leading-none tracking-tighters">
           <div className="max-w-md w-full bg-background shadow-xl/30 min-h-dvh transition-colors duration-500">
             <AppProvider>
+              <ErrorMonitoring />
               <PushNotificationInitializer autoRequest={false} debug={false} />
 
               <NotificationWrapper
