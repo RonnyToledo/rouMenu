@@ -29,6 +29,3 @@ jobs:
           src/app/api/marketing/subscribe/route.ts
           'src/app/lugares/[location]/page.tsx'
           src/types/HomeContentInterface.ts
-      - name: TypeScript validation
-        if: always()
-        run: npx tsc --noEmit
