@@ -90,6 +90,20 @@ export type HomePlan = {
 
   analitycs?: boolean;
   theme?: boolean;
+  precio_anual?: number | null;
+  precio_mensual_cup?: number | null;
+  precio_anual_cup?: number | null;
+  usd_to_cup_rate?: number | null;
+  currency_code?: string;
+  sales_agent?: boolean;
+  rouai_guide?: boolean;
+  rouai_sales_level?: string | null;
+  rouai_guide_level?: string | null;
+  analytics_advanced?: boolean;
+  theme_basic?: boolean;
+  theme_advanced?: boolean;
+  plan_type?: string;
+  sort_order?: number;
 };
 
 interface HomeProps {
@@ -1045,6 +1059,17 @@ export default function Home({
                       {getPlanPriceLabel(plan)}
                     </span>
 
+                    {Number(plan.precio_mensual_cup) > 0 && (
+                      <p className={`mt-1 text-xs ${isPro ? "text-slate-400" : "text-slate-500"}`}>
+                        ≈ {Number(plan.precio_mensual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 })} CUP/mes
+                      </p>
+                    )}
+                    {Number(plan.precio_anual) > 0 && (
+                      <p className={`mt-1 text-xs ${isPro ? "text-slate-400" : "text-slate-500"}`}>
+                        Pago único anual: ${Number(plan.precio_anual).toFixed(2)}{Number(plan.precio_anual_cup) > 0 ? " · ≈ " + Number(plan.precio_anual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 }) + " CUP" : ""}
+                      </p>
+                    )}
+
                     {plan.duracion_dias === 7 && (
                       <p
                         className={`mt-1 text-xs ${
@@ -1136,7 +1161,7 @@ export default function Home({
                     className="mt-8 min-h-11 w-full rounded-full"
                   >
                     <Link
-                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
+                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
                     >
                       Crear mi RouMenu
                       <ArrowRight size={14} className="ml-1" />

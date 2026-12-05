@@ -13,6 +13,8 @@ import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
 // layout.tsx y quedaba disponible globalmente vía AppContext. Ahora
 // el Home pide exactamente lo que va a pintar, en este mismo Server
 // Component, y se lo pasa a <Home /> como props.
+export const revalidate = 60;
+
 export default async function CatalogExplorer() {
   const supabase = createClient();
   const now = new Date().toISOString();
@@ -42,9 +44,9 @@ export default async function CatalogExplorer() {
 
       // Planes reales, no precios "próximamente"
       supabase
-        .from("plan_config")
+        .from("public_subscription_plans")
         .select("*")
-        .order("precio_mensual", { ascending: true }),
+        .order("sort_order", { ascending: true }),
 
       // Total de catálogos activos, para el eyebrow del hero
       supabase

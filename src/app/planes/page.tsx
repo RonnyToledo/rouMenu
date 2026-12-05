@@ -24,11 +24,13 @@ export const metadata = createPageMetadata({
   ],
 });
 
+export const revalidate = 60;
+
 export default async function PlansPage() {
   const { data: plans, error } = await supabase
-    .from("plan_config")
+    .from("public_subscription_plans")
     .select("*")
-    .order("precio_mensual", { ascending: true });
+    .order("sort_order", { ascending: true });
 
   if (error) {
     return notFound();
@@ -42,6 +44,11 @@ export default async function PlansPage() {
         description="Compara los precios y herramientas configurados para cada plan. Las funciones disponibles dependen del plan y de la configuración de cada negocio."
       />
       <main className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <p className="mb-5 text-xs text-slate-500">
+          {Number(plans[0]?.usd_to_cup_rate) > 0
+            ? `Tasa configurada: 1 USD = ${Number(plans[0].usd_to_cup_rate).toLocaleString("es-CU")} CUP`
+            : "Los precios se muestran en USD hasta que se configure la tasa de conversión a CUP."}
+        </p>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const isPro = plan.id === "pro";
@@ -84,6 +91,18 @@ export default async function PlansPage() {
                   <span className="font-serif text-3xl">
                     {getPlanPriceLabel(plan)}
                   </span>
+
+                  {Number(plan.precio_mensual_cup) > 0 && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      ≈ {Number(plan.precio_mensual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 })} CUP/mes
+                    </p>
+                  )}
+                  {Number(plan.precio_anual) > 0 && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Pago único anual: ${Number(plan.precio_anual).toFixed(2)} · ahorra aproximadamente 20%
+                      {Number(plan.precio_anual_cup) > 0 ? " · ≈ " + Number(plan.precio_anual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 }) + " CUP" : ""}
+                    </p>
+                  )}
 
                   {plan.duracion_dias === 7 && (
                     <p className="mt-1 text-xs text-slate-600">
@@ -163,16 +182,39 @@ export default async function PlansPage() {
                 </div>
 
                 {/* CTA */}
-                <Button>
-                  <Link
-                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
-                    className="mt-6 w-full rounded-full"
-                  >
-                    {plan.id === "trial" ? "Probar gratis" : "Crear mi RouMenu"}
-                    <ArrowRight size={14} className="ml-1" />
-                  </Link>
-                </Button>
-              </div>
+                {plan.id === "trial" ? (
+                  <Button>
+                    <Link
+                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=trial`}
+                      className="mt-6 w-full rounded-full"
+                    >
+                      Probar gratis
+                      <ArrowRight size={14} className="ml-1" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <div className="mt-6 grid gap-2">
+                    <Button>
+                      <Link
+                        href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
+                        className="w-full rounded-full"
+                      >
+                        Contratar mensual
+                        <ArrowRight size={14} className="ml-1" />
+                      </Link>
+                    </Button>
+                    {Number(plan.precio_anual) > 0 && (
+                      <Button variant="outline">
+                        <Link
+                          href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
+                          className="w-full rounded-full"
+                        >
+                          Pago anual · ahorra 20%
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                )}              </div>
             );
           })}
         </div>
