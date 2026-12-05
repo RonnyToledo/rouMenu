@@ -91,6 +91,9 @@ export type HomePlan = {
   analitycs?: boolean;
   theme?: boolean;
   precio_anual?: number | null;
+  precio_mensual_cup?: number | null;
+  precio_anual_cup?: number | null;
+  usd_to_cup_rate?: number | null;
   currency_code?: string;
   sales_agent?: boolean;
   rouai_guide?: boolean;
@@ -1056,9 +1059,14 @@ export default function Home({
                       {getPlanPriceLabel(plan)}
                     </span>
 
+                    {Number(plan.precio_mensual_cup) > 0 && (
+                      <p className={`mt-1 text-xs ${isPro ? "text-slate-400" : "text-slate-500"}`}>
+                        ≈ {Number(plan.precio_mensual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 })} CUP/mes
+                      </p>
+                    )}
                     {Number(plan.precio_anual) > 0 && (
                       <p className={`mt-1 text-xs ${isPro ? "text-slate-400" : "text-slate-500"}`}>
-                        Pago único anual: ${Number(plan.precio_anual).toFixed(2)}
+                        Pago único anual: ${Number(plan.precio_anual).toFixed(2)}{Number(plan.precio_anual_cup) > 0 ? " · ≈ " + Number(plan.precio_anual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 }) + " CUP" : ""}
                       </p>
                     )}
 
