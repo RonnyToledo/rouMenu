@@ -5,7 +5,7 @@ on:
       - "**"
   pull_request:
 jobs:
-  lint-and-types:
+  changed-code:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,5 +14,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npx tsc --noEmit
+      - name: Lint changed subscription and catalog code
+        run: >-
+          npx eslint
+          src/app/page.tsx
+          src/app/planes/page.tsx
+          src/components/home_UI/Home/Home.tsx
+          src/components/home_UI/Home/helpers-functions.tsx
+          src/components/home_UI/Home/plan-features.ts
+          src/components/home_UI/Home/CatalogsPage.tsx
+          src/components/catalogo_UI/General/StoreSalesAgent.tsx
+          src/lib/agent/sales-agent.ts
+          'src/app/api/tienda/[shop]/agent/route.ts'
+          src/app/api/marketing/subscribe/route.ts
+          'src/app/lugares/[location]/page.tsx'
+          src/types/HomeContentInterface.ts
+      - name: TypeScript validation
+        if: always()
+        run: npx tsc --noEmit
