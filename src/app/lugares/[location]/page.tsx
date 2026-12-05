@@ -216,11 +216,15 @@ export default async function ProvinciaPage({ params }: ProvinciaPageProps) {
                       />
                       {sitio.plan && (
                         <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 shadow-sm">
-                          {sitio.plan === "pro"
-                            ? "⭐ Pro"
-                            : sitio.plan === "basico"
-                              ? "✓ Básico"
-                              : "Trial"}
+                          {sitio.plan === "business"
+                            ? "Business"
+                            : sitio.plan === "pro"
+                              ? "⭐ Pro"
+                              : sitio.plan === "growth"
+                                ? "Growth"
+                                : sitio.plan === "starter"
+                                  ? "Starter"
+                                  : "Trial"}
                         </span>
                       )}
                     </div>
