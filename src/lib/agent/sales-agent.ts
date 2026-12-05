@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AppState } from "@/types/InitialStatus";
 
-export type SalesAgentTier = "pro" | "anual";
+export type SalesAgentTier = "basic" | "standard" | "high" | "superior";
 
 type QuotaBucket = {
   count: number;
@@ -19,7 +19,14 @@ export function getSalesAgentTier(
   if (typeof plan !== "string") return null;
 
   const normalizedPlan = plan.trim().toLocaleLowerCase("es");
-  if (normalizedPlan !== "pro" && normalizedPlan !== "anual") return null;
+  const tiers: Record<string, SalesAgentTier> = {
+    starter: "basic",
+    growth: "standard",
+    pro: "high",
+    business: "superior",
+  };
+  const tier = tiers[normalizedPlan];
+  if (!tier) return null;
 
   if (typeof planExpiresAt === "string" && planExpiresAt.trim() !== "") {
     const expiresAt = Date.parse(planExpiresAt);
@@ -32,7 +39,7 @@ export function getSalesAgentTier(
     return null;
   }
 
-  return normalizedPlan;
+  return tier;
 }
 
 export function consumeSalesAgentQuota(
