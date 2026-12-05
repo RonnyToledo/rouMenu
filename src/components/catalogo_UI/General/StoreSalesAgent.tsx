@@ -285,6 +285,7 @@ export default function StoreSalesAgent({
   const dockSlot = useDockSlot("dock-ai-slot");
   const tier = getSalesAgentTier(store.plan_id, store.plan_expires_at);
   const name = storeName?.trim() || store.name || "esta tienda";
+  const tierLabel = tier ? ({ basic: "Básico", standard: "Estándar", high: "Avanzado", superior: "Superior" } as const)[tier] : "";
 
   const orbState: OrbState = isSending
     ? "processing"
@@ -389,7 +390,7 @@ export default function StoreSalesAgent({
               className="gap-1 px-1.5 py-0 text-[10px] max-[359px]:hidden"
             >
               <Sparkles aria-hidden="true" className="size-2.5" />
-              {tier === "anual" ? "Avanzado" : "Informativo"}
+              {tierLabel}
             </Badge>
           </p>
           <p
