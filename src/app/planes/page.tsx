@@ -24,6 +24,8 @@ export const metadata = createPageMetadata({
   ],
 });
 
+export const revalidate = 60;
+
 export default async function PlansPage() {
   const { data: plans, error } = await supabase
     .from("public_subscription_plans")
