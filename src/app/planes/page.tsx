@@ -169,16 +169,39 @@ export default async function PlansPage() {
                 </div>
 
                 {/* CTA */}
-                <Button>
-                  <Link
-                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
-                    className="mt-6 w-full rounded-full"
-                  >
-                    {plan.id === "trial" ? "Probar gratis" : "Crear mi RouMenu"}
-                    <ArrowRight size={14} className="ml-1" />
-                  </Link>
-                </Button>
-              </div>
+                {plan.id === "trial" ? (
+                  <Button>
+                    <Link
+                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=trial`}
+                      className="mt-6 w-full rounded-full"
+                    >
+                      Probar gratis
+                      <ArrowRight size={14} className="ml-1" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <div className="mt-6 grid gap-2">
+                    <Button>
+                      <Link
+                        href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
+                        className="w-full rounded-full"
+                      >
+                        Contratar mensual
+                        <ArrowRight size={14} className="ml-1" />
+                      </Link>
+                    </Button>
+                    {Number(plan.precio_anual) > 0 && (
+                      <Button variant="outline">
+                        <Link
+                          href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
+                          className="w-full rounded-full"
+                        >
+                          Pago anual · ahorra 20%
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                )}              </div>
             );
           })}
         </div>
