@@ -90,6 +90,17 @@ export type HomePlan = {
 
   analitycs?: boolean;
   theme?: boolean;
+  precio_anual?: number | null;
+  currency_code?: string;
+  sales_agent?: boolean;
+  rouai_guide?: boolean;
+  rouai_sales_level?: string | null;
+  rouai_guide_level?: string | null;
+  analytics_advanced?: boolean;
+  theme_basic?: boolean;
+  theme_advanced?: boolean;
+  plan_type?: string;
+  sort_order?: number;
 };
 
 interface HomeProps {
@@ -1044,6 +1055,12 @@ export default function Home({
                     <span className="font-serif text-3xl">
                       {getPlanPriceLabel(plan)}
                     </span>
+
+                    {Number(plan.precio_anual) > 0 && (
+                      <p className={`mt-1 text-xs ${isPro ? "text-slate-400" : "text-slate-500"}`}>
+                        Pago único anual: ${Number(plan.precio_anual).toFixed(2)}
+                      </p>
+                    )}
 
                     {plan.duracion_dias === 7 && (
                       <p
