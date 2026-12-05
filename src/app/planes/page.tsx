@@ -42,6 +42,11 @@ export default async function PlansPage() {
         description="Compara los precios y herramientas configurados para cada plan. Las funciones disponibles dependen del plan y de la configuración de cada negocio."
       />
       <main className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <p className="mb-5 text-xs text-slate-500">
+          {Number(plans[0]?.usd_to_cup_rate) > 0
+            ? `Tasa configurada: 1 USD = ${Number(plans[0].usd_to_cup_rate).toLocaleString("es-CU")} CUP`
+            : "Los precios se muestran en USD hasta que se configure la tasa de conversión a CUP."}
+        </p>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const isPro = plan.id === "pro";
@@ -85,9 +90,15 @@ export default async function PlansPage() {
                     {getPlanPriceLabel(plan)}
                   </span>
 
+                  {Number(plan.precio_mensual_cup) > 0 && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      ≈ {Number(plan.precio_mensual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 })} CUP/mes
+                    </p>
+                  )}
                   {Number(plan.precio_anual) > 0 && (
                     <p className="mt-1 text-xs text-slate-500">
                       Pago único anual: ${Number(plan.precio_anual).toFixed(2)} · ahorra aproximadamente 20%
+                      {Number(plan.precio_anual_cup) > 0 ? " · ≈ " + Number(plan.precio_anual_cup).toLocaleString("es-CU", { maximumFractionDigits: 0 }) + " CUP" : ""}
                     </p>
                   )}
 
