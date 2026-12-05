@@ -26,9 +26,9 @@ export const metadata = createPageMetadata({
 
 export default async function PlansPage() {
   const { data: plans, error } = await supabase
-    .from("plan_config")
+    .from("public_subscription_plans")
     .select("*")
-    .order("precio_mensual", { ascending: true });
+    .order("sort_order", { ascending: true });
 
   if (error) {
     return notFound();
@@ -84,6 +84,12 @@ export default async function PlansPage() {
                   <span className="font-serif text-3xl">
                     {getPlanPriceLabel(plan)}
                   </span>
+
+                  {Number(plan.precio_anual) > 0 && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Pago único anual: ${Number(plan.precio_anual).toFixed(2)} · ahorra aproximadamente 20%
+                    </p>
+                  )}
 
                   {plan.duracion_dias === 7 && (
                     <p className="mt-1 text-xs text-slate-600">
