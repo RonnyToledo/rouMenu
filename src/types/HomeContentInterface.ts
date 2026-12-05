@@ -155,7 +155,7 @@ export interface SpotlightItem {
   avg_star: number;
   cnt_comments: number;
   domicilio: boolean;
-  plan: "trial" | "basico" | "pro";
+  plan: "trial" | "starter" | "growth" | "pro" | "business";
   products_count: number;
   min_price: number;
   max_price: number;
@@ -178,7 +178,7 @@ export interface AllCatalogItem {
   cnt_comments: number;
   score: number;
   domicilio: boolean;
-  plan: "trial" | "basico" | "pro";
+  plan: "trial" | "starter" | "growth" | "pro" | "business";
   plan_badge: string;
   verified: boolean;
   created_at: string;
@@ -237,6 +237,8 @@ export type PlanItem = {
   id: string;
   nombre: string;
   precio_mensual: number;
+  precio_anual?: number | null;
+  currency_code?: string;
   max_productos: number;
   descripcion?: string | null;
   marketing?: boolean;
@@ -245,7 +247,16 @@ export type PlanItem = {
   carrito?: boolean;
   soporte_prioritario?: boolean;
   analitycs?: boolean;
+  analytics_advanced?: boolean;
   theme?: boolean;
+  theme_basic?: boolean;
+  theme_advanced?: boolean;
+  sales_agent?: boolean;
+  rouai_guide?: boolean;
+  rouai_sales_level?: string | null;
+  rouai_guide_level?: string | null;
+  plan_type?: string;
+  sort_order?: number;
 };
 // ── Root ──────────────────────────────────────────────────────
 
