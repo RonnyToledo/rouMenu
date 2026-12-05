@@ -1153,7 +1153,7 @@ export default function Home({
                     className="mt-8 min-h-11 w-full rounded-full"
                   >
                     <Link
-                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
+                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
                     >
                       Crear mi RouMenu
                       <ArrowRight size={14} className="ml-1" />
