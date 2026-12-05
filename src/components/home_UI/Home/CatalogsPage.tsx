@@ -586,7 +586,7 @@ function TopProductsSection({
                 />
               )}
               {p.has_available === false && (
-                <span className="absolute left-2 top-2 rounded bg-[#1A1613]/80 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                <span className="absolute left-2 top-2 rounded bg-[#1A1613]/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                   Agotado
                 </span>
               )}
@@ -772,19 +772,19 @@ function CatalogsGridSection({
                 )}
                 <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                   {c.plan_badge && (
-                    <span className="rounded bg-white/90 px-1.5 py-0.5 text-[9px] font-bold text-[#9C6A16] shadow-sm">
+                    <span className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-[#9C6A16] shadow-sm">
                       {c.plan_badge}
                     </span>
                   )}
                   {isRecent(c.created_at) && (
-                    <span className="rounded bg-[#C84B31] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                    <span className="rounded bg-[#C84B31] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                       Nuevo
                     </span>
                   )}
                 </div>
                 {(c.trend_score ?? 0) > 15 && (
-                  <span className="absolute right-2 top-2 flex items-center gap-1 rounded bg-white/90 px-1.5 py-0.5 text-[9px] font-bold text-[#C84B31] shadow-sm">
-                    <FaFire className="text-[9px]" /> Trending
+                  <span className="absolute right-2 top-2 flex items-center gap-1 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-[#C84B31] shadow-sm">
+                    <FaFire className="text-[10px]" /> Trending
                   </span>
                 )}
               </div>
@@ -801,7 +801,7 @@ function CatalogsGridSection({
                   )}
                 </div>
                 <p className="mb-2 flex items-center gap-1 text-[11px] text-[#6B5F56]">
-                  <FaMapMarkerAlt className="text-[9px]" />
+                  <FaMapMarkerAlt className="text-[10px]" />
                   {c.municipio ? `${c.municipio}, ${c.provincia}` : c.provincia}
                   {c.domicilio && (
                     <MdLocalShipping className="ml-1 text-[12px] text-[#6B5F56]" />
@@ -824,7 +824,7 @@ function CatalogsGridSection({
                   {c.orders_7d > 0 && <span>🔥 {c.orders_7d} pedidos/sem</span>}
                   {c.cnt_comments > 0 && (
                     <span className="flex items-center gap-0.5">
-                      <FaComment className="text-[9px]" /> {c.cnt_comments}
+                      <FaComment className="text-[10px]" /> {c.cnt_comments}
                     </span>
                   )}
                 </div>

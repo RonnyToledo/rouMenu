@@ -4,41 +4,32 @@ import React, { createContext, useState, ReactNode, useEffect } from "react";
 import { sileo } from "sileo";
 import PageLoading from "@/components/GeneralComponents/loading";
 import { useAuth } from "./AppContext";
-import { supabase } from "@/lib/core/supabase";
 import SeoClient from "@/lib/SeoClient";
 import { logoUser } from "@/lib/core/image";
+import { fetchUserOrders, type UserOrder } from "@/lib/orders/userOrders";
 
-export type EventRow = {
-  event_id: number;
-  events_text: string | null;
-  event_desc: string | null;
-  uid_sitio: string | null;
-  uid_venta: string | null;
-  visto: boolean | null;
-  nombre_event: string | null;
-  created_at: string | null;
-  phonenumber: number | null;
-  descripcion: string | null;
-  user_id: string | null;
-  sitio_uuid: string | null;
-  sitio_sitioweb: string | null;
-  sitio_name: string | null;
-  updated_at?: string | null;
-};
+/** Alias de compatibilidad: antes era una fila de "Events". */
+export type EventRow = UserOrder;
 
 type ContextType = {
-  events: EventRow[];
-  setEvents: React.Dispatch<React.SetStateAction<EventRow[]>>;
+  orders: UserOrder[];
+  setOrders: React.Dispatch<React.SetStateAction<UserOrder[]>>;
+  events: UserOrder[];
+  setEvents: React.Dispatch<React.SetStateAction<UserOrder[]>>;
   loading: boolean;
   error: string | null;
+  refetchOrders: () => Promise<void>;
   refetchEvents: () => Promise<void>;
 };
 
 export const userContext = createContext<ContextType>({
+  orders: [],
+  setOrders: () => null,
   events: [],
   setEvents: () => null,
   loading: false,
   error: null,
+  refetchOrders: async () => {},
   refetchEvents: async () => {},
 });
 
@@ -50,7 +41,7 @@ export default function UserContextProvider({
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [events, setEvents] = useState<EventRow[]>([]);
+  const [orders, setOrders] = useState<UserOrder[]>([]);
 
   //SEO
   const title = `${user?.user_metadata.full_name || "Usuario"} — Catálogo | rouMenu`;
@@ -76,44 +67,36 @@ export default function UserContextProvider({
   }, [error]);
 
   /**
-   * Función reutilizable para cargar eventos
+   * Carga los pedidos del comprador desde `orders` + tablas hijas (RLS).
    */
-  const loadEvents = async (userId: string) => {
+  const loadOrders = async (userId: string) => {
     setLoading(true);
     setError(null);
 
     try {
-      const { data, error: rpcError } = await supabase.rpc(
-        "get_events_with_site",
-        { p_user_id: userId },
-      );
-      if (rpcError) {
-        throw new Error(rpcError.message || "Error al cargar eventos");
-      }
-
-      setEvents((data ?? []) as EventRow[]);
+      setOrders(await fetchUserOrders(userId));
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "Ocurrió un error desconocido";
 
       setError(errorMessage);
-      setEvents([]);
-      console.error("Error loading events:", err);
+      setOrders([]);
+      console.error("Error loading orders:", err);
     } finally {
       setLoading(false);
     }
   };
 
-  // Carga eventos cuando el usuario cambia
+  // Carga pedidos cuando el usuario cambia
   useEffect(() => {
     let isMounted = true;
 
     if (user?.id) {
-      loadEvents(user.id).then(() => {
+      void loadOrders(user.id).then(() => {
         if (!isMounted) return;
       });
     } else {
-      setEvents([]);
+      setOrders([]);
       setLoading(false);
     }
 
@@ -122,21 +105,22 @@ export default function UserContextProvider({
     };
   }, [user?.id]);
 
-  /**
-   * Permite refetching manual de eventos desde componentes
-   */
-  const refetchEvents = async () => {
+  /** Permite refetching manual desde componentes. */
+  const refetchOrders = async () => {
     if (user?.id) {
-      await loadEvents(user.id);
+      await loadOrders(user.id);
     }
   };
 
   const value: ContextType = {
-    events,
-    setEvents,
+    orders,
+    setOrders,
+    events: orders,
+    setEvents: setOrders,
     loading,
     error,
-    refetchEvents,
+    refetchOrders,
+    refetchEvents: refetchOrders,
   };
 
   return (

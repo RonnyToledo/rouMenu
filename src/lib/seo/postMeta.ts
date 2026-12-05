@@ -43,11 +43,15 @@ export async function buildPostMetadata(
       return {
         title: "Post no encontrado",
         description: `${siteName} — No se encontró el artículo.`,
+        robots: { index: false, follow: false },
       };
     }
 
     const postTitle = (post.title ?? "").trim();
-    const postDesc = (post.abstract ?? post.description ?? "").trim();
+    const postDesc = (post.abstract || post.description || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     const authorName = post?.Sitios?.name ?? siteName;
     const postImage = post.image ?? post?.Sitios?.urlPoster ?? imageFallback;
     const publishedTime = post?.created_at ?? undefined;
@@ -92,32 +96,6 @@ export async function buildPostMetadata(
       images: [postImage],
     };
 
-    // JSON-LD Article (structured data)
-    const articleJsonLd = {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      headline: postTitle,
-      description,
-      image: [postImage],
-      datePublished: publishedTime,
-      author: {
-        "@type": "Person",
-        name: authorName,
-      },
-      publisher: {
-        "@type": "Organization",
-        name: siteName,
-        logo: {
-          "@type": "ImageObject",
-          url: post?.Sitios?.urlPoster ?? imageFallback,
-        },
-      },
-      mainEntityOfPage: {
-        "@type": "WebPage",
-        "@id": canonical,
-      },
-    };
-
     return {
       title,
       description,
@@ -129,24 +107,17 @@ export async function buildPostMetadata(
       openGraph,
       twitter,
       authors: [{ name: authorName }],
-      // include JSON-LD via `other` - Next's Metadata type allows unknown fields but if you want to
-      // inject JSON-LD you can render it in the page <head> or return here for your own processing.
-      // We add it under `metadataBase` unsupported key so the consumer can pick it, or you can
-      // output JSON-LD in the page component directly.
-      // For compatibility, let's include it in `openGraph` as `article` fields (already set) and
-      // also return the JSON-LD object separately via a custom `jsonLd` prop.
-      // (Callers can extract it and render <script type="application/ld+json">...)
-      jsonLd: articleJsonLd,
       robots: {
         index: true,
         follow: true,
       },
-    } as Metadata & { jsonLd?: unknown };
+    };
   } catch (err) {
     console.error("buildPostMetadata error:", err);
     return {
       title: `${siteName} — Error`,
       description: "Ocurrió un error al generar los metadatos del post.",
+      robots: { index: false, follow: false },
     };
   }
 }

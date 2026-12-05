@@ -7,26 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import Image from "next/image";
-import { userContext } from "@/context/userContext";
+import { userContext, type EventRow } from "@/context/userContext";
 import { logoApp } from "@/lib/core/image";
-
-type EventRow = {
-  event_id: number;
-  events_text: string | null;
-  event_desc: string | null;
-  uid_sitio: string | null;
-  uid_venta: string | null;
-  visto: boolean | null;
-  nombre_event: string | null;
-  created_at: string | null;
-  phonenumber: number | null;
-  descripcion: string | null;
-  user_id: string | null;
-  sitio_uuid: string | null;
-  sitio_sitioweb: string | null;
-  sitio_name: string | null;
-  sitio_stocks?: boolean;
-};
 
 interface OrderItem {
   key: string; // único por fila: productId + variantId o índice
@@ -84,7 +66,7 @@ interface RawItem {
   };
 }
 
-function eventToOrderData(event: EventRow) {
+function eventToOrderData(order: EventRow) {
   const empty = {
     items: [] as OrderItem[],
     total: 0,
@@ -96,13 +78,8 @@ function eventToOrderData(event: EventRow) {
     customerName: undefined as string | undefined,
   };
 
-  if (!event.event_desc) return empty;
-
   try {
-    const parsed: ParsedEventData =
-      typeof event.event_desc === "string"
-        ? JSON.parse(event.event_desc)
-        : event.event_desc;
+    const parsed: ParsedEventData = order.desc ?? {};
 
     const totalValue = Number(parsed.total ?? 0);
     const rawItems: RawItem[] = parsed.pedido ?? parsed.items ?? [];
@@ -176,40 +153,49 @@ function eventToOrderData(event: EventRow) {
         String(parsed.phone ?? parsed.phonenumber ?? "").trim() || undefined,
       paymentMethod: parsed.pago ?? parsed.payment ?? undefined,
       discount: parsed.code?.discount,
-      customerName: event.nombre_event ?? undefined,
+      customerName: order.customer_name ?? undefined,
     };
   } catch (error) {
-    console.warn("Error parsing event_desc:", error);
+    console.warn("Error leyendo el pedido:", error);
     return empty;
   }
 }
 
-function getStatusLabel(event: EventRow): string {
-  if (event.visto === true) return "Completado";
-  if (event.visto === false) return "Enviado";
-  return "Procesando";
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Pendiente",
+  confirmed: "Confirmado",
+  preparing: "Preparando",
+  ready: "Listo",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+function getStatusLabel(order: EventRow): string {
+  return STATUS_LABELS[order.status] ?? order.status ?? "Procesando";
 }
 
-function getStatusClass(event: EventRow): string {
-  if (event.visto === true)
+function getStatusClass(order: EventRow): string {
+  if (order.status === "delivered")
     return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20";
+  if (order.status === "cancelled")
+    return "bg-red-500/10 text-red-500 border border-red-500/20";
   return "bg-primary/10 text-primary border border-primary/20";
 }
 
 export default function EditOrderPage() {
   const params = useParams();
   const router = useRouter();
-  const { events } = useContext(userContext);
+  const { orders } = useContext(userContext);
   const orderId = params.id_order as string;
 
-  const event = useMemo(
-    () => events.find((e) => e.event_id === parseInt(orderId)),
-    [events, orderId],
+  const order = useMemo(
+    () => orders.find((item) => item.order_id === orderId),
+    [orders, orderId],
   );
 
   const orderData = useMemo(
-    () => (event ? eventToOrderData(event) : null),
-    [event],
+    () => (order ? eventToOrderData(order) : null),
+    [order],
   );
 
   const items = useMemo(() => orderData?.items ?? [], [orderData]);
@@ -225,7 +211,7 @@ export default function EditOrderPage() {
     [items],
   );
 
-  if (!event) {
+  if (!order) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 p-12 border border-border rounded-2xl bg-secondary/30">
@@ -262,17 +248,20 @@ export default function EditOrderPage() {
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h1 className="font-serif text-2xl font-bold text-foreground mb-0.5">
-                Pedido #{event.event_id}
+                Pedido #
+                {order.order_code ??
+                  order.external_order_id?.slice(0, 8) ??
+                  order.order_id.slice(0, 8)}
               </h1>
               <p className="text-sm text-muted-foreground">
-                {event.sitio_name || event.nombre_event}
+                {order.store.name ?? order.store.slug ?? "Tienda"}
               </p>
             </div>
             <Badge
               variant="secondary"
-              className={`rounded-full text-xs px-3 ${getStatusClass(event)}`}
+              className={`rounded-full text-xs px-3 ${getStatusClass(order)}`}
             >
-              {getStatusLabel(event)}
+              {getStatusLabel(order)}
             </Badge>
           </div>
         </div>

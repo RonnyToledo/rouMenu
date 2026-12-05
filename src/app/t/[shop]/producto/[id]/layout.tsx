@@ -1,6 +1,7 @@
 import React from "react";
 import { Metadata } from "next";
 import { buildProductMetadata } from "@/lib/seo/productMeta";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export async function generateMetadata({
   params,
@@ -8,18 +9,25 @@ export async function generateMetadata({
   params: Promise<{ shop: string; id: string }>;
 }): Promise<Metadata> {
   const { shop, id } = await params;
-  // pasar opciones si quieres cambiar defaults (imageFallback, canonicalBase, etc.)
-  const meta = await buildProductMetadata(shop, id, {
-    siteName: "rouMenu",
-    canonicalBase: "https://roumenu.vercel.app",
-  });
-  // si quieres inyectar jsonLd, devuelve meta y luego renderízalo en la página
-  return meta;
+  const { jsonLd, ...metadata } = await buildProductMetadata(shop, id);
+  void jsonLd;
+  return metadata;
 }
-export default function RootLayout({
+
+export default async function RootLayout({
   children,
+  params,
 }: {
   children: React.ReactNode;
+  params: Promise<{ shop: string; id: string }>;
 }) {
-  return <div>{children}</div>;
+  const { shop, id } = await params;
+  const { jsonLd } = await buildProductMetadata(shop, id);
+
+  return (
+    <>
+      <JsonLd data={jsonLd} />
+      {children}
+    </>
+  );
 }

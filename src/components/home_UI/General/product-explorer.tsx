@@ -8,8 +8,17 @@ import {
   getStoreLocations,
   sortFromParams,
 } from "@/services/querys";
-import { compareHref, offerHref, titleFromSlug } from "@/services/format-fuse";
-import type { Params, RawParams, SavedLocation } from "@/types/fuse-product";
+import {
+  compareHref,
+  hasSinglePriceCurrency,
+  offerHref,
+  titleFromSlug,
+} from "@/services/format-fuse";
+import type {
+  Params,
+  RawParams,
+  SavedLocation,
+} from "@/types/fuse-product";
 import {
   EmptyState,
   MapPlaceholder,
@@ -42,11 +51,8 @@ export async function ProductExplorer({
   return (
     <main>
       <section className="border-b border-slate-200 bg-slate-50">
-        <div className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-24">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-slate-500">
-            Descubrimiento por proximidad
-          </p>
-          <h1 className="mt-4 max-w-3xl text-5xl font-semibold tracking-[-.055em] text-slate-950 sm:text-6xl">
+        <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8 lg:py-16">
+          <h1 className="max-w-4xl text-5xl font-semibold tracking-[-.055em] text-slate-950 sm:text-6xl">
             {slug ? title : "Encuentra lo que buscas cerca de ti"}
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">
@@ -54,24 +60,21 @@ export async function ProductExplorer({
               ? `Compara precios, ubicación y domicilio de ${title.toLowerCase()} en distintos negocios.`
               : "Busca productos y servicios y descubre dónde encontrarlos."}
           </p>
-          <div className="mt-10 max-w-4xl">
+          <div className="mt-8 max-w-4xl">
             <ProductSearch key={initialQuery} initialQuery={initialQuery} />
           </div>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 lg:grid-cols-[240px_1fr] lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-12 lg:grid-cols-[240px_1fr] lg:px-8">
         <aside className="hidden lg:flex lg:flex-col lg:gap-5">
           <LocationSelector saved={saved} locations={locations} />
           <ProductFilters locations={locations} isCompare={Boolean(slug)} />
         </aside>
 
         <section>
-          <div className="mb-8">
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-slate-500">
-              {slug ? "Ofertas para" : "Explorar productos"}
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
+          <div className="mb-6">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
               {slug ? title : "¿Qué necesitas hoy?"}
             </h2>
           </div>
@@ -102,20 +105,25 @@ async function Results({
 }) {
   const filters = filtersFromParams(slug, sp, saved);
   const sort = sortFromParams(slug, sp);
-  const defaultSort = slug ? "precio" : "relevancia";
   const view = sp.vista === "mapa" ? "mapa" : "lista";
-  const toolbar = {
+  const toolbarBase = {
     hasLocation: Boolean(saved.region),
     isCompare: Boolean(slug),
     locations,
     saved,
-    defaultSort,
-  } as const;
+  };
 
   /* ---- /productos/[producto]: una fila por negocio ---- */
   if (slug) {
     // asUser: los miembros premium de un negocio ven también sus productos premium.
     const offers = await getProductOffers(filters, { sort, asUser: true });
+    const canSortByPrice = hasSinglePriceCurrency(offers);
+    const toolbar = {
+      ...toolbarBase,
+      defaultSort: canSortByPrice ? "precio" : "relevancia",
+      canSortByPrice,
+    } as const;
+
     return (
       <>
         <ResultsToolbar
@@ -140,6 +148,11 @@ async function Results({
 
   /* ---- /productos: un producto por grupo ---- */
   const groups = await getProductGroups(filters, { limit: 24, asUser: true });
+  const toolbar = {
+    ...toolbarBase,
+    defaultSort: "relevancia",
+    canSortByPrice: false,
+  } as const;
   const carry = {
     region: sp.region,
     municipio: sp.municipio,

@@ -42,13 +42,13 @@ export async function GET(
 
   // 1. Buscar el UUID del sitio
   const { data: uuid, error: siteError } = await supabase
-    .from("Sitios")
-    .select("UUID")
-    .eq("sitioweb", shop)
-    .eq("Editor", headerKey)
+    .from("stores")
+    .select("id_uuid")
+    .eq("slug", shop)
+    .eq("editor_id", headerKey)
     .single();
 
-  if (siteError || !uuid.UUID) {
+  if (siteError || !uuid?.id_uuid) {
     return NextResponse.json(
       { error: "Tienda no encontrada , XD" },
       { status: 404 },
@@ -61,7 +61,7 @@ export async function GET(
     total,
     totalPages,
     error: postsError,
-  } = await BlogService.getPostsBySite(uuid.UUID, { page, limit });
+  } = await BlogService.getPostsBySite(uuid.id_uuid, { page, limit });
 
   if (postsError) {
     return NextResponse.json(

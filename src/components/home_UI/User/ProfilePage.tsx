@@ -39,7 +39,7 @@ export default function ProfilePage() {
           Historial de Compras
         </h2>
         <Link href="/user/compra">
-          <Button className="w-full h-12 rounded-full font-semibold active:scale-[0.98] transition-all">
+          <Button className="w-full h-12 rounded-full font-semibold active:scale-[0.98] transition">
             Ver Historial Completo
           </Button>
         </Link>
@@ -49,7 +49,7 @@ export default function ProfilePage() {
       <Button
         variant="outline"
         onClick={handleSignOut}
-        className="w-full h-12 rounded-full border-red-500/40 text-red-500 hover:bg-red-500/10 hover:border-red-500 bg-transparent font-semibold active:scale-[0.98] transition-all gap-2"
+        className="w-full h-12 rounded-full border-red-500/40 text-red-500 hover:bg-red-500/10 hover:border-red-500 bg-transparent font-semibold active:scale-[0.98] transition gap-2"
       >
         <LogOut className="w-4 h-4" />
         Cerrar Sesión

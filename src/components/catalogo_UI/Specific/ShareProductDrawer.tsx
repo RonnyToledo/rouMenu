@@ -1,19 +1,15 @@
 "use client";
-import React, { useMemo, useState } from "react";
-import { sileo } from "sileo";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Link2, Share2 } from "lucide-react";
 import { FaWhatsapp, FaInstagram, FaFacebookF } from "react-icons/fa6";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
+import { ResponsiveDrawer } from "@/components/ui/responsive-drawer";
+import { DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { ResponsiveDrawerContent } from "@/components/ui/responsive-drawer";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InfoSections } from "@/types/InitialStatus";
 import { ShareOption } from "./ShareOption";
-import { buildProductInfoText } from "./productDetailUtils";
-
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 type ShareFields = {
   image: boolean;
   name: boolean;
@@ -81,6 +77,25 @@ export default function ShareProductDrawer({
   // Arranca en "completo" -> todos los campos marcados por defecto.
   const [mode, setMode] = useState<ShareMode>("completo");
   const [fields, setFields] = useState<ShareFields>(FIELD_PRESETS.completo);
+  const isMobile = useIsMobile();
+  const [imageFile, setImageFile] = useState<File | null>(null);
+
+  useEffect(() => {
+    if (!open || !image) return;
+    let cancelled = false;
+    fetch(image)
+      .then((r) => r.blob())
+      .then((b) => {
+        if (!cancelled)
+          setImageFile(
+            new File([b], "producto.jpg", { type: b.type || "image/jpeg" }),
+          );
+      })
+      .catch(() => setImageFile(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [open, image]);
 
   const handleModeChange = (value: string) => {
     const nextMode = value as ShareMode;
@@ -94,19 +109,6 @@ export default function ShareProductDrawer({
 
   const toggleField = (field: keyof ShareFields) =>
     setFields((current) => ({ ...current, [field]: !current[field] }));
-
-  // Cuerpo de "info" reutilizable: precio + descripción + info sections.
-  const infoText = useMemo(
-    () =>
-      buildProductInfoText({
-        price,
-        oldPrice,
-        currency,
-        descripcion,
-        sections,
-      }),
-    [price, oldPrice, currency, descripcion, sections],
-  );
 
   const shareText = useMemo(() => {
     const priceLine =
@@ -192,69 +194,79 @@ export default function ShareProductDrawer({
     }
   };
 
+  const flash = (msg: string) => {
+    setShared(msg);
+    window.setTimeout(() => setShared(""), 2500);
+  };
+
+  // Devuelve true si el usuario compartió o canceló (no hay que hacer fallback)
+  const nativeShare = async (): Promise<boolean> => {
+    if (!navigator.share) return false;
+    const data: ShareData = { title, text: shareText };
+    if (
+      fields.image &&
+      imageFile &&
+      navigator.canShare?.({ files: [imageFile] })
+    ) {
+      data.files = [imageFile];
+    }
+    try {
+      await navigator.share(data);
+      return true;
+    } catch (err) {
+      return (err as DOMException).name === "AbortError";
+    }
+  };
+
   const shareNative = async () => {
-    if (navigator.share) {
-      try {
-        if (fields.image && image && navigator.canShare) {
-          const res = await fetch(image);
-          const blob = await res.blob();
-          const file = new File([blob], "producto.jpg", {
-            type: blob.type || "image/jpeg",
-          });
-          if (navigator.canShare({ files: [file] })) {
-            await navigator.share({ title, text: shareText, files: [file] });
-            setShared("Compartido");
-            return;
-          }
-        }
-        await navigator.share({ title, text: shareText, url: resolvedUrl });
-        setShared("Compartido");
-      } catch (err) {
-        console.error("Error compartiendo:", err);
-      }
-    } else {
-      const ok = await copyToClipboard(shareText, fields.image);
-      setShared(ok ? "Enlace copiado" : "Error al copiar");
-    }
+    if (await nativeShare()) return;
+    const ok = await copyToClipboard(shareText, fields.image);
+    flash(ok ? "Mensaje copiado" : "Error al copiar");
   };
 
-  const sharePreset = async (destination: string) => {
-    if (destination === "WhatsApp Status") {
-      // wa.me solo abre un chat, no el compositor de Estado, así que la
-      // única forma de garantizar que la imagen viaje es copiarla junto
-      // con el texto para que el usuario la pegue en su Estado.
-      const ok = await copyToClipboard(shareText, fields.image);
-      setShared(ok ? "Copiado para tu Estado de WhatsApp" : "Error al copiar");
-    } else if (destination === "Instagram Stories") {
-      const ok = await copyToClipboard(shareText, fields.image);
-      setShared(
-        ok ? "Copiado para tu Historia de Instagram" : "Error al copiar",
-      );
-    } else if (destination === "Facebook Story") {
-      window.open(
-        `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(resolvedUrl)}`,
-        "_blank",
-        "noopener,noreferrer",
-      );
-    } else {
-      const ok = await copyToClipboard(shareText, fields.image);
-      setShared(ok ? "Enlace copiado" : "Error al copiar");
+  const sharePreset = async (
+    dest: "whatsapp" | "instagram" | "facebook" | "link" | "text",
+  ) => {
+    switch (dest) {
+      case "whatsapp":
+        // Con imagen: hoja nativa (única forma de enviar la imagen). Sin imagen: wa.me
+        if (fields.image && (await nativeShare())) return;
+        window.open(
+          `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+          "_blank",
+          "noopener,noreferrer",
+        );
+        return;
+      case "instagram":
+        // Instagram no tiene intent web para Historias: hoja nativa o copiar
+        if (await nativeShare()) return;
+        flash(
+          (await copyToClipboard(shareText, fields.image))
+            ? "Copiado: pégalo en tu Historia de Instagram"
+            : "Error al copiar",
+        );
+        return;
+      case "facebook":
+        window.open(
+          `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(resolvedUrl)}`,
+          "_blank",
+          "noopener,noreferrer",
+        );
+        return;
+      case "link":
+        flash(
+          (await copyToClipboard(resolvedUrl, false))
+            ? "Enlace copiado"
+            : "Error al copiar",
+        );
+        return;
+      case "text":
+        flash(
+          (await copyToClipboard(shareText, fields.image))
+            ? "Mensaje copiado"
+            : "Error al copiar",
+        );
     }
-  };
-
-  const handleClick = (title: string, content: string) => {
-    const text = [title, content].filter(Boolean).join("\n\n");
-    sileo.promise(navigator.clipboard.writeText(text), {
-      loading: { title: "Copiando..." },
-      success: () => ({
-        title: "Información copiada",
-        description: "La información ha sido copiada al portapapeles.",
-      }),
-      error: () => ({
-        title: "Error",
-        description: "Error copiando información",
-      }),
-    });
   };
 
   return (
@@ -263,14 +275,20 @@ export default function ShareProductDrawer({
         type="button"
         onClick={handleOpen}
         aria-label="Compartir producto"
-        className="text-product bg-radial from-product/20 to-transparent hover:underline flex items-center text-lg p-2! rounded-full"
+        className="text-product bg-radial from-product/20 to-transparent hover:underline flex items-center text-lg p-2.5! rounded-full"
       >
         <Share2 className="size-[1em]" />
       </button>
 
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent>
-          <div className="mx-auto w-full max-w-lg px-5 pb-8 pt-2">
+      <ResponsiveDrawer open={open} onOpenChange={setOpen}>
+        <ResponsiveDrawerContent
+          desktopHeight="content"
+          className={cn(
+            "flex flex-col  backdrop-blur-lg border-border p-3 transition-colors duration-300 bg-background",
+            isMobile ? "pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" : "p-4",
+          )}
+        >
+          <div className="mx-auto max-h-[calc(80dvh-6rem)] w-full max-w-lg overflow-y-auto overscroll-contain px-5 pb-8 pt-2 md:max-h-full">
             <DrawerHeader className="px-0 pb-4">
               <div className="flex items-start justify-center gap-3">
                 <div>
@@ -284,45 +302,39 @@ export default function ShareProductDrawer({
               </div>
             </DrawerHeader>
 
-            <div className="flex space-x-1 overflow-auto scrollbar-none">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               <ShareOption
-                className="shrink-0"
-                label="WhatsApp Status"
+                label="WhatsApp"
                 color="bg-[#25D366]"
                 inverse
                 icon={<FaWhatsapp className="size-5 text-[#dcefe2]" />}
-                onClick={() => sharePreset("WhatsApp Status")}
+                onClick={() => sharePreset("whatsapp")}
               />
               <ShareOption
-                className="shrink-0"
-                label="Instagram Stories"
-                color="bg-linear-to-tr from-yellow-500 via-pink-500 to-purple-600 font-semibold hover:opacity-95 transition-opacity"
+                label="Instagram"
+                color="bg-linear-to-tr from-yellow-500 via-pink-500 to-purple-600"
                 icon={<FaInstagram className="size-5 text-[#f5e0df]" />}
-                onClick={() => sharePreset("Instagram Stories")}
+                onClick={() => sharePreset("instagram")}
               />
               <ShareOption
-                className="shrink-0"
-                label="Facebook Story"
+                label="Facebook"
                 color="bg-[#1877F2]"
                 icon={<FaFacebookF className="size-5 text-[#dce6f6]" />}
-                onClick={() => sharePreset("Facebook Story")}
+                onClick={() => sharePreset("facebook")}
               />
               <ShareOption
-                className="shrink-0"
                 label="Copiar enlace"
                 color="bg-muted"
                 icon={<Link2 className="size-5" />}
-                onClick={() => sharePreset("Copiar enlace")}
+                onClick={() => sharePreset("link")}
               />
               <ShareOption
-                className="shrink-0"
-                label="Copiar sección"
+                label="Copiar texto"
                 color="bg-muted"
                 icon={<Copy className="size-5" />}
-                onClick={() => handleClick(title, infoText)}
+                onClick={() => sharePreset("text")}
               />
               <ShareOption
-                className="shrink-0"
                 label="Compartir"
                 color="bg-primary"
                 inverse
@@ -337,22 +349,22 @@ export default function ShareProductDrawer({
               <p className="text-sm font-medium">¿Qué quieres incluir?</p>
 
               <Tabs value={mode} onValueChange={handleModeChange}>
-                <TabsList className="rounded-full bg-secondary w-full">
+                <TabsList className="h-11 w-full rounded-full bg-secondary">
                   <TabsTrigger
                     value="simple"
-                    className="flex-1 rounded-full text-xs data-[state=active]:bg-foreground data-[state=active]:text-background"
+                    className="flex-1 rounded-full text-[13px] data-[state=active]:bg-foreground data-[state=active]:text-background"
                   >
                     Simple
                   </TabsTrigger>
                   <TabsTrigger
                     value="completo"
-                    className="flex-1 rounded-full text-xs data-[state=active]:bg-foreground data-[state=active]:text-background"
+                    className="flex-1 rounded-full text-[13px] data-[state=active]:bg-foreground data-[state=active]:text-background"
                   >
                     Completo
                   </TabsTrigger>
                   <TabsTrigger
                     value="personalizado"
-                    className="flex-1 rounded-full text-xs data-[state=active]:bg-foreground data-[state=active]:text-background"
+                    className="flex-1 rounded-full text-[13px] data-[state=active]:bg-foreground data-[state=active]:text-background"
                   >
                     Personalizado
                   </TabsTrigger>
@@ -367,7 +379,7 @@ export default function ShareProductDrawer({
                       type="button"
                       onClick={() => toggleField(key)}
                       className={[
-                        "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                        "flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors",
                         fields[key]
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border text-foreground/70",
@@ -385,7 +397,7 @@ export default function ShareProductDrawer({
               <div className="flex items-center gap-2 text-xs font-medium">
                 <Copy className="size-3.5" /> Vista previa del mensaje
               </div>
-              <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+              <p className="mt-3 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-6 text-muted-foreground">
                 {shareText}
               </p>
             </div>
@@ -396,8 +408,8 @@ export default function ShareProductDrawer({
               </p>
             )}
           </div>
-        </DrawerContent>
-      </Drawer>
+        </ResponsiveDrawerContent>
+      </ResponsiveDrawer>
     </>
   );
 }

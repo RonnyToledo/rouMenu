@@ -1,4 +1,4 @@
-import type { ScheduleInterface } from "@/types/InitialStatus";
+import type { ScheduleEntry } from "@/types/InitialStatus";
 
 const DAY_NAMES = [
   "domingo",
@@ -20,9 +20,9 @@ function timeToMinutes(value: string): number | null {
 }
 
 function getScheduleForDay(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   day: number,
-): ScheduleInterface | undefined {
+): ScheduleEntry | undefined {
   return horario.find(
     (schedule) =>
       schedule.dia === day ||
@@ -31,7 +31,7 @@ function getScheduleForDay(
 }
 
 function getIntervals(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   now: Date,
   firstOffset: number,
   lastOffset: number,
@@ -55,11 +55,7 @@ function getIntervals(
       } else {
         const opening = timeToMinutes(turn.apertura);
         const closing = timeToMinutes(turn.cierre);
-        if (
-          opening === null ||
-          closing === null ||
-          opening === closing
-        ) {
+        if (opening === null || closing === null || opening === closing) {
           continue;
         }
         start.setMinutes(opening);
@@ -76,7 +72,7 @@ function getIntervals(
 }
 
 export function isOpenNow(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   now: Date = new Date(),
 ): boolean {
   if (!horario?.length) return false;
@@ -86,7 +82,7 @@ export function isOpenNow(
 }
 
 export function minutosParaCierre(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   now: Date = new Date(),
 ): number | null {
   if (!horario?.length) return null;
@@ -96,7 +92,8 @@ export function minutosParaCierre(
   if (
     !activeIntervals.length ||
     activeIntervals.some(
-      ({ start, end }) => end.getTime() - start.getTime() >= 24 * 60 * 60 * 1000,
+      ({ start, end }) =>
+        end.getTime() - start.getTime() >= 24 * 60 * 60 * 1000,
     )
   ) {
     return null;
@@ -108,7 +105,7 @@ export function minutosParaCierre(
 }
 
 export function minutosParaApertura(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   now: Date = new Date(),
 ): number | null {
   if (!horario?.length || isOpenNow(horario, now)) return null;
@@ -120,7 +117,7 @@ export function minutosParaApertura(
 }
 
 export function estadoCierre(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   now: Date = new Date(),
 ): Date | null {
   const mins = minutosParaCierre(horario, now);
@@ -128,7 +125,7 @@ export function estadoCierre(
 }
 
 export function estadoApertura(
-  horario: ScheduleInterface[],
+  horario: ScheduleEntry[],
   now: Date = new Date(),
 ): Date | null {
   const mins = minutosParaApertura(horario, now);
@@ -140,22 +137,23 @@ export interface IsOpenStoreInteface {
   open: boolean;
 }
 
-export function isOpen(horario: ScheduleInterface[]): IsOpenStoreInteface {
+export function isOpen(horario: ScheduleEntry[]): IsOpenStoreInteface {
   return {
     week: new Date().getDay(),
     open: isOpenNow(horario),
   };
 }
 
-export function isOpen24HoursToday(horario: ScheduleInterface[]): boolean {
+export function isOpen24HoursToday(horario: ScheduleEntry[]): boolean {
   const today = getScheduleForDay(horario ?? [], new Date().getDay());
   return today?.turnos.some((turn) => turn.open && turn.es_24h) ?? false;
 }
 
-export function isOpen24Hours(horario: ScheduleInterface[]): boolean {
+export function isOpen24Hours(horario: ScheduleEntry[]): boolean {
   if (!horario?.length) return false;
-  return Array.from({ length: 7 }, (_, day) => getScheduleForDay(horario, day))
-    .every((schedule) =>
-      schedule?.turnos.some((turn) => turn.open && turn.es_24h),
-    );
+  return Array.from({ length: 7 }, (_, day) =>
+    getScheduleForDay(horario, day),
+  ).every((schedule) =>
+    schedule?.turnos.some((turn) => turn.open && turn.es_24h),
+  );
 }

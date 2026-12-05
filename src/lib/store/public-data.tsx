@@ -1,6 +1,7 @@
 // lib/public-data.ts
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { isPublicStoreActive } from "@/lib/store/public-stores";
 
 const db = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -9,14 +10,38 @@ const db = createClient(
 );
 
 const head = { count: "exact", head: true } as const;
+const STORE_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function uniqueStoreIds(
+  ids: Array<string | null | undefined>,
+): string[] {
+  return [
+    ...new Set(
+      ids.filter(
+        (id): id is string =>
+          typeof id === "string" && STORE_ID_PATTERN.test(id),
+      ),
+    ),
+  ];
+}
 
 function isPublicStore(
-  store: { active?: boolean | null; vence?: string | null } | null | undefined,
+  store:
+    | { active?: boolean | null; plan_vence?: string | null }
+    | null
+    | undefined,
   now = Date.now(),
 ) {
-  return Boolean(
-    store?.active && (!store.vence || new Date(store.vence).getTime() > now),
-  );
+  return isPublicStoreActive(store, now);
+}
+
+function throwOnSupabaseError(
+  operation: string,
+  error: { message: string } | null,
+) {
+  if (!error) return;
+  console.error(`[public-data] ${operation}: ${error.message}`);
+  throw new Error(`No se pudo completar ${operation}: ${error.message}`);
 }
 
 function isPublicCategory(
@@ -38,17 +63,20 @@ export async function getPlatformStats() {
   const now = new Date().toISOString();
   const [s, p, r] = await Promise.all([
     db
-      .from("Sitios")
+      .from("public_stores")
       .select("id", head)
       .eq("active", true)
       .or(`plan_vence.is.null,plan_vence.gt.${now}`),
     db
-      .from("Products")
+      .from("products")
       .select("id", head)
       .eq("visible", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`),
     db.from("regions").select("id", head).eq("active", true),
   ]);
+  throwOnSupabaseError("contar tiendas", s.error);
+  throwOnSupabaseError("contar productos", p.error);
+  throwOnSupabaseError("contar regiones", r.error);
   return {
     stores: s.count ?? 0,
     products: p.count ?? 0,
@@ -68,32 +96,43 @@ export type SampleProduct = {
 
 export async function getSampleProducts(n = 3): Promise<SampleProduct[]> {
   const now = new Date().toISOString();
-  const { data } = await db
-    .from("Products")
+  const { data, error } = await db
+    .from("products")
     .select(
-      `productId,title,publish_at,caja,
-       Sitios!Products_storeId_fkey(name,municipio,active,plan_vence,verified),
-       monedas!Products_default_moneda_fkey(nombre),
-       categorias!products_caja_fkey(active,premium),
+      `product_id,title,publish_at,category_id,store_id,
+       monedas(nombre),
+       categories(active,premium),
        product_variants(price,stock,default_variant)`,
     )
     .eq("visible", true)
     .or(`publish_at.is.null,publish_at.lte.${now}`)
     .order("visitas", { ascending: false })
     .limit(100);
+  throwOnSupabaseError("cargar productos de muestra", error);
+
+  const storeIds = uniqueStoreIds(
+    (data ?? []).map((product) => product.store_id),
+  );
+  const { data: stores, error: storesError } = storeIds.length
+    ? await db
+        .from("public_stores")
+        .select("UUID,name,municipio,active,plan_vence,verified")
+        .in("UUID", storeIds)
+    : { data: [], error: null };
+  throwOnSupabaseError("cargar tiendas de productos de muestra", storesError);
+  const storesById = new Map(
+    (stores ?? []).map((store) => [store.UUID, store]),
+  );
 
   type ProductRow = {
     productId: string;
+    product_id: string;
+    store_id: string;
     title: string;
     publish_at: string | null;
     caja: string | null;
-    Sitios: {
-      name: string;
-      municipio: string | null;
-      active: boolean;
-      vence: string | null;
-      verified: boolean;
-    } | null;
+    category_id: string | null;
+    storeId: string;
     monedas: { nombre: string | null } | null;
     categorias: { active: boolean | null; premium: boolean | null } | null;
     product_variants:
@@ -109,19 +148,19 @@ export async function getSampleProducts(n = 3): Promise<SampleProduct[]> {
     .filter(
       (p) =>
         isPublishedAt(p.publish_at) &&
-        isPublicStore(p.Sitios) &&
-        isPublicCategory(p.categorias, p.caja),
+        isPublicStore(storesById.get(p.store_id)) &&
+        isPublicCategory(p.categorias, p.category_id),
     )
     .slice(0, n)
     .map((p) => {
       const vs = p.product_variants ?? [];
       const v = vs.find((x) => x.default_variant) ?? vs[0];
       return {
-        id: p.productId,
+        id: p.product_id,
         title: p.title,
-        store: p?.Sitios?.name || "",
-        verified: p?.Sitios?.verified ?? false,
-        municipio: p?.Sitios?.municipio || "",
+        store: storesById.get(p.store_id)?.name || "",
+        verified: storesById.get(p.store_id)?.verified ?? false,
+        municipio: storesById.get(p.store_id)?.municipio || "",
         price:
           v?.price != null && p.monedas?.nombre
             ? `${v.price} ${p.monedas.nombre}`
@@ -153,41 +192,60 @@ export async function getSearchSuggestions(): Promise<SearchSuggestions> {
   const now = new Date().toISOString();
   const [p, c, s] = await Promise.all([
     db
-      .from("Products")
+      .from("products")
       .select(
-        "title,publish_at,caja,Sitios!Products_storeId_fkey(active,plan_vence),categorias!products_caja_fkey(active,premium)",
+        "title,publish_at,category_id,store_id,categories(active,premium)",
       )
       .eq("visible", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
       .order("visitas", { ascending: false })
       .limit(100),
     db
-      .from("categorias")
-      .select("name,Sitios!categorias_storeId_fkey(active,plan_vence)")
+      .from("categories")
+      .select("name,store_id")
       .eq("active", true)
       .eq("premium", false)
       .order("visitas", { ascending: false })
       .limit(100),
     db
-      .from("Sitios")
+      .from("public_stores")
       .select("name")
       .eq("active", true)
       .or(`plan_vence.is.null,plan_vence.gt.${now}`)
-      .order("visitas", { ascending: false })
+      .order("name")
       .limit(8),
   ]);
+  throwOnSupabaseError("cargar sugerencias de productos", p.error);
+  throwOnSupabaseError("cargar sugerencias de categorías", c.error);
+  throwOnSupabaseError("cargar sugerencias de tiendas", s.error);
+
+  const storeIds = uniqueStoreIds([
+    ...(p.data ?? []).map((product) => product.store_id),
+    ...(c.data ?? []).map((category) => category.store_id),
+  ]);
+  const { data: stores, error: storesError } = storeIds.length
+    ? await db
+        .from("public_stores")
+        .select("UUID,active,plan_vence")
+        .in("UUID", storeIds)
+    : { data: [], error: null };
+  throwOnSupabaseError("cargar tiendas de sugerencias", storesError);
+  const storesById = new Map(
+    (stores ?? []).map((store) => [store.UUID, store]),
+  );
 
   type ProductSuggestionRow = {
     title: string;
     publish_at: string | null;
-    caja: string | null;
-    Sitios: { active: boolean; vence: string | null } | null;
+    category_id: string | null;
+    store_id: string;
     categorias: { active: boolean | null; premium: boolean | null } | null;
   };
 
   type CategorySuggestionRow = {
     name: string | null;
-    Sitios: { active: boolean; vence: string | null } | null;
+    storeId: string;
+    store_id: string;
   };
 
   return {
@@ -196,15 +254,15 @@ export async function getSearchSuggestions(): Promise<SearchSuggestions> {
         .filter(
           (r) =>
             isPublishedAt(r.publish_at) &&
-            isPublicStore(r.Sitios) &&
-            isPublicCategory(r.categorias, r.caja),
+            isPublicStore(storesById.get(r.store_id)) &&
+            isPublicCategory(r.categorias, r.category_id),
         )
         .map((r) => r.title),
       6,
     ),
     categorias: uniq(
       ((c.data ?? []) as unknown as CategorySuggestionRow[])
-        .filter((r) => isPublicStore(r.Sitios))
+        .filter((r) => isPublicStore(storesById.get(r.store_id)))
         .map((r) => r.name),
       6,
     ),
@@ -224,34 +282,43 @@ export type FeaturedStore = {
 };
 export async function getFeaturedStore() {
   const now = new Date().toISOString();
-  const { data: store } = await db
-    .from("Sitios")
-    .select(
-      "UUID,name,verified,tipo,municipio,regions!Sitios_region_fkey(name)",
-    )
+  const { data: store, error: storeError } = await db
+    .from("public_stores")
+    .select("UUID,name,verified,tipo,municipio,region")
     .eq("active", true)
     .or(`plan_vence.is.null,plan_vence.gt.${now}`)
-    .order("visitas", { ascending: false })
+    .order("name")
     .limit(1)
     .maybeSingle();
+  throwOnSupabaseError("cargar tienda destacada", storeError);
   if (!store) return null;
-  const { data: prods } = await db
-    .from("Products")
-    .select(
-      "title,publish_at,caja,categorias!products_caja_fkey(active,premium)",
-    )
-    .eq("storeId", store.UUID)
+  const { data: region, error: regionError } = store.region
+    ? await db
+        .from("regions")
+        .select("name")
+        .eq("region_code", store.region)
+        .maybeSingle()
+    : { data: null, error: null };
+  throwOnSupabaseError("cargar región de tienda destacada", regionError);
+  const { data: prods, error: productsError } = await db
+    .from("products")
+    .select("title,publish_at,category_id,categories(active,premium)")
+    .eq("store_id", store.UUID)
     .eq("visible", true)
     .or(`publish_at.is.null,publish_at.lte.${now}`)
     .order("visitas", { ascending: false })
     .limit(100);
+  throwOnSupabaseError(
+    "cargar productos de la tienda destacada",
+    productsError,
+  );
   const publicProducts = (prods ?? []).filter((product) => {
-    const category = Array.isArray(product.categorias)
-      ? product.categorias[0]
-      : product.categorias;
+    const category = Array.isArray(product.categories)
+      ? product.categories[0]
+      : product.categories;
     return (
       isPublishedAt(product.publish_at) &&
-      isPublicCategory(category, product.caja)
+      isPublicCategory(category, product.category_id)
     );
   });
   return {
@@ -259,7 +326,7 @@ export async function getFeaturedStore() {
     verified: store.verified ?? false,
     tipo: store.tipo as string | null,
     municipio: store.municipio as string | null,
-    region: store.regions?.[0]?.name as string | null,
+    region: region?.name ?? null,
     products: publicProducts.slice(0, 3).map((p) => p.title as string),
   };
 }
@@ -267,10 +334,11 @@ export async function getFeaturedStore() {
 // Visitas de la plataforma: últimos 7 días vs. los 7 anteriores
 export async function getWeeklyVisits() {
   const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-  const { data } = await db
-    .from("store_traffic_daily")
+  const { data, error } = await db
+    .from("public_store_traffic_daily")
     .select("day,day_visits")
     .gte("day", since);
+  throwOnSupabaseError("cargar visitas semanales", error);
   if (!data?.length) return null;
   const byDay = new Map<string, number>();
   data.forEach((r) =>

@@ -1,12 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { monitoringFetch } from "@/lib/monitoring/capture";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export function createPublicSupabaseClient() {
   return createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { fetch: monitoringFetch() },
     auth: {
       autoRefreshToken: false,
       detectSessionInUrl: false,
@@ -19,6 +21,7 @@ export async function createServerSupabaseClient() {
   const cookieStore = await cookies();
 
   return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { fetch: monitoringFetch() },
     cookies: {
       getAll() {
         return cookieStore.getAll();

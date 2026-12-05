@@ -1,24 +1,25 @@
 import type { MetadataRoute } from "next";
 import { supabase } from "@/lib/core/supabase";
 import { SITE_URL } from "@/lib/seo/siteMeta";
+import { isPublicStoreActive } from "@/lib/store/public-stores";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type StoreRow = {
   UUID: string;
   sitioweb: string | null;
-  updated: string | null;
   plan_vence: string | null;
 };
 type CategoryRow = {
   id: string;
-  storeId: string | null;
+  store_id: string | null;
   active: boolean | null;
   premium: boolean | null;
 };
 type ProductRow = {
-  productId: string | null;
-  storeId: string | null;
-  caja: string | null;
+  product_id: string | null;
+  store_id: string | null;
+  category_id: string | null;
+  publish_at: string | null;
 };
 type ArticleRow = { slug: string | null; ui_store: string | null };
 
@@ -50,28 +51,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     articlesResult,
   ] = await Promise.all([
     supabase
-      .from("Sitios")
-      .select("UUID,sitioweb,updated,plan_vence")
+      .from("public_stores")
+      .select("UUID,sitioweb,plan_vence")
       .eq("active", true)
       .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .not("sitioweb", "is", null)
       .limit(5000),
     supabase
-      .from("Sitios")
+      .from("public_stores")
       .select("municipio")
       .eq("active", true)
       .or(`plan_vence.is.null,plan_vence.gt.${now}`)
       .not("municipio", "is", null)
       .limit(5000),
     supabase
-      .from("categorias")
-      .select("id,storeId,active,premium")
+      .from("categories")
+      .select("id,store_id,active,premium")
       .eq("active", true)
       .eq("premium", false)
       .limit(10000),
     supabase
-      .from("Products")
-      .select("productId,storeId,caja,publish_at")
+      .from("products")
+      .select("product_id,store_id,category_id,publish_at")
       .eq("visible", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
       .limit(10000),
@@ -97,8 +98,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const stores = (storesResult.data ?? []) as StoreRow[];
   const storesById = new Map(
     stores
-      .filter((store): store is StoreRow & { sitioweb: string } =>
-        Boolean(store.sitioweb),
+      .filter(
+        (store): store is StoreRow & { sitioweb: string } =>
+          Boolean(store.sitioweb) &&
+          Boolean(store.UUID) &&
+          isPublicStoreActive({ active: true, plan_vence: store.plan_vence }),
       )
       .map((store) => [store.UUID, store]),
   );
@@ -137,7 +141,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const categoriesById = new Map(
     ((categoriesResult.data ?? []) as CategoryRow[])
       .filter(
-        (category) => category.storeId && storesById.has(category.storeId),
+        (category) => category.store_id && storesById.has(category.store_id),
       )
       .map((category) => [category.id, category]),
   );
@@ -145,7 +149,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const store of sites) {
     const basePath = `/t/${encodeURIComponent(store.sitioweb)}`;
     entries.push(
-      sitemapEntry(basePath, 0.8, "weekly", store.updated),
+      sitemapEntry(basePath, 0.8, "weekly"),
       sitemapEntry(`${basePath}/about`, 0.5, "monthly"),
       sitemapEntry(`${basePath}/about/ratings`, 0.5, "weekly"),
       sitemapEntry(`${basePath}/blog`, 0.6, "weekly"),
@@ -154,7 +158,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   for (const category of categoriesById.values()) {
-    const shop = category.storeId ? sitePathById.get(category.storeId) : null;
+    const shop = category.store_id ? sitePathById.get(category.store_id) : null;
     if (shop && category.id) {
       entries.push(
         sitemapEntry(
@@ -167,14 +171,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   for (const product of (productsResult.data ?? []) as ProductRow[]) {
-    const shop = product.storeId ? sitePathById.get(product.storeId) : null;
-    const category = product.caja ? categoriesById.get(product.caja) : null;
+    const shop = product.store_id ? sitePathById.get(product.store_id) : null;
+    const category = product.category_id ? categoriesById.get(product.category_id) : null;
     const categoryIsPublic =
-      !product.caja || category?.storeId === product.storeId;
-    if (shop && product.productId && categoryIsPublic) {
+      !product.category_id || category?.store_id === product.store_id;
+    if (shop && product.product_id && categoryIsPublic) {
       entries.push(
         sitemapEntry(
-          `/t/${encodeURIComponent(shop)}/producto/${encodeURIComponent(product.productId)}`,
+          `/t/${encodeURIComponent(shop)}/producto/${encodeURIComponent(product.product_id)}`,
           0.7,
           "weekly",
         ),

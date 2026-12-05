@@ -144,7 +144,7 @@ export default function ContactPage() {
         <section className="bg-slate-950">
           <div className="mx-auto flex max-w-7xl flex-col gap-7 px-5 py-16 text-white sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-20">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.2em] text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-[.2em] text-slate-600">
                 Para negocios
               </p>
               <h2 className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">

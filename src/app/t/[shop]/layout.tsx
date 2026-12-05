@@ -7,9 +7,13 @@ import { Metadata } from "next";
 import { buildShopMetadata } from "@/lib/seo/shopMeta";
 import { getStoreShell } from "@/lib/store/storeData";
 import { ShopMonitoringWrapper } from "@/components/ShopMonitoringWrapper";
-import { BannerApp, logoApp } from "@/lib/core/image";
 import { LoadingScreen } from "@/components/catalogo_UI/General/LoadingScreen";
+import { CatalogMain } from "@/components/catalogo_UI/General/CatalogMain";
 import { supabase } from "@/lib/core/supabase";
+import {
+  getPublicProfile,
+  loadPublicProfiles,
+} from "@/lib/content/publicProfiles";
 
 export async function generateMetadata({
   params,
@@ -31,25 +35,42 @@ export default async function RootLayout({
 }) {
   const { shop } = await params;
 
-  const coments = await supabase
-    .from("comentTienda")
-    .select(
-      "id,cmt,star,created_at,user:user_id(id,name,image),Sitios!comentTienda_UIStore_fkey!inner(sitioweb)",
-    )
-    .eq("Sitios.sitioweb", shop)
-    .order("created_at", { ascending: false })
-    .limit(8);
-
+  const { data: publicStore } = await supabase
+    .from("public_stores")
+    .select("UUID")
+    .eq("sitioweb", shop)
+    .maybeSingle();
+  const { data: comments } = publicStore
+    ? await supabase
+        .from("store_comments")
+        .select("id,comment,rating,created_at,user_id")
+        .eq("store_id", publicStore.UUID)
+        .order("created_at", { ascending: false })
+        .limit(8)
+    : { data: [] };
+  const profiles = await loadPublicProfiles(
+    (comments ?? []).map((comment) => comment.user_id),
+  );
+  const commentsWithProfiles = (comments ?? []).map((comment) => ({
+    id: comment.id,
+    cmt: comment.comment,
+    star: comment.rating,
+    created_at: comment.created_at,
+    user_id: comment.user_id,
+    user: getPublicProfile(comment.user_id, profiles) ?? {
+      id: comment.user_id ?? "",
+      name: null,
+      image: null,
+    },
+  }));
+  console.log("PUBLIC STORE:", publicStore);
+  console.log("DIRECT COMMENTS:", comments);
+  console.log("COMMENTS WITH PROFILES:", commentsWithProfiles);
   return (
     <React.Suspense
       fallback={
         <LoadingScreen
-          commentsPromise={Promise.resolve(
-            (coments.data ?? []).map((comment) => ({
-              ...comment,
-              user: comment.user[0] ?? { id: "", name: null, image: null },
-            })),
-          )}
+          commentsPromise={Promise.resolve(commentsWithProfiles)}
         />
       }
     >
@@ -68,23 +89,18 @@ async function StoreContent({
   const storeOne = await getStoreShell(shop);
   if (!storeOne) notFound();
   const store = transformData(storeOne);
-  if (!store.sitioweb) {
+  if (!store.slug) {
     console.info("Tienda no encontrada, redirigiendo a notFound");
     notFound();
   }
 
   if (!store.active) return <Unavailable />;
-
   return (
-    <div>
-      <MyProvider
-        storeSSD={store}
-        color={store.color}
-        imageUrl={store.urlPoster || store.banner || logoApp || BannerApp}
-      >
+    <div className="mx-auto w-full max-w-7xl">
+      <MyProvider storeSSD={store} color={store.color || ""}>
         {/* Monitoreo de carritos para notificaciones de pedidos pendientes */}
-        <ShopMonitoringWrapper shop={shop} store={store} />
-        <div className="min-h-[80vh]">{children}</div>
+        <ShopMonitoringWrapper shop={shop} />
+        <CatalogMain>{children}</CatalogMain>
       </MyProvider>
     </div>
   );
@@ -114,10 +130,5 @@ function transformData(store: AppState): AppState {
         })),
         comparar: false,
       })) ?? [],
-    envios:
-      store.envios?.map((env) => ({
-        ...env,
-        precio: Number(env.precio),
-      })) ?? [],
-  };
+  } as AppState;
 }

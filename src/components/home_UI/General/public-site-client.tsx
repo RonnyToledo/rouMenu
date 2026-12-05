@@ -70,7 +70,7 @@ export function Header() {
         </button>
       </div>
       <div
-        className={`absolute inset-x-0 top-full border-b border-slate-200 bg-white/95 p-5 shadow-xl backdrop-blur-xl transition-all duration-200 lg:hidden ${open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0"}`}
+        className={`absolute inset-x-0 top-full border-b border-slate-200 bg-white/95 p-5 shadow-xl backdrop-blur-xl transition duration-200 lg:hidden ${open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0"}`}
       >
         <nav className="flex flex-col gap-1">
           {links.map(([label, href]) => (
@@ -186,7 +186,7 @@ export function Accordion({ items }: { items: [string, string][] }) {
             />
           </button>
           <div
-            className={`grid transition-all duration-300 ${open === i ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+            className={`grid transition duration-300 ${open === i ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
           >
             <div className="overflow-hidden">
               <p className="px-5 pb-5 text-sm leading-7 text-slate-600">{a}</p>

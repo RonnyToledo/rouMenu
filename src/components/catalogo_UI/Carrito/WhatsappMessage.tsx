@@ -21,7 +21,7 @@ type WhatsAppMessageOptions = {
  */
 export function buildWhatsAppOrderMessage(
   order: CompraInterface,
-  orderId: number,
+  orderId: string,
   {
     moneda,
     isModification,
@@ -40,7 +40,7 @@ export function buildWhatsAppOrderMessage(
     `━━━━━━━━━━━━━━━━━━━━━━`,
     ``,
     `📋 *Información del Pedido*`,
-    `• ID de Venta: *#${orderId}*`,
+    `• ID de Venta: *${orderId}*`,
     `• Cliente: ${order.people}`,
     `• Método de envío: ${order.lugar}`,
   ];
@@ -55,7 +55,7 @@ export function buildWhatsAppOrderMessage(
     if (quantity <= 0) return;
 
     const unitPrice = producto.selected_variant?.price || 0;
-    const packaging = producto.selected_variant?.embalaje || 0;
+    const packaging = producto.selected_variant?.packaging || 0;
     const lineSubtotal = formatAmount((unitPrice + packaging) * quantity);
     const activeDiscount = getApplicableDiscount(
       producto.selected_variant,
@@ -112,13 +112,12 @@ export function buildWhatsAppOrderMessage(
 
   lines.push(`• Numero de telefono: *${order.phonenumber}*`);
 
-  if (adminOrderUid) {
-    lines.push(
-      ``,
-      `🔗 *Enlace del pedido:*`,
-      `https://rouadmin.vercel.app/orders/${adminOrderUid}`,
-    );
-  }
+  // El enlace usa `order_id`; `adminOrderUid` se conserva como override.
+  lines.push(
+    ``,
+    `🔗 *Enlace del pedido:*`,
+    `https://rouadmin.vercel.app/orders/${adminOrderUid ?? orderId}`,
+  );
 
   lines.push(
     ``,

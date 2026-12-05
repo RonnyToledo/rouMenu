@@ -25,7 +25,7 @@ export function useSyncPurchaseWithStore(
 ) {
   useEffect(() => {
     const affiliateCoupon = store.afiliate
-      ? store.codeDiscount.find((c) => c.code === store.afiliate)
+      ? store.discount_codes.find((c) => c.code === store.afiliate)
       : undefined;
 
     const code = affiliateCoupon
@@ -58,7 +58,7 @@ export function useSyncPurchaseWithStore(
         const qty = item.selected_variant?.Cant ?? 0;
         const productLine =
           ((item.selected_variant?.price ?? 0) +
-            (item.selected_variant?.embalaje ?? 0)) *
+            (item.selected_variant?.packaging ?? 0)) *
           qty;
         return acc + productLine;
       }, 0);
@@ -76,8 +76,8 @@ export function useSyncPurchaseWithStore(
     store.products,
     store.monedas,
     store.afiliate,
-    store.codeDiscount,
     setPurchase,
+    store.discount_codes,
   ]);
 }
 
@@ -90,7 +90,7 @@ function convertProductToTargetCurrency(
   if (!product.selected_variant) return product;
 
   const sourceCurrency =
-    monedas.find((m) => m.id === product.default_moneda) ?? targetCurrency;
+    monedas.find((m) => m.id === product.default_currency_id) ?? targetCurrency;
   const sourceRate = sourceCurrency?.valor ?? 1;
 
   const selectedVariant: ProductVariant = {
@@ -109,13 +109,13 @@ function convertProductToTargetCurrency(
       product.selected_variant.force_price,
       targetCurrency.id,
     ),
-    embalaje: convertAndRoundCurrency(
-      product.selected_variant.embalaje ?? 0,
+    packaging: convertAndRoundCurrency(
+      product.selected_variant.packaging ?? 0,
       sourceRate,
       targetRate,
     ),
-    priceCompra: convertAndRoundCurrency(
-      product.selected_variant.priceCompra ?? 0,
+    purchase_price: convertAndRoundCurrency(
+      product.selected_variant.purchase_price ?? 0,
       sourceRate,
       targetRate,
     ),
@@ -131,7 +131,7 @@ function convertProductToTargetCurrency(
 
   return {
     ...product,
-    default_moneda: targetCurrency.id ?? 0,
+    default_currency_id: targetCurrency.id ?? 0,
     selected_variant: selectedVariant,
   };
 }

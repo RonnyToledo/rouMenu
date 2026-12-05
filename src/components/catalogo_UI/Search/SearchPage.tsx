@@ -14,13 +14,10 @@ import React, {
 import Fuse from "fuse.js";
 import { smartRound } from "@/functions/precios";
 import Link from "next/link";
-import { BannerApp, logoApp, logoUser } from "@/lib/core/image";
+import { BannerApp, logoApp } from "@/lib/core/image";
 import { Button } from "@/components/ui/button";
-import { useSheet } from "../General/SheetComponent";
 import { useApp } from "@/context/AppContext";
 import { motion, AnimatePresence } from "framer-motion";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { BiMenuAltRight } from "react-icons/bi";
 import AppImage from "@/components/ui/AppImage";
 
 const SEARCH_KEYS = [
@@ -69,8 +66,7 @@ function readSuggestions(storageKey: string): string[] {
 }
 
 export default function SearchPage() {
-  const { smartBack, user } = useApp();
-  const { open } = useSheet();
+  const { smartBack } = useApp();
   const { store } = useContext(MyContext);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -83,21 +79,21 @@ export default function SearchPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const storageKey = useMemo(
-    () => `recent_searches_${store.sitioweb || "global"}`,
-    [store.sitioweb],
+    () => `recent_searches_${store.slug || "global"}`,
+    [store.slug],
   );
 
   const searchDocs = useMemo(() => {
-    const catById = new Map((store.categorias ?? []).map((c) => [c.id, c]));
+    const catById = new Map((store.categories ?? []).map((c) => [c.id, c]));
     return store.products.map((product) => {
-      const cat = catById.get(product?.caja || "");
+      const cat = catById.get(product?.category_id || "");
       const variants = product.variants ?? [];
       return {
         product,
         title: norm(product.title),
         categoria: norm(cat?.name),
         categoriaDesc: norm(cat?.description),
-        descripcion: cleanText(product.descripcion),
+        descripcion: cleanText(product.description),
         info: cleanText(
           (product.info_sections ?? []).map((s) => s.content).join(" "),
         ),
@@ -116,7 +112,7 @@ export default function SearchPage() {
         ),
       };
     });
-  }, [store.products, store.categorias]);
+  }, [store.products, store.categories]);
 
   const fuse = useMemo(() => new Fuse(searchDocs, fuseOptions), [searchDocs]);
 
@@ -148,13 +144,13 @@ export default function SearchPage() {
     if (search !== currentQuery) {
       const id = setTimeout(() => {
         router.replace(
-          `/t/${store.sitioweb}/search?buscar=${encodeURIComponent(search)}`,
+          `/t/${store.slug}/search?buscar=${encodeURIComponent(search)}`,
           { scroll: false },
         );
       }, DEBOUNCE_DELAY);
       return () => clearTimeout(id);
     }
-  }, [search, store.sitioweb, router, searchParams]);
+  }, [search, store.slug, router, searchParams]);
 
   const listSearch = useMemo(() => {
     const trimmed = search.trim();
@@ -170,7 +166,7 @@ export default function SearchPage() {
         })
         .map((r) => r.item.product);
     }
-    const favorites = store.products.filter((p) => p.favorito);
+    const favorites = store.products.filter((p) => p.favorite);
     return (favorites.length > 0 ? favorites : store.products).slice(0, 6);
   }, [search, fuse, store.products]);
 
@@ -257,7 +253,7 @@ export default function SearchPage() {
           <div className="relative min-w-0 flex-1">
             <Input
               ref={inputRef}
-              placeholder="Buscar productos..."
+              placeholder="Ej: labial, crema, café..."
               autoFocus
               type="text"
               value={search}
@@ -265,45 +261,21 @@ export default function SearchPage() {
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 150)}
               onKeyDown={handleKeyDown}
-              className="h-10 w-full rounded-full border-0 bg-transparent px-2 text-sm text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
+              className="h-10 w-full rounded-full border-0 bg-transparent pl-2 pr-10 text-base text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0 md:text-sm"
             />
             {search && (
               <button
+                type="button"
                 onClick={() => setSearch("")}
                 aria-label="Limpiar búsqueda"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-muted-foreground/20 flex items-center justify-center hover:bg-muted-foreground/30 transition-colors"
+                className="absolute right-0.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full transition-colors hover:bg-muted-foreground/10"
               >
-                <X className="w-3 h-3 text-muted-foreground" />
+                <span className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/20">
+                  <X className="size-3 text-muted-foreground" />
+                </span>
               </button>
             )}
           </div>
-
-          {/* Avatar / menú (igual que el Header general) */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={open}
-            aria-label="Perfil de usuario"
-            className="size-11 shrink-0 p-1 text-foreground rounded-full focus:outline-none"
-          >
-            {user ? (
-              <Avatar className="w-8 h-8 border border-border">
-                <AvatarImage
-                  src={
-                    user?.user_metadata.picture ||
-                    user?.user_metadata.avatar_url ||
-                    logoUser
-                  }
-                  alt={user?.user_metadata.full_name || "Usuario"}
-                />
-                <AvatarFallback className="text-xs">
-                  {user?.user_metadata.full_name?.split(" ")[0]?.[0] ?? "U"}
-                </AvatarFallback>
-              </Avatar>
-            ) : (
-              <BiMenuAltRight className="size-5" />
-            )}
-          </Button>
         </div>
 
         {/* Dropdown sugerencias: alineado al ancho de la burbuja */}
@@ -337,7 +309,7 @@ export default function SearchPage() {
                     <div
                       key={i}
                       onMouseDown={() => handleSelectSuggestion(sug)}
-                      className="flex items-center justify-between px-4 py-2.5 hover:bg-secondary cursor-pointer group transition-colors"
+                      className="flex min-h-11 items-center justify-between px-4 py-2 hover:bg-secondary cursor-pointer group transition-colors"
                     >
                       <div className="flex items-center gap-2.5 flex-1 min-w-0">
                         <Clock className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
@@ -346,10 +318,17 @@ export default function SearchPage() {
                         </span>
                       </div>
                       <button
+                        type="button"
+                        aria-label={`Eliminar "${sug}" de recientes`}
+                        // evita que el onMouseDown de la fila seleccione la sugerencia
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
                         onClick={(e) => handleRemoveSuggestion(sug, e)}
-                        className="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full hover:bg-border flex items-center justify-center transition-all"
+                        className="-mr-2 flex size-9 shrink-0 items-center justify-center rounded-full transition hover:bg-border md:opacity-0 md:group-hover:opacity-100"
                       >
-                        <X className="w-3 h-3 text-muted-foreground" />
+                        <X className="size-3.5 text-muted-foreground" />
                       </button>
                     </div>
                   ))}
@@ -360,7 +339,7 @@ export default function SearchPage() {
         </div>
       </header>
 
-      <div className="px-3 py-3">
+      <div className="px-3 pb-28 pt-3">
         {/* Encabezado de sección */}
         {isShowingFavorites && (
           <div className="flex items-center gap-1.5 mb-3">
@@ -376,26 +355,26 @@ export default function SearchPage() {
           <div className="space-y-2">
             {listSearch.map((product, i) => (
               <motion.div
-                key={product.productId}
+                key={product.product_id}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ delay: i * 0.04, duration: 0.25 }}
               >
                 <Link
-                  href={`/t/${store.sitioweb}/producto/${product.productId}`}
+                  href={`/t/${store.slug}/producto/${product.product_id}`}
                   onClick={handleProductClick}
                   className="flex gap-3 p-2.5 rounded-2xl border border-border bg-background hover:bg-secondary transition-colors group"
                 >
                   {/* Imagen */}
-                  <div className="w-16 h-16 shrink-0 rounded-xl overflow-hidden border border-border bg-secondary">
+                  <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary sm:size-20">
                     <AppImage
                       width={100}
                       height={100}
                       alt={product.title || ""}
                       src={
                         product.selected_variant?.image ||
-                        store.urlPoster ||
+                        store.poster_url ||
                         BannerApp ||
                         logoApp
                       }
@@ -406,17 +385,21 @@ export default function SearchPage() {
                   {/* Info */}
                   <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
+                      <h3 className="text-sm font-semibold leading-snug text-foreground line-clamp-2 group-hover:text-primary transition-colors">
                         {product.title}
                       </h3>
-                      {product.descripcion && (
+                      {product.description && (
                         <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                          {product.descripcion}
+                          {product.description}
                         </p>
                       )}
                     </div>
                     <div className="flex items-center justify-between mt-1">
-                      {product.selected_variant?.currencyDisabled ? (
+                      {!product.for_sale ? (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          No disponible para compra
+                        </span>
+                      ) : product.selected_variant?.currencyDisabled ? (
                         <span className="text-xs font-medium text-muted-foreground">
                           No disponible en tu moneda
                         </span>
@@ -425,7 +408,7 @@ export default function SearchPage() {
                           ${smartRound(product.selected_variant?.price || 0)}{" "}
                           <span className="text-xs font-normal text-muted-foreground">
                             {store.monedas.find(
-                              (m) => m.id === product.default_moneda,
+                              (m) => m.id === product.default_currency_id,
                             )?.nombre || ""}
                           </span>
                         </span>
@@ -444,14 +427,14 @@ export default function SearchPage() {
                   {/* Indicador stock / moneda */}
                   {product.selected_variant?.currencyDisabled ? (
                     <div className="shrink-0 flex items-center self-center">
-                      <span className="text-[10px] font-medium text-neutral-500 bg-neutral-500/10 border border-neutral-500/20 px-2 py-0.5 rounded-full">
+                      <span className="text-[11px] font-medium text-neutral-500 bg-neutral-500/10 border border-neutral-500/20 px-2 py-0.5 rounded-full">
                         No disp.
                       </span>
                     </div>
                   ) : (
                     !product.selected_variant?.stock && (
                       <div className="shrink-0 flex items-center self-center">
-                        <span className="text-[10px] font-medium text-red-500 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
+                        <span className="text-[11px] font-medium text-red-500 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">
                           Agotado
                         </span>
                       </div>

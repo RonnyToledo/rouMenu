@@ -63,7 +63,7 @@ export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
             ref={ref}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar productos…"
+            placeholder="Ej: labial, crema, café... o tu producto"
             aria-label="Buscar productos"
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />

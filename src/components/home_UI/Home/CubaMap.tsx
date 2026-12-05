@@ -158,19 +158,24 @@ export function CubaMap({ points: pointsProp }: CubaMapProps = {}) {
               {active.titulo}
             </h3>
             {active.descripcion ? (
-              <p className="mt-0.5 text-[8px] leading-relaxed text-slate-500 line-clamp-2">
+              <p className="mt-0.5 text-[10px] leading-relaxed text-slate-500 line-clamp-2">
                 {active.descripcion}
               </p>
             ) : null}
             {active.datos && active.datos.length > 0 ? (
               <dl className="mt-1 space-y-1 border-t border-slate-200 pt-1">
-                <div className="flex justify-between gap-2 text-[8px]">
-                  <dt className="text-slate-500">Visitas</dt>
-                  <dd className="font-medium text-slate-900">
-                    {active.datos.reduce((sum, d) => sum + d.visitas, 0)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2 text-[8px]">
+                {active.datos.some((store) => store.visitas !== undefined) && (
+                  <div className="flex justify-between gap-2 text-[10px]">
+                    <dt className="text-slate-500">Visitas</dt>
+                    <dd className="font-medium text-slate-900">
+                      {active.datos.reduce(
+                        (sum, store) => sum + (store.visitas ?? 0),
+                        0,
+                      )}
+                    </dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-2 text-[10px]">
                   <dt className="text-slate-500">Capital</dt>
                   <dd className="font-medium text-slate-900">
                     {active.capital}

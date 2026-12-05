@@ -13,11 +13,11 @@ interface PedidoItemMinimo {
   priceCompra: number;
   stock: number;
   Cant: number;
-  default_moneda: number;
+  default_moneda: number | null;
   caja: string;
   selected_variant?: {
     id: string;
-    label: string;
+    label: string | null;
     price?: number | null;
     oldPrice?: number | null;
     stock?: number | null;
@@ -34,7 +34,7 @@ function minimizarPedido(
     const variant = p.selected_variant;
 
     const variantMinimo =
-      variant && !variant.default
+      variant && !variant.default_variant
         ? {
             id: variant.id,
             label: variant.label,
@@ -55,19 +55,29 @@ function minimizarPedido(
 
     return {
       id: p.id,
-      productId: p.productId,
+      productId: p.product_id,
       title: p.title,
       image: p.selected_variant?.image || "",
       price: p.selected_variant?.price ?? 0,
-      embalaje: p.selected_variant?.embalaje ?? 0,
-      priceCompra: p.selected_variant?.priceCompra ?? 0,
+      embalaje: p.selected_variant?.packaging ?? 0,
+      priceCompra: p.selected_variant?.purchase_price ?? 0,
       stock: p.selected_variant?.stock ?? 0,
       Cant: p.selected_variant?.Cant ?? 0,
-      default_moneda: p.default_moneda,
-      caja: p.caja || "",
+      default_moneda: p.default_currency_id,
+      caja: p.category_id || "",
       ...(variantMinimo ? { selected_variant: variantMinimo } : {}),
     };
   });
+}
+
+/** Respuesta de `create_order_event`. El id principal es `order_id`. */
+export interface CreateOrderResponse {
+  ok: boolean;
+  order_id: string;
+  event_id: null;
+  external_order_id: string;
+  status: string;
+  details?: { storage?: string; stock_managed?: boolean };
 }
 
 export async function UploadPedido(dato: UploadCompraInterface) {
@@ -107,5 +117,10 @@ export async function UploadPedido(dato: UploadCompraInterface) {
     throw new Error(error.message);
   }
 
-  return data as { event_id: number; uid_venta: string };
+  const result = data as Partial<CreateOrderResponse> | null;
+  if (!result?.order_id) {
+    throw new Error("El servidor no devolvió el identificador del pedido.");
+  }
+
+  return result as CreateOrderResponse;
 }

@@ -10,7 +10,7 @@ export function ReordenateData(data: Review[], store: AppState) {
       ...obj.user,
       image:
         (obj.user_id === store.Editor
-          ? store?.urlPoster
+          ? store?.poster_url
           : obj.user?.image || logoUser) || logoUser,
       name:
         obj.user_id === store.Editor
@@ -24,7 +24,7 @@ export function ReordenateData(data: Review[], store: AppState) {
         ...rep.user,
         image:
           rep.user_id === store.Editor
-            ? store?.urlPoster
+            ? store?.poster_url
             : rep.user?.image || logoUser,
         name:
           rep.user_id === store.Editor

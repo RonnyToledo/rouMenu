@@ -7,9 +7,5 @@ export default async function page({
   params: Promise<{ uid: string }>;
 }) {
   const { uid } = await params;
-  return (
-    <div>
-      <Category categoria={uid} />
-    </div>
-  );
+  return <Category categoria={uid} />;
 }

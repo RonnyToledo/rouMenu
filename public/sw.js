@@ -103,8 +103,8 @@ self.addEventListener("push", (event) => {
     const {
       title = "Notificación",
       body = "",
-      icon = "/icon-192x192.png",
-      badge = "/badge-72x72.png",
+      icon = "/icon-192x192.svg",
+      badge = "/badge-72x72.svg",
       tag = "notification",
       data: notifData = {},
     } = data;

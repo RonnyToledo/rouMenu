@@ -1,22 +1,15 @@
 "use client";
 
-import React, { useState, useCallback, useMemo, memo } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Review } from "./CommentPage";
+import React, { memo, useCallback, useContext, useMemo, useState } from "react";
 import {
-  Star,
-  MessageCircle,
-  Send,
-  Loader,
   ChevronDown,
   ChevronUp,
+  Loader,
+  MessageCircle,
+  Send,
+  Star,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -24,23 +17,30 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/core/supabase";
 import { useAuth } from "@/context/AppContext";
-import { ReordenateData } from "@/functions/ReordenateDataReviews";
 import { MyContext } from "@/context/MyContext";
+import { isOwnerAuthor, type Review } from "@/lib/catalog/reviews";
+import {
+  getPublicProfile,
+  loadPublicProfiles,
+} from "@/lib/content/publicProfiles";
 
 function formatDate(dateString: string): string {
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "";
   const diffInDays = Math.floor(
     (Date.now() - date.getTime()) / (1000 * 60 * 60 * 24),
   );
-  if (diffInDays === 0) return "Hoy";
+  if (diffInDays <= 0) return "Hoy";
   if (diffInDays === 1) return "Ayer";
   if (diffInDays < 7) return `Hace ${diffInDays} días`;
-  if (diffInDays < 30) return `Hace ${Math.floor(diffInDays / 7)} semanas`;
+  if (diffInDays < 30) {
+    const weeks = Math.floor(diffInDays / 7);
+    return `Hace ${weeks} ${weeks === 1 ? "semana" : "semanas"}`;
+  }
   return date.toLocaleDateString("es-ES", {
     day: "numeric",
     month: "short",
@@ -50,14 +50,19 @@ function formatDate(dateString: string): string {
 
 function StarRating({ star }: { star: number }) {
   return (
-    <div className="flex gap-0.5">
+    <div
+      className="flex gap-0.5"
+      role="img"
+      aria-label={`${star} de 5 estrellas`}
+    >
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`w-3 h-3 ${
+          aria-hidden="true"
+          className={`size-3.5 ${
             i <= star
               ? "fill-amber-400 text-amber-400"
-              : "fill-muted text-muted-foreground/30"
+              : "text-muted-foreground/30"
           }`}
         />
       ))}
@@ -65,33 +70,11 @@ function StarRating({ star }: { star: number }) {
   );
 }
 
-// Chips sólidos y saturados, igual que "-14%" / "AGOTADO" en tus product cards
-function getRatingChip(star: number): { bgClass: string; label: string } {
-  if (star >= 4) return { bgClass: "bg-emerald-500", label: "Positivo" };
-  if (star === 3) return { bgClass: "bg-amber-500", label: "Neutro" };
-  return { bgClass: "bg-rose-500", label: "Negativo" };
-}
+type Author = Pick<Review, "user" | "user_id" | "created_at">;
 
-export const ReviewCard = memo(function ReviewCard({
-  created_at,
-  star,
-  cmt,
-  user,
-  reply,
-  replies,
-  id,
-  setReviews,
-  table = "replies",
-}: Review & {
-  setReviews: React.Dispatch<React.SetStateAction<Review[]>>;
-  table?: string;
-}) {
-  const { user: userProfile } = useAuth();
-  const { store } = React.useContext(MyContext);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [replyText, setReplyText] = useState("");
-  const [showReplies, setShowReplies] = useState(false);
-  const [loadingReplies, setLoadingReplies] = useState(false);
+function AuthorRow({ user, user_id, created_at }: Author) {
+  const { store } = useContext(MyContext);
+  const owner = isOwnerAuthor({ user, user_id }, store);
 
   const initials = useMemo(
     () =>
@@ -103,175 +86,232 @@ export const ReviewCard = memo(function ReviewCard({
         .slice(0, 2) || "?",
     [user.name],
   );
+  const avatarSrc =
+    user.image || `https://api.dicebear.com/7.x/initials/svg?seed=${user.name}`;
+  const date = useMemo(() => formatDate(created_at), [created_at]);
 
-  const formattedDate = useMemo(() => formatDate(created_at), [created_at]);
-  const { bgClass } = useMemo(() => getRatingChip(star), [star]);
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar className="size-10 shrink-0 border border-border">
+        <AvatarImage src={avatarSrc} alt={user.name ?? "Usuario"} />
+        <AvatarFallback className="bg-secondary text-xs font-semibold text-foreground">
+          {initials}
+        </AvatarFallback>
+      </Avatar>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <p className="truncate text-sm font-semibold text-foreground">
+            {user.name}
+          </p>
+          {owner && (
+            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+              Negocio
+            </span>
+          )}
+        </div>
+        {date && <p className="mt-0.5 text-xs text-muted-foreground">{date}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ReplyItem(props: Review) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-border bg-secondary/50 p-3">
+      <AuthorRow
+        user={props.user}
+        user_id={props.user_id}
+        created_at={props.created_at}
+      />
+      {props.cmt && (
+        <p className="wrap-break-word text-sm leading-relaxed text-muted-foreground">
+          {props.cmt}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type ReviewCardProps = Review & {
+  setReviews: React.Dispatch<React.SetStateAction<Review[]>>;
+  table?: string;
+};
+
+function ReviewThread({
+  id,
+  UIStore,
+  created_at,
+  star,
+  cmt,
+  user,
+  user_id,
+  replies,
+  setReviews,
+  table = "replies",
+}: ReviewCardProps) {
+  const { user: userProfile, requireAuth } = useAuth();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [showReplies, setShowReplies] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const replyCount = replies?.length ?? 0;
+
+  const handleOpenReply = useCallback(async () => {
+    const ok = await requireAuth("Debes iniciar sesión para responder");
+    if (ok) setIsDialogOpen(true);
+  }, [requireAuth]);
 
   const handleSubmitReply = useCallback(async () => {
-    if (!replyText.trim()) return;
-    setLoadingReplies(true);
+    if (!replyText.trim() || !userProfile?.id) return;
+    setSending(true);
     try {
-      const { data: newReply, error } = await supabase
+      const { data: row, error } = await supabase
         .from(table)
-        .insert([{ cmt: replyText, user_id: userProfile?.id, id_comment: id }])
-        .select("*, user(*)")
+        .insert([
+          { cmt: replyText.trim(), user_id: userProfile.id, id_comment: id },
+        ])
+        .select("*")
         .single();
 
       if (error) throw error;
 
-      setReviews((prevReviews) => {
-        const updated = prevReviews.map((review) =>
+      const profiles = await loadPublicProfiles([row.user_id]);
+      const newReply: Review = {
+        id: String(row.id),
+        UIStore,
+        cmt: row.cmt ?? replyText.trim(),
+        star: 0,
+        created_at: row.created_at ?? new Date().toISOString(),
+        user_id: row.user_id ?? userProfile.id,
+        user: getPublicProfile(row.user_id, profiles) ?? {
+          id: row.user_id ?? userProfile.id,
+          name: null,
+          image: null,
+        },
+        reply: true,
+      };
+
+      setReviews((prev) =>
+        prev.map((review) =>
           review.id === id
-            ? {
-                ...review,
-                replies: review.replies
-                  ? [...review.replies, { ...newReply, reply: true } as Review]
-                  : [newReply as Review],
-              }
+            ? { ...review, replies: [...(review.replies ?? []), newReply] }
             : review,
-        );
-        return ReordenateData(updated, store);
-      });
+        ),
+      );
 
       setReplyText("");
       setIsDialogOpen(false);
       setShowReplies(true);
     } catch (error) {
-      console.error(error);
+      console.error("Error al enviar respuesta:", error);
     } finally {
-      setLoadingReplies(false);
+      setSending(false);
     }
-  }, [replyText, table, userProfile?.id, id, setReviews, store]);
-
-  const toggleReplies = useCallback(() => setShowReplies((v) => !v), []);
-
-  const avatarSrc =
-    user.image || `https://api.dicebear.com/7.x/initials/svg?seed=${user.name}`;
-
-  const replyCount = replies?.length ?? 0;
+  }, [replyText, userProfile?.id, table, id, UIStore, setReviews]);
 
   return (
-    <Card
-      className={`border-border rounded-2xl shadow-sm transition-all hover:shadow-md hover:border-foreground/20 gap-2 overflow-hidden ${
-        reply ? "py-3 bg-secondary/30" : "py-4"
-      }`}
-    >
-      <CardHeader className="pb-0">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Avatar className="w-10 h-10 border-2 border-foreground/10 shrink-0">
-              <AvatarImage src={avatarSrc} />
-              <AvatarFallback className="bg-foreground text-background text-xs font-bold">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col">
-              <p className="font-serif text-sm font-bold text-foreground leading-none">
-                {user.name}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {formattedDate}
-              </p>
-            </div>
+    <article className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <AuthorRow user={user} user_id={user_id} created_at={created_at} />
+        {star > 0 && (
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <StarRating star={star} />
+            <span className="text-xs text-muted-foreground">{star}/5</span>
           </div>
-
-          {!reply && star > 0 && (
-            <div className="flex flex-col items-end gap-1.5">
-              <StarRating star={star} />
-              <span
-                className={`rounded-full text-[10px] font-bold text-white px-2.5 py-0.5 leading-none ${bgClass}`}
-              >
-                {star}/5
-              </span>
-            </div>
-          )}
-        </div>
-      </CardHeader>
+        )}
+      </div>
 
       {cmt && (
-        <CardContent className="pb-0">
-          <p className="text-sm text-muted-foreground leading-relaxed">{cmt}</p>
-        </CardContent>
+        <p className="wrap-break-word text-sm leading-relaxed text-muted-foreground">
+          {cmt}
+        </p>
       )}
 
-      {!reply && (
-        <CardFooter className="flex flex-col pt-0 gap-0">
-          <div className="flex items-center gap-2 pb-1 pt-1 w-full">
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <button className="flex items-center gap-1.5 rounded-full bg-foreground text-background text-xs font-medium h-8 px-3.5 hover:opacity-90 transition-opacity">
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  Responder
-                </button>
-              </DialogTrigger>
-              <DialogContent className="border-border bg-background rounded-2xl">
-                <DialogHeader>
-                  <DialogTitle className="font-serif text-foreground text-base">
-                    Responder a {user.name}
-                  </DialogTitle>
-                  <DialogDescription className="text-muted-foreground text-sm">
-                    Tu respuesta será visible para todos los clientes
-                  </DialogDescription>
-                </DialogHeader>
-                <Textarea
-                  placeholder="Escribe tu respuesta aquí..."
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  className="min-h-28 border-border bg-background text-foreground placeholder:text-muted-foreground resize-none text-sm rounded-xl"
-                />
-                <DialogFooter>
-                  <button
-                    onClick={() => setIsDialogOpen(false)}
-                    className="rounded-full text-xs font-medium text-muted-foreground hover:text-foreground px-4 h-9"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    onClick={handleSubmitReply}
-                    disabled={!replyText.trim() || loadingReplies}
-                    className="flex items-center gap-2 rounded-full bg-foreground text-background text-xs font-medium px-4 h-9 disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
-                  >
-                    {loadingReplies ? (
-                      <Loader className="animate-spin w-3.5 h-3.5" />
-                    ) : (
-                      <Send className="w-3.5 h-3.5" />
-                    )}
-                    Enviar
-                  </button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={handleOpenReply}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <MessageCircle aria-hidden="true" className="size-3.5" />
+          Responder
+        </button>
 
-            {replyCount > 0 && (
-              <button
-                onClick={toggleReplies}
-                className="flex items-center gap-1.5 rounded-full border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:border-foreground/40 h-8 px-3.5 transition-colors"
-              >
-                {showReplies ? (
-                  <ChevronUp className="w-3 h-3" />
-                ) : (
-                  <ChevronDown className="w-3 h-3" />
-                )}
-                {showReplies ? "Ocultar" : "Ver"}{" "}
-                {replyCount === 1 ? "1 respuesta" : `${replyCount} respuestas`}
-              </button>
+        {replyCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowReplies((v) => !v)}
+            aria-expanded={showReplies}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {showReplies ? (
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            ) : (
+              <ChevronDown aria-hidden="true" className="size-3.5" />
             )}
-          </div>
+            {showReplies ? "Ocultar" : "Ver"}{" "}
+            {replyCount === 1 ? "1 respuesta" : `${replyCount} respuestas`}
+          </button>
+        )}
+      </div>
 
-          {showReplies && replyCount > 0 && (
-            <div className="w-full space-y-2 pl-3 border-l-2 border-border/50 mt-2">
-              {replies!.map((r) => (
-                <ReviewCard
-                  key={r.id ?? `${r.user_id}-${r.created_at}`}
-                  {...r}
-                  setReviews={setReviews}
-                  table={table}
-                />
-              ))}
-            </div>
-          )}
-        </CardFooter>
+      {showReplies && replyCount > 0 && (
+        <div className="space-y-2 border-l-2 border-border pl-3">
+          {replies!.map((reply) => (
+            <ReplyItem
+              key={reply.id ?? `${reply.user_id}-${reply.created_at}`}
+              {...reply}
+            />
+          ))}
+        </div>
       )}
-    </Card>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="rounded-3xl border-border bg-background">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-foreground">
+              Responder a {user.name}
+            </DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              Tu respuesta será visible para todos los clientes.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            placeholder="Escribe tu respuesta aquí..."
+            value={replyText}
+            onChange={(e) => setReplyText(e.target.value)}
+            maxLength={500}
+            className="min-h-28 resize-none rounded-xl border-border bg-background text-base text-foreground placeholder:text-muted-foreground"
+          />
+          <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setIsDialogOpen(false)}
+              className="min-h-11 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmitReply}
+              disabled={!replyText.trim() || sending}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {sending ? (
+                <Loader aria-hidden="true" className="size-4 animate-spin" />
+              ) : (
+                <Send aria-hidden="true" className="size-4" />
+              )}
+              Enviar
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </article>
   );
+}
+
+export const ReviewCard = memo(function ReviewCard(props: ReviewCardProps) {
+  return props.reply ? <ReplyItem {...props} /> : <ReviewThread {...props} />;
 });

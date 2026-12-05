@@ -374,6 +374,7 @@ export function ResultsToolbar({
   noun,
   showSort,
   defaultSort,
+  canSortByPrice,
   hasLocation,
   isCompare,
   locations,
@@ -383,6 +384,7 @@ export function ResultsToolbar({
   noun: string;
   showSort: boolean;
   defaultSort: OfferSort;
+  canSortByPrice: boolean;
   hasLocation: boolean;
   isCompare: boolean;
   locations: StoreLocation[];
@@ -390,7 +392,11 @@ export function ResultsToolbar({
 }) {
   const { sp, set } = useUrlState();
   const [panelOpen, setPanelOpen] = useState(false);
-  const sort = (sp.get("orden") as OfferSort | null) ?? defaultSort;
+  const requestedSort = (sp.get("orden") as OfferSort | null) ?? defaultSort;
+  const sort =
+    !canSortByPrice && requestedSort === "precio"
+      ? "relevancia"
+      : requestedSort;
   const view = sp.get("vista") === "mapa" ? "mapa" : "lista";
 
   return (
@@ -415,10 +421,18 @@ export function ResultsToolbar({
                 }
                 className="bg-transparent font-medium text-slate-700"
               >
-                <option value="precio">Precio menor</option>
+                {canSortByPrice && (
+                  <option value="precio">Precio menor</option>
+                )}
                 <option value="cercania">Más cercanos</option>
                 <option value="relevancia">Relevancia</option>
               </select>
+            </p>
+          )}
+          {showSort && isCompare && total > 0 && !canSortByPrice && (
+            <p className="mt-1 max-w-sm text-xs text-slate-500">
+              Cada negocio muestra su precio en la moneda configurada, sin
+              conversión.
             </p>
           )}
         </div>

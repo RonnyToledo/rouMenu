@@ -1,7 +1,7 @@
 // app/api/products/[specific]/comment/route.ts
 
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/core/supabase";
+import { createServerSupabaseClient } from "@/lib/core/supabase-server";
 
 // Define la forma esperada del comentario
 interface ComentarioPayload {
@@ -15,16 +15,17 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ idp: string }> },
 ) {
-  const supabase = createClient();
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const { idp } = await params;
 
   // 1. Parsear el body como JSON
   let comentario: ComentarioPayload;
-  let user_id: string;
   try {
     const body = await request.json();
     comentario = body.comentario;
-    user_id = body.uuid;
     if (typeof comentario !== "object" || typeof comentario.star !== "number") {
       throw new Error("Payload de comentario inválido");
     }
@@ -37,9 +38,14 @@ export async function POST(
 
   // 2. Insertar en Supabase
   const { data: inserted, error } = await supabase
-    .from("coment")
-    .insert({ ...comentario, UIProduct: idp, user_id })
-    .select("star")
+    .from("product_comments")
+    .insert({
+      product_id: idp,
+      comment: comentario.cmt ?? null,
+      rating: comentario.star,
+      user_id: user?.id ?? null,
+    })
+    .select("id")
     .single(); // devuelve los registros insertados
 
   if (error) {

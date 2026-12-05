@@ -1,12 +1,12 @@
-import { Categoria, Product } from "@/types/InitialStatus";
+import { Category, Product } from "@/types/InitialStatus";
 
 export function getCategoriesWithProducts(
-  categories: Categoria[],
+  categories: Category[],
   products: Product[],
   isPremiumMember = false,
-): Categoria[] {
+): Category[] {
   const categoryIdsWithProducts = new Set(
-    products.map((product) => product.caja),
+    products.map((product) => product.category_id),
   );
   return categories.filter(
     (category) =>
@@ -16,13 +16,14 @@ export function getCategoriesWithProducts(
 }
 
 export function getUncategorizedProducts(
-  categories: Categoria[],
+  categories: Category[],
   products: Product[],
 ): Product[] {
   const categoryIds = new Set(categories.map((category) => category.id));
 
   return products.filter(
-    (product) => !categoryIds.has(product.caja || "") || !product.caja,
+    (product) =>
+      !categoryIds.has(product.category_id || "") || !product.category_id,
   );
 }
 
@@ -30,10 +31,10 @@ export function deduplicateProductsByProductId(products: Product[]): Product[] {
   const productsById = new Map<string, Product>();
 
   for (const product of products) {
-    if (!productsById.has(product.productId)) {
-      productsById.set(product.productId, product);
+    if (!productsById.has(product.product_id)) {
+      productsById.set(product.product_id, product);
     } else if (product.selected_variant?.default_variant === true) {
-      productsById.set(product.productId, product);
+      productsById.set(product.product_id, product);
     }
   }
 

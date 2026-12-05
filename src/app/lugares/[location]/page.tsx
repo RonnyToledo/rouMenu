@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: ProvinciaPageProps) {
   const municipio = decodeURIComponent(location);
   const now = new Date().toISOString();
   const { data, count } = await supabase
-    .from("Sitios")
+    .from("public_stores")
     .select("name,urlPoster", { count: "exact" })
     .eq("municipio", municipio)
     .eq("active", true)
@@ -62,9 +62,7 @@ interface SitioItem {
   urlPoster?: string;
   banner?: string;
   municipio?: string;
-  // La tabla Sitios no tiene columna "Provincia": la provincia real
-  // sale de region -> regions.name (Sitios.region referencia
-  // regions.region_code). Se resuelve con el join de abajo.
+  // La región del catálogo se resuelve desde su código público.
   region?: { name: string } | null;
   tipo?: string;
   domicilio?: boolean;
@@ -90,9 +88,9 @@ export default async function ProvinciaPage({ params }: ProvinciaPageProps) {
   const now = new Date().toISOString();
 
   const { data: sitios, error } = await supabase
-    .from("Sitios")
+    .from("public_stores")
     .select(
-      "UUID, name, sitioweb, urlPoster, banner, municipio, tipo, domicilio, plan, verified, region:regions(name)",
+      "UUID, name, sitioweb, urlPoster, banner, municipio, tipo, domicilio, plan, verified, region",
     )
     .eq("municipio", municipio)
     .eq("active", true)
@@ -115,7 +113,27 @@ export default async function ProvinciaPage({ params }: ProvinciaPageProps) {
     );
   }
 
-  const list = (sitios ?? []) as unknown as SitioItem[];
+  const regionCodes = [
+    ...new Set((sitios ?? []).map((site) => site.region).filter(Boolean)),
+  ];
+  const { data: regions, error: regionsError } = regionCodes.length
+    ? await supabase
+        .from("regions")
+        .select("region_code,name")
+        .in("region_code", regionCodes)
+    : { data: [], error: null };
+  if (regionsError) {
+    console.error("Error fetching regions for municipality:", regionsError);
+  }
+  const regionNames = new Map(
+    (regions ?? []).map((region) => [region.region_code, region.name]),
+  );
+  const list: SitioItem[] = (sitios ?? []).map((site) => ({
+    ...site,
+    region: site.region
+      ? { name: regionNames.get(site.region) ?? "" }
+      : null,
+  }));
 
   return (
     <>
@@ -197,7 +215,7 @@ export default async function ProvinciaPage({ params }: ProvinciaPageProps) {
                         className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-105"
                       />
                       {sitio.plan && (
-                        <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 shadow-sm">
+                        <span className="absolute left-2 top-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 shadow-sm">
                           {sitio.plan === "pro"
                             ? "⭐ Pro"
                             : sitio.plan === "basico"
@@ -221,7 +239,7 @@ export default async function ProvinciaPage({ params }: ProvinciaPageProps) {
                       </div>
 
                       <p className="mb-3 flex items-center gap-1 text-[11px] text-slate-500">
-                        <FaMapMarkerAlt className="text-[9px]" />
+                        <FaMapMarkerAlt className="text-[10px]" />
                         {sitio.municipio ? `${sitio.municipio}, ` : ""}
                         {sitio.region?.name ?? ""}
                         {sitio.domicilio && (

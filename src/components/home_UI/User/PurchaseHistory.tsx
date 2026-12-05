@@ -7,30 +7,12 @@ import { Calendar, MapPin, Eye, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { parseEventDesc, formatCurrency } from "@/utils/purchaseParser";
 import { persistCartIDB } from "@/reducer/reducerGeneral";
-import { userContext } from "@/context/userContext";
+import { userContext, type EventRow } from "@/context/userContext";
 import { Link as LinkRef } from "lucide-react";
 import Link from "next/link";
 import { Product } from "@/types/InitialStatus";
 
-type EventRow = {
-  event_id: number;
-  events_text: string | null;
-  event_desc: string | null;
-  uid_sitio: string | null;
-  uid_venta: string | null;
-  visto: boolean | null;
-  nombre_event: string | null;
-  created_at: string | null;
-  phonenumber: number | null;
-  descripcion: string | null;
-  user_id: string | null;
-  sitio_uuid: string | null;
-  sitio_sitioweb: string | null;
-  sitio_name: string | null;
-};
-
-type PurchaseStatus = "completed" | "shipped";
-type FilterType = "all" | "completed" | "shipped";
+type FilterType = "all" | "pending" | "delivered" | "cancelled";
 interface RawPedidoItem {
   id?: number | string;
   productId?: string;
@@ -55,92 +37,112 @@ interface Purchase {
   rawTotalValue: number;
   currency?: string;
   date: string;
-  status: PurchaseStatus;
+  status: string;
   location: string;
   phone?: string;
   paymentMethod?: string;
   discountCode?: string | null;
-  rawEvent: EventRow;
-  detailUrl: string;
+  rawOrder: EventRow;
 }
 
-const STATUS_CONFIG: Record<
-  PurchaseStatus,
-  { label: string; className: string }
-> = {
-  completed: {
-    label: "Completado",
+// Estados reales de `orders.status` (los del modelo normalizado).
+const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
+  pending: {
+    label: "Pendiente",
+    className: "bg-primary/10 text-primary border border-primary/20",
+  },
+  confirmed: {
+    label: "Confirmado",
+    className: "bg-sky-500/10 text-sky-600 border border-sky-500/20",
+  },
+  preparing: {
+    label: "Preparando",
+    className: "bg-amber-500/10 text-amber-600 border border-amber-500/20",
+  },
+  ready: {
+    label: "Listo",
+    className: "bg-violet-500/10 text-violet-600 border border-violet-500/20",
+  },
+  delivered: {
+    label: "Entregado",
     className:
       "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
   },
-  shipped: {
-    label: "Enviado",
-    className: "bg-primary/10 text-primary border border-primary/20",
+  cancelled: {
+    label: "Cancelado",
+    className: "bg-red-500/10 text-red-500 border border-red-500/20",
   },
 };
 
-const FILTERS = ["all", "completed", "shipped"] as const;
+const statusConfig = (status: string) =>
+  STATUS_CONFIG[status] ?? {
+    label: status || "Procesando",
+    className: "bg-primary/10 text-primary border border-primary/20",
+  };
 
-function inferPurchaseStatus(event: EventRow): PurchaseStatus {
-  return event.visto === true ? "completed" : "shipped";
-}
+const FILTERS = ["all", "pending", "delivered", "cancelled"] as const;
 
-function eventToPurchase(event: EventRow): Purchase {
-  const parsed = parseEventDesc(event.event_desc);
-  const date = event.created_at
-    ? new Date(event.created_at).toLocaleDateString(undefined, {
+function orderToPurchase(order: EventRow): Purchase {
+  const parsed = parseEventDesc(JSON.stringify(order.desc));
+  const date = order.created_at
+    ? new Date(order.created_at).toLocaleDateString(undefined, {
         day: "2-digit",
         month: "short",
         year: "numeric",
       })
     : "-";
-  const catalogName =
-    event.sitio_name ?? event.nombre_event ?? event.events_text ?? "Evento";
-  const catalogType = event.sitio_sitioweb ?? "";
+  const total = order.total > 0 ? order.total : parsed.total;
+  const currency = order.currency ?? parsed.currency;
+  const catalogName = order.store.name ?? order.customer_name ?? "Tienda";
+  const catalogType = order.store.slug ?? "";
   const location =
-    parsed.address ?? event.sitio_sitioweb ?? event.descripcion ?? "";
-  const status = inferPurchaseStatus(event);
+    order.shipping_address ??
+    order.shipping_zone ??
+    parsed.address ??
+    catalogType;
+  const discountCode = order.desc?.code?.name ?? parsed.discountCode;
+
   return {
-    id: String(event.event_id),
+    id: order.order_id,
     catalogName,
     catalogType,
-    items: parsed.items,
-    total: formatCurrency(parsed.total, parsed.currency),
-    rawTotalValue: parsed.total,
-    currency: parsed.currency,
+    items: order.item_count > 0 ? order.item_count : parsed.items,
+    total: formatCurrency(total, currency),
+    rawTotalValue: total,
+    currency,
     date,
-    status,
+    status: order.status,
     location,
-    phone: parsed.phone,
-    paymentMethod: parsed.paymentMethod,
-    discountCode: parsed.discountCode,
-    rawEvent: event,
-    detailUrl: event.uid_venta
-      ? `/checkout/${event.uid_venta}`
-      : `/events/${event.event_id}`,
+    phone:
+      (order.customer_phone ? String(order.customer_phone) : undefined) ??
+      parsed.phone,
+    paymentMethod: order.payment_method ?? parsed.paymentMethod,
+    discountCode,
+    rawOrder: order,
   };
 }
 
 export function PurchaseHistory() {
   const router = useRouter();
   const [selectedFilter, setSelectedFilter] = useState<FilterType>("all");
-  const { events } = useContext(userContext);
+  const { orders } = useContext(userContext);
 
   const { purchases, filteredPurchases } = useMemo(() => {
-    const allPurchases = (events ?? []).map(eventToPurchase);
+    const allPurchases = (orders ?? []).map(orderToPurchase);
     const filtered =
       selectedFilter === "all"
         ? allPurchases
         : allPurchases.filter((p) => p.status === selectedFilter);
     return { purchases: allPurchases, filteredPurchases: filtered };
-  }, [events, selectedFilter]);
+  }, [orders, selectedFilter]);
 
   const EditarComprar = (idCompra: string) => {
-    const e = events.find((e) => e.event_id === Number(idCompra));
+    const e = orders.find((order) => order.order_id === idCompra);
     if (!e) return;
 
-    const parsed = JSON.parse(e.event_desc || "{}");
-    const pedido: RawPedidoItem[] = parsed.pedido ?? [];
+    const pedido: RawPedidoItem[] = Array.isArray(e.desc?.pedido)
+      ? (e.desc.pedido as RawPedidoItem[])
+      : [];
 
     // Convertir items del pedido al formato que mergeCartDataWithProducts entiende
     const cartProducts = pedido
@@ -170,13 +172,16 @@ export function PurchaseHistory() {
         };
       });
 
+    const slug = e.store.slug;
+    if (!slug) return;
+
     persistCartIDB(
-      e.sitio_sitioweb || "",
-      cartProducts as Product[],
-      e.uid_venta || "",
+      slug,
+      cartProducts as unknown as Product[],
+      e.external_order_id ?? e.order_id,
     );
 
-    router.push(`/t/${e.sitio_sitioweb}`);
+    router.push(`/t/${slug}`);
   };
 
   return (
@@ -202,9 +207,7 @@ export function PurchaseHistory() {
               selectedFilter === filter ? "" : "border-border text-foreground"
             }`}
           >
-            {filter === "all"
-              ? "Todos"
-              : (STATUS_CONFIG[filter as PurchaseStatus]?.label ?? filter)}
+            {filter === "all" ? "Todos" : statusConfig(filter).label}
           </Button>
         ))}
       </div>
@@ -245,7 +248,7 @@ function PurchaseCard({
   onEdit,
   onDelete,
 }: PurchaseCardProps) {
-  const status = STATUS_CONFIG[purchase.status];
+  const status = statusConfig(purchase.status);
 
   return (
     <div className="bg-secondary/40 border border-border rounded-2xl p-4 space-y-3">
@@ -322,18 +325,18 @@ function PurchaseCard({
       <div className="flex flex-col gap-2">
         <Button
           size="sm"
-          className="w-full h-10 rounded-full font-medium gap-2 active:scale-[0.98] transition-all"
+          className="w-full h-10 rounded-full font-medium gap-2 active:scale-[0.98] transition"
           onClick={onView}
         >
           <Eye className="w-3.5 h-3.5" />
           Ver
         </Button>
-        {purchase.status === "shipped" && (
+        {purchase.status === "pending" && (
           <>
             <Button
               variant="outline"
               size="sm"
-              className="w-full h-10 rounded-full border-border font-medium gap-2 active:scale-[0.98] transition-all"
+              className="w-full h-10 rounded-full border-border font-medium gap-2 active:scale-[0.98] transition"
               onClick={onEdit}
             >
               <Pencil className="w-3.5 h-3.5" />
@@ -342,7 +345,7 @@ function PurchaseCard({
             <Button
               variant="outline"
               size="sm"
-              className="w-full h-10 rounded-full border-red-500/40 text-red-500 hover:bg-red-500/10 hover:border-red-500 bg-transparent font-medium gap-2 active:scale-[0.98] transition-all"
+              className="w-full h-10 rounded-full border-red-500/40 text-red-500 hover:bg-red-500/10 hover:border-red-500 bg-transparent font-medium gap-2 active:scale-[0.98] transition"
               onClick={onDelete}
             >
               <Trash2 className="w-3.5 h-3.5" />

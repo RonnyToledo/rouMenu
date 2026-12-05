@@ -133,7 +133,7 @@ const CartItemRow = memo(function CartItemRow({
 
   const stockTop =
     stockLimit !== undefined ? stockLimit : item.selected_variant?.stock || 0;
-  const isAtStockLimit = store.stocks && cantidad >= stockTop;
+  const isAtStockLimit = store.stock_enabled && cantidad >= stockTop;
   const activeDiscount = useMemo(
     () => getApplicableDiscount(item.selected_variant, cantidad),
     [item.selected_variant, cantidad],
@@ -151,7 +151,10 @@ const CartItemRow = memo(function CartItemRow({
         className="w-16 h-16 object-cover rounded-xl border border-border shrink-0"
         src={itemImage || logoApp}
       />
-      <div className="grow min-w-0 space-y-0.5">
+      <div
+        className="grow min-w-0 space-y-0.5"
+        style={{ overflowWrap: "anywhere" }}
+      >
         <h4 className="font-semibold text-sm text-foreground line-clamp-2">
           {item.title}
         </h4>
@@ -163,9 +166,9 @@ const CartItemRow = memo(function CartItemRow({
             </span>
           )}
         </p>
-        {(item.selected_variant?.embalaje || 0) > 0 && (
+        {(item.selected_variant?.packaging || 0) > 0 && (
           <p className="text-[10px] text-muted-foreground">
-            Embalaje P/U: {item.selected_variant?.embalaje}
+            Embalaje P/U: {item.selected_variant?.packaging}
           </p>
         )}
       </div>
@@ -177,7 +180,7 @@ const CartItemRow = memo(function CartItemRow({
           size="icon"
           onClick={onIncrement}
           disabled={!!isAtStockLimit}
-          className="w-7 h-7 rounded-full hover:bg-background transition-colors"
+          className="h-11 w-11 rounded-full transition-colors hover:bg-background"
         >
           <FaChevronUp className="w-3 h-3" />
         </Button>
@@ -196,7 +199,7 @@ const CartItemRow = memo(function CartItemRow({
           size="icon"
           disabled={cantidad === 0}
           onClick={onDecrement}
-          className="w-7 h-7 rounded-full hover:bg-background transition-colors"
+          className="h-11 w-11 rounded-full transition-colors hover:bg-background"
         >
           <AnimatePresence mode="wait" initial={false}>
             {cantidad === 1 ? (

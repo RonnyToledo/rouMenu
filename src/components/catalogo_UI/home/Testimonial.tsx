@@ -16,7 +16,7 @@ export default function TestimonialCarouselDemo() {
 
   // Solo comentarios con texto: una comilla vacía se ve mal en el carrusel
   const reviews = (store.comentarios?.data ?? [])
-    .filter((r) => r.cmt?.trim())
+    .filter((r) => r.comment?.trim())
     .slice(0, MAX_REVIEWS);
 
   useEffect(() => {
@@ -32,8 +32,8 @@ export default function TestimonialCarouselDemo() {
 
   const index = active % reviews.length;
   const review = reviews[index];
-  const stars = Math.round(review.star || 0);
-  const name = review.user?.name || "Cliente";
+  const stars = Math.round(review.rating || 0);
+  const name = review.user_name || "Cliente";
   const date = review.created_at
     ? new Date(review.created_at).toLocaleDateString("es-ES", {
         month: "long",
@@ -50,7 +50,7 @@ export default function TestimonialCarouselDemo() {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
         Lo que dicen
       </span>
       <h2
@@ -86,12 +86,12 @@ export default function TestimonialCarouselDemo() {
         )}
 
         <blockquote className="mx-auto mt-3 line-clamp-5 max-w-sm font-serif text-lg leading-snug text-foreground">
-          “{review.cmt}”
+          “{review.comment}”
         </blockquote>
 
         <div className="mt-4 flex items-center justify-center gap-2.5">
           <Avatar className="size-9 border border-border">
-            <AvatarImage src={review.user?.image || logoUser} alt={name} />
+            <AvatarImage src={review.avatar_url || logoUser} alt={name} />
             <AvatarFallback className="text-xs">
               {name.charAt(0).toUpperCase()}
             </AvatarFallback>
@@ -120,10 +120,10 @@ export default function TestimonialCarouselDemo() {
               key={item.id}
               type="button"
               onClick={() => setActive(i)}
-              aria-label={`Ver comentario de ${item.user?.name || "cliente"}`}
+              aria-label={`Ver comentario de ${item.user_name || "cliente"}`}
               aria-current={i === index}
               className={cn(
-                "h-1.5 rounded-full transition-all",
+                "h-1.5 rounded-full transition",
                 i === index ? "w-5 bg-primary" : "w-1.5 bg-border",
               )}
             />

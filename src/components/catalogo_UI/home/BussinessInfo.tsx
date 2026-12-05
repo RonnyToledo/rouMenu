@@ -52,7 +52,7 @@ export default function BusinessInfo() {
       className="mt-10 scroll-mt-24 border-t border-border px-4 pb-12 pt-10 md:grid md:grid-cols-2 md:gap-16"
     >
       <div className="mb-6 md:mb-0">
-        <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
           Encuéntranos
         </span>
         <h2 className="mt-3 font-serif text-3xl font-normal leading-[0.95] tracking-tighter text-foreground md:text-5xl">

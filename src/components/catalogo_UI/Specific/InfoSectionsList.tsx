@@ -9,9 +9,9 @@ export default function InfoSectionsList({
 }) {
   if (!sections || sections.length === 0) return null;
   return (
-    <div className="space-y-1 overflow-hidden bg-card">
+    <div className="space-y-2 overflow-hidden bg-card">
       {sections.map((section, idx) => (
-        <InfoSectionDrawer key={section.id ?? idx} section={section} />
+        <InfoSectionDrawer key={section.id ?? idx} sections={[section]} />
       ))}
     </div>
   );

@@ -1,11 +1,5 @@
 import type { ProductOffer, StoreLocation } from "@/types/fuse-product";
 
-/**
- * Moneda a la que se convierten los precios para compararlos.
- * Debe coincidir con `monedas.nombre` de tus negocios (sin importar mayúsculas).
- */
-export const COMPARE_CURRENCY = "CUP";
-
 export const productExamples = [
   "Nevera 12 pies",
   "Café",
@@ -23,6 +17,20 @@ export function formatPrice(
     value,
   );
   return currency ? `${n} ${currency}` : n;
+}
+
+export function hasSinglePriceCurrency(
+  offers: ReadonlyArray<Pick<ProductOffer, "price" | "currency">>,
+) {
+  const pricedOffers = offers.filter((offer) => offer.price != null);
+  const currency = pricedOffers[0]?.currency?.trim().toUpperCase();
+
+  return (
+    !!currency &&
+    pricedOffers.every(
+      (offer) => offer.currency?.trim().toUpperCase() === currency,
+    )
+  );
 }
 
 export function slugify(text: string) {

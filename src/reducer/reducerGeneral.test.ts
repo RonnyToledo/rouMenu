@@ -182,7 +182,7 @@ test("AddCart conserva los productos del catalogo fuera del carrito", () => {
 
   assert.equal(next.products.length, 2);
   assert.equal(
-    next.products.find((product) => product.productId === "p2")
+    next.products.find((product) => product.product_id === "p2")
       ?.selected_variant.Cant,
     0,
   );

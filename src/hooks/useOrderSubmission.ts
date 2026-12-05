@@ -17,7 +17,7 @@ import {
 type PendingOrder = {
   snapshot: CompraInterface;
   uid: string;
-  eventId?: number;
+  orderId?: string;
 };
 
 type UseOrderSubmissionArgs = {
@@ -53,22 +53,21 @@ export function useOrderSubmission({
   }, [router, store.compraUUID]);
 
   const sendWhatsAppOnce = useCallback(
-    (eventId: number) => {
+    (orderId: string) => {
       const pending = pendingOrderRef.current;
       if (!pending || hasSentWhatsappRef.current) return;
 
-      const mensaje = buildWhatsAppOrderMessage(pending.snapshot, eventId, {
+      const mensaje = buildWhatsAppOrderMessage(pending.snapshot, orderId, {
         moneda,
         isModification: !!store.compraUUID,
         isAfiliateCode: !!store.afiliate,
-        adminOrderUid: pending.uid,
       });
 
       hasSentWhatsappRef.current = true;
-      openWhatsAppLink(store.cell, mensaje);
+      openWhatsAppLink(store.phone || 0, mensaje);
       onOrderSent();
     },
-    [moneda, store.compraUUID, store.afiliate, store.cell, onOrderSent],
+    [moneda, store.compraUUID, store.afiliate, store.phone, onOrderSent],
   );
 
   const handleOrderClick = useCallback(async () => {
@@ -95,10 +94,7 @@ export function useOrderSubmission({
       });
       return;
     }
-    if (
-      !store.compraUUID &&
-      !isAcceptingOrdersNow(store)
-    ) {
+    if (!store.compraUUID && !isAcceptingOrdersNow(store)) {
       sileo.error({
         title: "Tienda cerrada",
         description:
@@ -116,7 +112,7 @@ export function useOrderSubmission({
       });
       return;
     }
-    if (!store.sitioweb) {
+    if (!store.slug) {
       sileo.error({
         title: "No se pudo identificar la tienda",
         description: "Actualiza la página e inténtalo nuevamente.",
@@ -133,7 +129,7 @@ export function useOrderSubmission({
 
     try {
       const data = await UploadPedido({
-        UUID_Shop: store.UUID,
+        UUID_Shop: store.store_id,
         events: "compra",
         descripcion: snapshot.descripcion,
         date: getLocalISOString(),
@@ -144,8 +140,10 @@ export function useOrderSubmission({
         user_id: userId || FALLBACK_USER_ID,
       });
 
+      // `event_id` siempre llega null: el identificador del pedido es `order_id`.
+      const orderId = data.order_id ?? data.external_order_id ?? uid;
       if (pendingOrderRef.current) {
-        pendingOrderRef.current.eventId = data.event_id;
+        pendingOrderRef.current.orderId = orderId;
       }
 
       let alreadyRated = false;
@@ -153,7 +151,7 @@ export function useOrderSubmission({
       if (userId) {
         const { data: hasStoreReview, error: reviewCheckError } =
           await supabase.rpc("has_store_review", {
-            tienda_slug: store.sitioweb,
+            tienda_slug: store.slug,
           });
         if (reviewCheckError || typeof hasStoreReview !== "boolean") {
           const error =
@@ -165,7 +163,7 @@ export function useOrderSubmission({
             description:
               "Continuaremos con el pedido sin abrir el formulario de reseña.",
           });
-          sendWhatsAppOnce(data.event_id);
+          sendWhatsAppOnce(orderId);
           goBackAfterOrder();
           return;
         }
@@ -173,7 +171,7 @@ export function useOrderSubmission({
       }
 
       if (alreadyRated) {
-        sendWhatsAppOnce(data.event_id);
+        sendWhatsAppOnce(orderId);
         goBackAfterOrder();
       } else {
         setShowRatingModal(true);
@@ -194,12 +192,12 @@ export function useOrderSubmission({
     setShowRatingModal(false);
 
     const pending = pendingOrderRef.current;
-    if (!pending?.eventId) {
+    if (!pending?.orderId) {
       goBackAfterOrder();
       return;
     }
 
-    sendWhatsAppOnce(pending.eventId);
+    sendWhatsAppOnce(pending.orderId);
     goBackAfterOrder();
   }, [sendWhatsAppOnce, goBackAfterOrder]);
 

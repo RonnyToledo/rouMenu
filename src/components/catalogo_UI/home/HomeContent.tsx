@@ -12,6 +12,7 @@ import { MyContext } from "@/context/MyContext";
 
 export default function HomeContent() {
   const { store } = React.useContext(MyContext);
+  console.log("🚀 ~ file: HomeContent.tsx:17 ~ HomeContent ~ store:", store);
   return (
     <main>
       {/* Hero + categorías: se colapsan cuando hay resultados activos */}

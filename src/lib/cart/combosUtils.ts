@@ -9,27 +9,33 @@ export function buildSuggestions(
   allProducts: Product[],
   max = 4,
 ): Product[] {
-  const currentId = product.productId;
+  const currentId = product.product_id;
 
   // 1. Combos configurados (en el orden que vienen)
   const fromCombos = (product.combos ?? [])
-    .map((c: { productId: string }) =>
-      allProducts.find((p) => p.productId === c.productId),
+    .map((c: { product_id: string }) =>
+      allProducts.find((p) => p.product_id === c.product_id),
     )
-    .filter((p): p is Product => !!p && p.productId !== currentId);
+    .filter(
+      (p): p is Product =>
+        !!p && p.product_id !== currentId && p.visible !== false,
+    );
 
   if (fromCombos.length >= max) return fromCombos.slice(0, max);
 
-  const used = new Set([currentId, ...fromCombos.map((p) => p.productId)]);
+  const used = new Set([currentId, ...fromCombos.map((p) => p.product_id)]);
 
   // 2. Misma categoría
   const fromCategory = allProducts.filter(
     (p) =>
-      p.caja === product.caja && !used.has(p.productId) && p.visible && p.venta,
+      p.category_id === product.category_id &&
+      !used.has(p.product_id) &&
+      p.visible &&
+      p.for_sale,
   );
   for (const p of fromCategory) {
     if (fromCombos.length + (fromCategory.indexOf(p) + 1) > max) break;
-    used.add(p.productId);
+    used.add(p.product_id);
   }
 
   const combined = [
@@ -40,7 +46,7 @@ export function buildSuggestions(
 
   // 3. Cualquier otro visible
   const rest = allProducts.filter(
-    (p) => !used.has(p.productId) && p.visible && p.venta,
+    (p) => !used.has(p.product_id) && p.visible && p.for_sale,
   );
 
   return [...combined, ...rest.slice(0, max - combined.length)].slice(0, max);

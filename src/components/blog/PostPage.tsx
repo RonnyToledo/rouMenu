@@ -9,6 +9,8 @@ import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 import { TableOfContents } from "./TableOfContents";
 import { HTMLPreviewWithLinkPreviews } from "./link-preview";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { SITE_URL } from "@/lib/seo/siteMeta";
 
 const slugify = (t: string) =>
   t
@@ -84,6 +86,11 @@ export default function PostPage({
   withNavOffset = false,
 }: PostPageProps) {
   const headings = extractHeadings(post.description);
+  const canonical = new URL(
+    `${basePath}/${encodeURIComponent(post.slug)}`,
+    SITE_URL,
+  ).toString();
+  const description = plain(post.abstract || post.description).trim();
   const formattedDate = new Date(post.created_at).toLocaleDateString("es-ES", {
     year: "numeric",
     month: "short",
@@ -93,6 +100,32 @@ export default function PostPage({
 
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Article",
+          headline: post.title,
+          description,
+          image: [post.image || logoApp],
+          datePublished: post.created_at,
+          author: {
+            "@type": "Organization",
+            name: storeName || "RouMenu",
+          },
+          publisher: {
+            "@type": "Organization",
+            name: storeName || "RouMenu",
+            logo: {
+              "@type": "ImageObject",
+              url: post.Sitios?.urlPoster || logoApp,
+            },
+          },
+          mainEntityOfPage: {
+            "@type": "WebPage",
+            "@id": canonical,
+          },
+        }}
+      />
       {withNavOffset && <div className="h-16" />}
       <article className="mx-auto px-5 py-10 lg:px-8">
         <div className="mx-auto mb-10 max-w-3xl">

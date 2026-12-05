@@ -48,10 +48,10 @@ async function compute(): Promise<HomeProductHighlights> {
   if (!groups.length) return EMPTY;
 
   const { data, error } = await db
-    .from("Products")
-    .select("productId,visitas")
+    .from("products")
+    .select("product_id,visitas")
     .in(
-      "productId",
+      "product_id",
       groups.map((group) => group.product_id),
     );
 
@@ -61,7 +61,7 @@ async function compute(): Promise<HomeProductHighlights> {
 
   const visits = new Map<string, number>(
     (data ?? []).map((row) => [
-      row.productId as string,
+      row.product_id as string,
       Number(row.visitas ?? 0),
     ]),
   );

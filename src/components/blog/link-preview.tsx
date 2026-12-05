@@ -127,6 +127,8 @@ export function extractLinksFromHTML(html: string): string[] {
   return urls;
 }
 
+import { sanitizeBlogHtml } from "@/lib/sanitize-html";
+
 const VOID = new Set([
   "br",
   "hr",
@@ -182,10 +184,10 @@ function externalLinks(html: string): string {
 }
 
 export function HTMLPreviewWithLinkPreviews({ html }: { html: string }) {
-  const blocks = splitTopLevel(html);
+  const blocks = splitTopLevel(sanitizeBlogHtml(html));
 
   return (
-    <div>
+    <>
       {blocks.map((block, i) => (
         <Fragment key={i}>
           <div
@@ -197,6 +199,6 @@ export function HTMLPreviewWithLinkPreviews({ html }: { html: string }) {
           ))}
         </Fragment>
       ))}
-    </div>
+    </>
   );
 }

@@ -148,7 +148,7 @@ export function buildCartTitle(
   baseTitle: string,
   variant?: ProductVariant,
 ): string {
-  if (!variant || variant.default) return baseTitle;
+  if (!variant || variant.default_variant) return baseTitle;
 
   const attrs = getVisibleAttributes(variant);
   const attrValues = Object.values(attrs).map(normalizeAttrValue);

@@ -17,7 +17,7 @@ export default function Resumen({ compra }: Props) {
     return compra.pedido.reduce((total, item) => {
       const productLine =
         ((item.selected_variant?.price || 0) +
-          (item.selected_variant?.embalaje || 0)) *
+          (item.selected_variant?.packaging || 0)) *
         (item.selected_variant?.Cant || 0);
 
       return total + productLine;
@@ -73,12 +73,14 @@ export default function Resumen({ compra }: Props) {
           <div className="flex justify-between text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <Truck className="w-3.5 h-3.5" />
-              <span>Envío</span>
+              <span>Entrega</span>
             </div>
             <span className="text-foreground">
-              {compra.shipping === 0
-                ? "GRATIS"
-                : `$${formatAmount(smartRound(compra.shipping))}`}
+              {compra.lugar === "Local"
+                ? "Recogida en local"
+                : compra.shipping === 0
+                  ? "Sin costo"
+                  : `$${formatAmount(smartRound(compra.shipping))}`}
             </span>
           </div>
 
@@ -99,7 +101,8 @@ export default function Resumen({ compra }: Props) {
         </div>
 
         <p className="text-[10px] text-muted-foreground text-center pt-1">
-          Envío seguro y protegido · confirmas por WhatsApp
+          Enviarás la solicitud por WhatsApp; el pago se coordina directamente
+          con el comercio.
         </p>
       </CardContent>
     </Card>

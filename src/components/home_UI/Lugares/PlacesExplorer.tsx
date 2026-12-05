@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   ChevronRight,
@@ -39,12 +40,6 @@ export type PlaceProduct = {
   verified?: boolean;
   price: number | null;
   currency: string | null;
-  Sitios?: {
-    name: string;
-    sitioweb: string;
-    municipio: string | null;
-    verified: boolean;
-  } | null;
 };
 
 interface PlacesExplorerProps {
@@ -54,6 +49,7 @@ interface PlacesExplorerProps {
   products: PlaceProduct[];
   mapPoints: MapPoint[];
   totalBusinesses: number;
+  hasMore?: boolean;
 }
 
 function fmtPrice(n: number | null, currency: string | null) {
@@ -63,9 +59,10 @@ function fmtPrice(n: number | null, currency: string | null) {
 }
 
 function BusinessCard({ business }: { business: PlaceBusiness }) {
+  const href = business.sitioweb ? `/t/${business.sitioweb}` : "/lugares";
   return (
     <Link
-      href={`/t/${business.sitioweb}`}
+      href={href}
       className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow hover:shadow-md"
     >
       <div className="relative h-32 w-full bg-slate-100">
@@ -105,9 +102,10 @@ function BusinessCard({ business }: { business: PlaceBusiness }) {
 }
 
 function ProductCard({ product }: { product: PlaceProduct }) {
+  const href = product.sitioweb ? `/t/${product.sitioweb}` : "/productos";
   return (
     <Link
-      href={`/t/${product.sitioweb}`}
+      href={href}
       className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow hover:shadow-md"
     >
       <div className="relative aspect-square w-full bg-slate-100">
@@ -152,8 +150,30 @@ export default function PlacesExplorer({
   products,
   mapPoints,
   totalBusinesses,
+  hasMore = false,
 }: PlacesExplorerProps) {
-  const [activeCategory, setActiveCategory] = useState("Todos");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tipoParam = searchParams.get("tipo");
+
+  // El tipo activo vive en la URL (?tipo=) para compartir/recargar.
+  // El filtrado se hace en servidor para escalar con más negocios.
+  const urlCategory =
+    tipoParam && categories.includes(tipoParam) ? tipoParam : "Todos";
+  const [activeCategory, setActiveCategory] = useState(urlCategory);
+
+  useEffect(() => {
+    setActiveCategory(urlCategory);
+  }, [urlCategory]);
+
+  const selectCategory = (category: string) => {
+    setActiveCategory(category);
+    const params = new URLSearchParams();
+    if (category !== "Todos") params.set("tipo", category);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   const filteredBusinesses = useMemo(() => {
     if (activeCategory === "Todos") return businesses;
@@ -165,7 +185,7 @@ export default function PlacesExplorer({
       {/* HERO */}
       <section className="relative overflow-hidden border-b border-slate-100 px-4 pb-12 pt-12">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-slate-100 blur-3xl" />
-        <div className="relative mx-auto max-w-2xl">
+        <div className="relative mx-auto max-w-5xl">
           <p className="mb-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
             <MapPin size={13} /> Explorador geográfico de RouMenu
           </p>
@@ -198,7 +218,7 @@ export default function PlacesExplorer({
 
       {/* MAPA + LISTA DE MUNICIPIOS */}
       <section className="border-b border-slate-100 bg-slate-50 px-4 py-14">
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-5xl">
           <h2 className="mt-2 font-serif text-3xl text-slate-900">
             Encuentra tu próximo descubrimiento.
           </h2>
@@ -237,7 +257,7 @@ export default function PlacesExplorer({
       {/* NEGOCIOS DESTACADOS + FILTRO DE CATEGORÍAS */}
       {businesses.length > 0 && (
         <section className="px-4 py-14">
-          <div className="mx-auto max-w-2xl">
+          <div className="mx-auto max-w-5xl">
             <h2 className="mt-2 font-serif text-3xl text-slate-900">
               Negocios que ya están en RouMenu
             </h2>
@@ -245,11 +265,13 @@ export default function PlacesExplorer({
             {categories.length > 0 && (
               <div className="mt-6 flex flex-wrap gap-2">
                 <button
-                  onClick={() => setActiveCategory("Todos")}
-                  className={`rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                  type="button"
+                  aria-pressed={activeCategory === "Todos"}
+                  onClick={() => selectCategory("Todos")}
+                  className={`min-h-10 rounded-full border px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${
                     activeCategory === "Todos"
                       ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-slate-200 text-slate-500 hover:border-slate-400"
+                      : "border-slate-200 text-slate-600 hover:border-slate-400"
                   }`}
                 >
                   Todos
@@ -257,11 +279,13 @@ export default function PlacesExplorer({
                 {categories.map((c) => (
                   <button
                     key={c}
-                    onClick={() => setActiveCategory(c)}
-                    className={`rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                    type="button"
+                    aria-pressed={activeCategory === c}
+                    onClick={() => selectCategory(c)}
+                    className={`min-h-10 rounded-full border px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${
                       activeCategory === c
                         ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 text-slate-500 hover:border-slate-400"
+                        : "border-slate-200 text-slate-600 hover:border-slate-400"
                     }`}
                   >
                     {c}
@@ -271,15 +295,49 @@ export default function PlacesExplorer({
             )}
 
             {filteredBusinesses.length === 0 ? (
-              <p className="mt-8 text-sm text-slate-500">
-                No hay negocios de este tipo por ahora.
+              <p className="mt-8 text-sm text-slate-600">
+                No hay negocios de este tipo por ahora.{" "}
+                <button
+                  type="button"
+                  onClick={() => selectCategory("Todos")}
+                  className="font-semibold text-slate-900 underline underline-offset-4"
+                >
+                  Ver todos
+                </button>
               </p>
             ) : (
-              <div className="mt-8 grid gap-4 sm:grid-cols-3">
-                {filteredBusinesses.map((b) => (
-                  <BusinessCard key={b.UUID} business={b} />
-                ))}
-              </div>
+              <>
+                <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredBusinesses.map((b) => (
+                    <BusinessCard key={b.UUID} business={b} />
+                  ))}
+                </div>
+                {hasMore && (
+                  <div className="mt-8 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const currentLimit = Math.min(
+                          120,
+                          Math.max(
+                            24,
+                            Number(searchParams.get("limit") || "24") || 24,
+                          ),
+                        );
+                        const nextLimit = Math.min(120, currentLimit + 24);
+                        const params = new URLSearchParams(searchParams.toString());
+                        params.set("limit", String(nextLimit));
+                        router.replace(`${pathname}?${params.toString()}`, {
+                          scroll: false,
+                        });
+                      }}
+                      className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+                    >
+                      Cargar más negocios
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </section>
@@ -288,7 +346,7 @@ export default function PlacesExplorer({
       {/* PRODUCTOS */}
       {products.length > 0 && (
         <section className="border-t border-slate-100 bg-slate-50 px-4 py-14">
-          <div className="mx-auto max-w-2xl">
+          <div className="mx-auto max-w-5xl">
             <h2 className="mt-2 font-serif text-3xl text-slate-900">
               También puedes descubrir productos.
             </h2>

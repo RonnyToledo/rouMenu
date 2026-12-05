@@ -32,17 +32,32 @@ export default function GoogleOneTap() {
       const google = window.google;
       const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
       if (cancelled || !google || !clientId) return;
+      try {
+        // Si ya hay sesión activa, no mostrar el prompt
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: handleCallback,
+          auto_select: false,
+          cancel_on_tap_outside: false,
+          itp_support: true,
+          context: "signin",
+        });
 
-      // Si ya hay sesión activa, no mostrar el prompt
-      google.accounts.id.initialize({
-        client_id: clientId,
-        callback: handleCallback,
-        auto_select: false,
-        cancel_on_tap_outside: false,
-        itp_support: true,
-      });
-
-      google.accounts.id.prompt();
+        google.accounts.id.prompt((notification) => {
+          if (notification.isNotDisplayed()) {
+            console.warn(
+              "One Tap no se mostró:",
+              notification.getNotDisplayedReason(),
+            );
+          } else if (notification.isSkippedMoment()) {
+            console.warn("One Tap omitido:", (notification as any).getSkippedReason?.());
+          } else if (notification.isDismissedMoment()) {
+            console.info("One Tap cerrado:", (notification as any).getDismissedReason?.());
+          }
+        });
+      } catch (err) {
+        console.error("Error inicializando Google One Tap:", err);
+      }
     };
 
     const initializeAfterSession = async () => {
@@ -78,6 +93,11 @@ export default function GoogleOneTap() {
     return () => {
       cancelled = true;
       script?.removeEventListener("load", initializeGoogle);
+      try {
+        window.google?.accounts?.id?.cancel();
+      } catch {
+        // ignore
+      }
     };
   }, [handleCallback]);
 

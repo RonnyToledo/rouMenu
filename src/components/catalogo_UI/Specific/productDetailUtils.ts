@@ -71,3 +71,23 @@ export function isSelectionValid(
     );
   });
 }
+
+/**
+ * Repara texto UTF-8 que fue leído como Latin-1 ("hidrataciÃ³n" → "hidratación").
+ * Es un parche del lado del cliente: lo correcto es corregir el dato en el
+ * origen (DB / import). Si el texto no tiene ese patrón o no se puede
+ * decodificar, lo devuelve sin tocar.
+ */
+export function fixMojibake(text?: string | null): string {
+  if (!text) return "";
+  if (!/[\u00C3\u00C2][\u0080-\u00BF]/.test(text)) return text;
+  const codes = Array.from(text, (c) => c.charCodeAt(0));
+  if (codes.some((c) => c > 255)) return text;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      Uint8Array.from(codes),
+    );
+  } catch {
+    return text;
+  }
+}

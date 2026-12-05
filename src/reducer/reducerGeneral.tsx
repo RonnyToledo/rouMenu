@@ -12,6 +12,7 @@ import {
   convertQuantityDiscount,
   repriceVariantForQuantity,
 } from "@/lib/cart/discountUtils";
+import { canIncreaseProductQuantity } from "@/lib/cart/availability";
 import { resolveForcedPrice, roundToNearestFive } from "@/lib/pricing/currency";
 
 import { saveCartToIDB, clearCartFromIDB } from "@/lib/cart/indexedDBCart";
@@ -98,8 +99,8 @@ export type AppAction =
  * variantes coexista en el carrito como entradas separadas.
  *
  * Formato:
- *   - sin variante extra:           "productId"
- *   - con variante no-default:      "productId:variantId"
+ *   - sin variante extra:           "product_id"
+ *   - con variante no-default:      "product_id:variantId"
  */
 /**
  * Determina si una variante es la "default" del producto.
@@ -113,7 +114,6 @@ export function isDefaultVariant(
   sv: Product["selected_variant"] | undefined | null,
 ): boolean {
   if (!sv?.id) return true; // sin variante → default
-  if (sv.default === true) return true;
   if (sv.default_variant === true) return true;
 
   type VariantAttributes = {
@@ -129,11 +129,9 @@ export function isDefaultVariant(
   return false;
 }
 
-export function cartKey(
-  product: Pick<Product, "productId" | "selected_variant">,
-): string {
-  if (isDefaultVariant(product.selected_variant)) return product.productId;
-  return `${product.productId}:${product.selected_variant!.id}`;
+export function cartKey(product: Product): string {
+  if (isDefaultVariant(product.selected_variant)) return product.product_id;
+  return `${product.product_id}:${product.selected_variant!.id}`;
 }
 
 function getSafeCartQuantity(
@@ -192,10 +190,10 @@ function sanitizeHydratedProduct(
   catalogProducts: Product[],
   stockControlled = true,
 ): Product | null {
-  if (!savedProduct || !savedProduct.productId) return null;
+  if (!savedProduct || !savedProduct.product_id) return null;
 
   const catalog = catalogProducts.find(
-    (item) => item.productId === savedProduct.productId,
+    (item) => item.product_id === savedProduct.product_id,
   );
   if (!catalog) return null;
 
@@ -283,7 +281,7 @@ export function persistCartIDB(
           variantId?: string;
           selected_variant?: Product["selected_variant"];
         } = {
-          productId: product.productId,
+          productId: product.product_id,
         };
 
         if (
@@ -339,10 +337,10 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       }
 
       const catalogProduct = state.products.find(
-        (p) => p.productId === newProduct.productId,
+        (p) => p.product_id === newProduct.product_id,
       );
 
-      if (!catalogProduct || !newProduct.productId) {
+      if (!catalogProduct || !newProduct.product_id) {
         return state;
       }
 
@@ -371,6 +369,11 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
           ...newProduct.selected_variant,
         },
       } as Product);
+      const currentCartQuantity = getSafeCartQuantity(
+        state.products.find((product) => cartKey(product) === incomingKey)
+          ?.selected_variant?.Cant,
+        0,
+      );
 
       // Cant=0 es la operación de quitar la línea; no debe depender del stock.
       if (requestedQty <= 0) {
@@ -384,8 +387,26 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
               }
             : product,
         );
-        persistCartIDB(state.sitioweb || "", updatedProducts);
-        return { ...state, products: updatedProducts };
+        persistCartIDB(state.slug || "", updatedProducts);
+        return {
+          ...state,
+          products: updatedProducts,
+          cartActivityVersion: (state.cartActivityVersion ?? 0) + 1,
+        };
+      }
+
+      if (
+        !canIncreaseProductQuantity(
+          catalogProduct.for_sale,
+          requestedQty,
+          currentCartQuantity,
+        )
+      ) {
+        sileo.error({
+          title: "No disponible para compra",
+          description: `${catalogProduct.title || "Este producto"} ya no está disponible para compra.`,
+        });
+        return state;
       }
 
       if (availableStock <= 0) {
@@ -396,7 +417,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
         return state;
       }
 
-      const safeQty = state.stocks
+      const safeQty = state.stock_enabled
         ? Math.min(requestedQty, availableStock)
         : requestedQty;
       const safeProduct = {
@@ -436,8 +457,8 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       } else {
         const baseIndex = state.products.findIndex(
           (p) =>
-            p.productId === safeProduct.productId &&
-            p.selected_variant?.default,
+            p.product_id === safeProduct.product_id &&
+            p.selected_variant?.default_variant,
         );
         if (baseIndex >= 0) {
           updatedProducts = [
@@ -456,15 +477,19 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       }
 
       const cleanedProducts = Array.from(uniqueProducts.values());
-      persistCartIDB(state.sitioweb || "", cleanedProducts);
+      persistCartIDB(state.slug || "", cleanedProducts);
 
-      return { ...state, products: cleanedProducts };
+      return {
+        ...state,
+        products: cleanedProducts,
+        cartActivityVersion: (state.cartActivityVersion ?? 0) + 1,
+      };
     }
 
     case "AddComparar": {
       const newComprar = JSON.parse(action.payload);
       const newProductComparar = state.products.map((p) =>
-        p.productId === newComprar.productId
+        p.product_id === newComprar.product_id
           ? { ...newComprar, comparar: !newComprar.comparar }
           : p,
       );
@@ -484,13 +509,12 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
     }
 
     case "AddComent": {
-      const key = String(action.payload.star) as keyof StarDistribution;
-      const value = state.comentarios.porEstrellas[key] + 1;
+      const total = state.comentarios.total + 1;
       return {
         ...state,
         comentarios: {
           ...state.comentarios,
-          porEstrellas: { ...state.comentarios.porEstrellas, [key]: value },
+          total,
         },
       };
     }
@@ -502,7 +526,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         products: state.products.map((p) => {
-          if (p.productId === action.payload.specific) {
+          if (p.product_id === action.payload.specific) {
             const key = String(
               action.payload.data.star,
             ) as keyof StarDistribution;
@@ -543,7 +567,8 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       const removedFromCart: string[] = [];
 
       const nextProducts = (state.products || []).map((p) => {
-        const monedaOrigen = monedaMap[p.default_moneda] ?? oldDefault;
+        const monedaOrigen =
+          monedaMap[p.default_currency_id || 0] ?? oldDefault;
         const valorOrigen = Number(monedaOrigen?.valor ?? 1) || 1;
 
         const convertVariant = (
@@ -564,7 +589,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
             valorOrigen,
           );
 
-          const convertPrice = (value: number | null | undefined) =>
+          const convertPrice = (value: number) =>
             value == null
               ? undefined
               : resolveForcedPrice(
@@ -584,19 +609,18 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
             ...variant,
             currencyDisabled: disabled,
             ...(mustDropFromCart ? { Cant: 0 } : {}),
-            basePrice: convertPrice(variant.basePrice),
-            price: convertPrice(variant.price),
-            old_price: convertPrice(variant.old_price),
-            priceCompra:
-              variant.priceCompra != null
+            price: convertPrice(variant.price || 0) ?? 0,
+            old_price: convertPrice(variant.old_price || 0) ?? 0,
+            purchase_price:
+              variant.purchase_price != null
                 ? smartRound(
-                    roundToNearestFive((variant.priceCompra ?? 0) * factor),
+                    roundToNearestFive((variant.purchase_price ?? 0) * factor),
                   )
-                : undefined,
-            embalaje:
-              variant.embalaje != null
+                : 0,
+            packaging:
+              variant.packaging != null
                 ? smartRound(
-                    roundToNearestFive((variant.embalaje ?? 0) * factor),
+                    roundToNearestFive((variant.packaging ?? 0) * factor),
                   )
                 : 0,
             quantity_discounts:
@@ -632,7 +656,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       });
 
       if (removedFromCart.length > 0) {
-        persistCartIDB(state.sitioweb || "", nextProducts);
+        persistCartIDB(state.slug || "", nextProducts);
         sileo.error({
           title: "Productos fuera del carrito",
           description:
@@ -644,6 +668,11 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
 
       return {
         ...state,
+        ...(removedFromCart.length > 0
+          ? {
+              cartActivityVersion: (state.cartActivityVersion ?? 0) + 1,
+            }
+          : {}),
         envios: (state.envios ?? []).map((env) => ({
           ...env,
           precio: smartRound(roundToNearestFive((env.precio ?? 0) * envFactor)),
@@ -658,7 +687,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
 
     case "Clean": {
       try {
-        clearCartFromIDB(state.sitioweb || "").catch((err) =>
+        clearCartFromIDB(state.slug || "").catch((err) =>
           console.error("Error clearing cart in IDB:", err),
         );
 
@@ -673,7 +702,11 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
             Cant: 0,
           }));
 
-        return { ...state, products: updatedProducts };
+        return {
+          ...state,
+          products: updatedProducts,
+          cartActivityVersion: (state.cartActivityVersion ?? 0) + 1,
+        };
       } catch (error) {
         console.error("Error clearing cart:", error);
         return state;
@@ -685,9 +718,20 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
       const mergedProducts = mergeCartDataWithProducts(
         state.products,
         savedCart,
-        state.stocks,
+        state.stock_enabled,
       );
-      return { ...state, products: mergedProducts };
+      const hasCartItems = mergedProducts.some(
+        (product) => (product.selected_variant?.Cant ?? 0) > 0,
+      );
+      return {
+        ...state,
+        products: mergedProducts,
+        ...(hasCartItems
+          ? {
+              cartActivityVersion: (state.cartActivityVersion ?? 0) + 1,
+            }
+          : {}),
+      };
     }
 
     default:

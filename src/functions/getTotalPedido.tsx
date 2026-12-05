@@ -30,7 +30,7 @@ export function getTotalFinal(store: AppState, products: Product[]) {
 
     if (qty === 0) continue; // ignorar productos sin cantidad ni agregados
 
-    const monedaOrigen = monedaMap[p.default_moneda as number] ?? target;
+    const monedaOrigen = monedaMap[p.default_currency_id as number] ?? target;
     const valorOrigen = Number(monedaOrigen?.valor ?? 1) || 1;
 
     const priceConv = resolveForcedPrice(
@@ -41,7 +41,7 @@ export function getTotalFinal(store: AppState, products: Product[]) {
       target.id,
     );
     const embalajeConv = convertAndRoundCurrency(
-      p.selected_variant?.embalaje ?? 0,
+      p.selected_variant?.packaging ?? 0,
       valorOrigen,
       valorTarget,
     );

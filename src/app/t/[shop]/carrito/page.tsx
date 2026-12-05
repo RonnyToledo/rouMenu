@@ -16,9 +16,5 @@ export async function generateMetadata({
   });
 }
 export default function page() {
-  return (
-    <div>
-      <CarritoPage />
-    </div>
-  );
+  return <CarritoPage />;
 }

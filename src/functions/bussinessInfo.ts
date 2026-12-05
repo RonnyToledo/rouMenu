@@ -9,19 +9,6 @@ export interface BusinessInfoItem {
   href?: string;
 }
 
-/** Solo los campos del store que usa el formateador */
-export type BusinessInfoSource = Pick<
-  AppState,
-  | "direccion"
-  | "municipio"
-  | "region"
-  | "sitioweb"
-  | "horario"
-  | "domicilio"
-  | "reservas"
-  | "local"
->;
-
 const hhmm = (t: string) => t?.slice(0, 5);
 
 export function formatTodayHours(turnos: Turno[] = []): string {
@@ -38,18 +25,18 @@ export function formatTodayHours(turnos: Turno[] = []): string {
  * Solo devuelve las filas que tienen dato.
  */
 export function formatBusinessInfo(
-  store: BusinessInfoSource,
+  store: AppState,
   now: Date = new Date(),
 ): BusinessInfoItem[] {
   const items: BusinessInfoItem[] = [];
 
-  const place = [store.municipio, store.region?.name]
+  const place = [store.municipality, store.region?.region_name]
     .filter(Boolean)
     .join(", ");
-  const address = store.direccion
+  const address = store.address
     ? place
-      ? `${store.direccion}, ${place}`
-      : store.direccion
+      ? `${store.address}, ${place}`
+      : store.address
     : place;
 
   if (address) {
@@ -57,7 +44,7 @@ export function formatBusinessInfo(
       kind: "address",
       title: "La dirección",
       value: address,
-      href: `/t/${store.sitioweb}/about#ubicacion`,
+      href: `/t/${store.slug}/about#ubicacion`,
     });
   }
 
@@ -71,9 +58,9 @@ export function formatBusinessInfo(
   }
 
   const services = [
-    store.domicilio && "Domicilio",
+    store.delivery_enabled && "Domicilio",
     store.reservas && "Reservas",
-    store.local && "En el local",
+    store.local_enabled && "En el local",
   ]
     .filter(Boolean)
     .join(" · ");

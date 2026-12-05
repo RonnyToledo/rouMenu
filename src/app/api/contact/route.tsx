@@ -1,6 +1,11 @@
 import EmailTemplate from "@/components/emial/Emailtemplate";
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import {
+  ResendConfigurationError,
+  assertResendRecipients,
+  getResendFrom,
+  sendResendEmail,
+} from "@/lib/server/marketing-email";
 
 const MAX_LENGTH = {
   name: 120,
@@ -56,35 +61,25 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey =
-    process.env.RESEND_API_KEY || process.env.NEXT_PUBLIC_RESEND_API;
-  const from =
-    process.env.RESEND_FROM_EMAIL || "RouMenu <onboarding@resend.dev>";
   const to = process.env.CONTACT_TO_EMAIL || "ronnytoledo87@gmail.com";
 
-  if (!process.env.RESEND_API_KEY && process.env.NEXT_PUBLIC_RESEND_API) {
-    console.warn(
-      "Using legacy NEXT_PUBLIC_RESEND_API. Move this secret to RESEND_API_KEY and rotate it.",
-    );
-  }
-
-  if (!apiKey) {
-    console.error(
-      "Contact email is not configured: RESEND_API_KEY is missing.",
-    );
+  try {
+    assertResendRecipients([to]);
+  } catch (error) {
     return NextResponse.json(
       {
         error:
-          "El envío de mensajes no está configurado. Escríbenos directamente por correo.",
+          error instanceof Error
+            ? error.message
+            : "Configura un dominio verificado para enviar mensajes de contacto.",
       },
       { status: 503 },
     );
   }
 
   try {
-    const resend = new Resend(apiKey);
-    const { data, error } = await resend.emails.send({
-      from,
+    const data = await sendResendEmail({
+      from: getResendFrom(),
       to: [to],
       replyTo: email,
       subject: `[RouMenu · ${reason}] ${subject}`,
@@ -99,29 +94,21 @@ export async function POST(request: Request) {
         />
       ),
     });
-
-    if (error) {
-      console.error("Resend contact email failed:", error.message);
-      return NextResponse.json(
-        {
-          error:
-            "No se pudo enviar el mensaje. Inténtalo nuevamente más tarde.",
-        },
-        { status: 502 },
-      );
-    }
-
     return NextResponse.json({ success: true, id: data?.id });
   } catch (error) {
+    const status = error instanceof ResendConfigurationError ? 503 : 502;
     console.error(
       "Contact email request failed:",
       error instanceof Error ? error.message : "Unknown error",
     );
     return NextResponse.json(
       {
-        error: "No se pudo enviar el mensaje. Inténtalo nuevamente más tarde.",
+        error:
+          error instanceof Error
+            ? `No se pudo enviar el mensaje: ${error.message}`
+            : "No se pudo enviar el mensaje. Inténtalo nuevamente más tarde.",
       },
-      { status: 500 },
+      { status },
     );
   }
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/core/supabase";
+import { createServerSupabaseClient } from "@/lib/core/supabase-server";
 import type { NextRequest } from "next/server";
 
 // Tipamos el comentario si tienes una interfaz (opcional pero recomendado)
@@ -11,17 +11,18 @@ interface Comentario {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = createClient();
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   let comentario: Comentario;
   let uid: string;
-  let user_id: string;
 
   try {
     const body = await request.json();
     comentario = body.comentario;
     uid = body.uid;
-    user_id = body.uuid;
     if (typeof comentario !== "object" || typeof comentario.star !== "number") {
       throw new Error("Payload de comentario inválido");
     }
@@ -32,9 +33,9 @@ export async function POST(request: NextRequest) {
     );
   }
   const { data: tienda, error } = await supabase
-    .from("comentTienda")
-    .insert({ ...comentario, UIStore: uid, user_id })
-    .select("star")
+    .from("store_comments")
+    .insert({ comment: comentario.cmt ?? null, star: comentario.star, store_id: uid, user_id: user?.id ?? null })
+    .select("id")
     .single();
 
   if (error) {

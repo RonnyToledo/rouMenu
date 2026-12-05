@@ -1,6 +1,9 @@
 // lib/getStoreComments.ts
-// Fetch server-side de comentarios con join a user
 import { supabase } from "../core/supabase";
+import {
+  getPublicProfile,
+  loadPublicProfiles,
+} from "./publicProfiles";
 
 export interface StoreComment {
   id: number;
@@ -17,20 +20,10 @@ export async function getStoreComments(
   storeUUID: string,
 ): Promise<StoreComment[]> {
   const { data, error } = await supabase
-    .from("comentTienda")
-    .select(
-      ` id,
-      cmt,
-      star,
-      created_at,
-      user:user_id (
-        id,
-        name,
-        image
-      )`,
-    )
-    .eq("UIStore", storeUUID)
-    .gt("star", 0) // solo comentarios con rating
+    .from("store_comments")
+    .select("id,comment,rating,created_at,user_id")
+    .eq("store_id", storeUUID)
+    .gt("rating", 0) // solo comentarios con rating
     .order("created_at", { ascending: false })
     .limit(10);
   if (error) {
@@ -38,5 +31,14 @@ export async function getStoreComments(
     return [];
   }
   if (!data) return [];
-  return data as unknown as StoreComment[];
+  const profiles = await loadPublicProfiles(
+    data.map((comment) => comment.user_id),
+  );
+  return data.map((comment) => ({
+    id: comment.id,
+    cmt: comment.comment,
+    star: comment.rating,
+    created_at: comment.created_at,
+    user: getPublicProfile(comment.user_id, profiles),
+  })) as StoreComment[];
 }

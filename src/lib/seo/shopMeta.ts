@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import { supabase } from "@/lib/core/supabase";
 import { logoApp } from "../core/image";
 import { SITE_URL } from "./siteMeta";
+import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
 
 function trimToLength(s: string, max = 155) {
   if (!s) return "";
@@ -53,16 +54,20 @@ export async function buildShopMetadata(
   }
 
   try {
-    const { data: site, error } = await supabase
-      .from("Sitios")
-      .select("name,parrrafo,urlPoster,tipo")
+    const { data: siteRaw, error } = await supabase
+      .from("public_stores")
+      .select("UUID,name,sitioweb,parrrafo,urlPoster,tipo,verified")
       .eq("sitioweb", shop)
       .single();
 
     if (error) throw error;
+    const site = siteRaw
+      ? normalizePublicStoreListItem(siteRaw as Record<string, unknown>)
+      : null;
 
     const name = (site?.name ?? shop).trim();
-    const summary = (site?.parrrafo ?? "").trim();
+    const summary =
+      typeof siteRaw?.parrrafo === "string" ? siteRaw.parrrafo.trim() : "";
     const image = site?.urlPoster ?? fallbackImage;
 
     const isProper = opts?.forceProperName ?? looksLikeProperName(name);
@@ -141,6 +146,7 @@ export async function buildShopMetadata(
     return {
       title: `${siteName} — Error`,
       description: "No se pudieron cargar los metadatos del sitio.",
+      robots: { index: false, follow: false },
     };
   }
 }

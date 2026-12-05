@@ -1,6 +1,7 @@
 // src/lib/supabase.ts
 import { SupabaseClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
+import { monitoringFetch } from "@/lib/monitoring/capture";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -22,7 +23,9 @@ declare global {
  * Cliente de Supabase para el browser con manejo correcto de cookies
  */
 function createClient(): SupabaseClient {
-  return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { fetch: monitoringFetch() },
+  });
 }
 
 /**

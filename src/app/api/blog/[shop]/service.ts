@@ -43,7 +43,7 @@ export const BlogService = {
       count,
     } = await supabase
       .from("blogs")
-      .select("*, Sitios(name, tipo, Editor)", { count: "exact" })
+      .select("*, stores(name, category_type, editor_id)", { count: "exact" })
       .eq("ui_store", siteUUID)
       .order("created_at", { ascending: false })
       .range(from, to);

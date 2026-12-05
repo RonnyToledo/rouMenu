@@ -42,7 +42,7 @@ export default function CartDock({
             <p className="text-[10px] text-muted-foreground">
               {currentStep === 1
                 ? `${totalItems} producto${totalItems === 1 ? "" : "s"}`
-                : "Total a pagar"}
+                : "Total del pedido"}
             </p>
             <p className="text-sm font-bold text-foreground">
               ${formatAmount(stepTotal)}{" "}
@@ -55,7 +55,7 @@ export default function CartDock({
           {currentStep === 1 ? (
             <Button
               onClick={onContinue}
-              className="h-11 rounded-full font-semibold gap-1.5 px-5 active:scale-[0.98] transition-all shrink-0"
+              className="h-11 rounded-full font-semibold gap-1.5 px-5 active:scale-[0.98] transition shrink-0"
             >
               Continuar
               <ArrowRight className="h-4 w-4" />
@@ -65,7 +65,7 @@ export default function CartDock({
               onClick={onSubmitOrder}
               disabled={downloading || !ordersAvailable}
               title={!ordersAvailable ? "La tienda está cerrada" : undefined}
-              className="h-11 rounded-full font-semibold gap-1.5 px-5 active:scale-[0.98] transition-all shrink-0"
+              className="h-11 rounded-full font-semibold gap-1.5 px-5 active:scale-[0.98] transition shrink-0"
             >
               {downloading ? (
                 <>
@@ -77,7 +77,7 @@ export default function CartDock({
               ) : !ordersAvailable ? (
                 "Tienda cerrada"
               ) : (
-                "Confirmar"
+                "Enviar pedido"
               )}
             </Button>
           )}

@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { MyContext } from "@/context/MyContext";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Categoria } from "@/types/InitialStatus";
+import { Category } from "@/types/InitialStatus";
 import { usePathname } from "next/navigation";
 import { BannerApp } from "@/lib/core/image";
 import { getCategoriesWithProducts } from "@/lib/catalog/categorySelectors";
@@ -14,7 +14,7 @@ export default function AllCategoryShowcase() {
   const pathname = usePathname();
 
   const categories = getCategoriesWithProducts(
-    store?.categorias || [],
+    store?.categories || [],
     store?.products || [],
     store?.isPremiumMember,
   );
@@ -31,9 +31,9 @@ export default function AllCategoryShowcase() {
       </header>
 
       <div className="grid gap-3">
-        {categories.map((obj: Categoria) => {
+        {categories.map((obj: Category) => {
           const count = store.products.filter(
-            (prod) => prod.caja === obj.id,
+            (prod) => prod.category_id === obj.id,
           ).length;
 
           return (
@@ -43,7 +43,7 @@ export default function AllCategoryShowcase() {
               className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-colors hover:bg-accent/40"
             >
               <Image
-                src={obj?.image || store?.urlPoster || BannerApp}
+                src={obj?.image_url || store?.poster_url || BannerApp}
                 alt={obj?.name || "Tienda"}
                 width={300}
                 height={300}

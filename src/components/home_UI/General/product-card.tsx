@@ -9,21 +9,14 @@ import {
   Truck,
 } from "lucide-react";
 import {
-  COMPARE_CURRENCY,
   formatPrice,
+  hasSinglePriceCurrency,
   offerHref,
   parseEnvios,
   proximityLabel,
 } from "@/services/format-fuse";
 import type { ProductOffer } from "@/types/fuse-product";
 import AppImage from "@/components/ui/AppImage";
-
-/** Precio a mostrar: convertido a la moneda de comparación si se pudo, si no el original. */
-function displayPrice(o: ProductOffer, group = false) {
-  const cmp = group ? (o.group_min_price ?? o.price_cmp) : o.price_cmp;
-  if (cmp != null) return { value: cmp, currency: COMPARE_CURRENCY };
-  return { value: o.price, currency: o.currency };
-}
 
 export function AvailabilityBadge({ available }: { available: boolean }) {
   return (
@@ -85,8 +78,8 @@ export function ProductGroupCard({
   offer: ProductOffer;
   href: string;
 }) {
-  const price = displayPrice(o, true);
   const prox = proximityLabel(o.proximity);
+  const multiStore = o.store_count > 1;
   return (
     <Link
       href={href}
@@ -111,8 +104,7 @@ export function ProductGroupCard({
         </p>
         <div className="flex items-center justify-between">
           <strong className="text-slate-950">
-            {o.store_count > 1 && price.value != null ? "Desde " : ""}
-            {formatPrice(price.value, price.currency)}
+            {multiStore ? "Ver precios" : formatPrice(o.price, o.currency)}
           </strong>
           {prox && <span className="text-xs text-slate-500">{prox}</span>}
         </div>
@@ -138,19 +130,22 @@ export function ProductGroupCard({
 export function ProductGroupCompactCard({
   offer: o,
   href,
+  showStoreName = true,
+  caption,
 }: {
   offer: ProductOffer;
   href: string;
+  showStoreName?: boolean;
+  caption?: string;
 }) {
-  const price = displayPrice(o, true);
   const multi = o.store_count > 1;
 
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:shadow-md"
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
     >
-      <div className="h-32 overflow-hidden">
+      <div className="h-40 overflow-hidden sm:h-44 lg:h-48">
         <Thumb
           src={o.variant_image}
           alt={o.title}
@@ -163,14 +158,18 @@ export function ProductGroupCompactCard({
         </h3>
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[11px] text-slate-500">
-            {multi ? `En ${o.store_count} negocios` : o.store_name}
+            {caption ??
+              (showStoreName
+                ? multi
+                  ? `En ${o.store_count} negocios`
+                  : o.store_name
+                : "Opciones disponibles en RouMenu")}
           </p>
           <Rating o={o} />
         </div>
         <div className="mt-auto flex items-center justify-between pt-2">
           <strong className="text-sm text-slate-950">
-            {multi && price.value != null ? "Desde " : ""}
-            {formatPrice(price.value, price.currency)}
+            {multi ? "Ver precios" : formatPrice(o.price, o.currency)}
           </strong>
           {o.domicilio && (
             <Truck
@@ -195,7 +194,6 @@ export function ProductGroupRow({
   offer: ProductOffer;
   href: string;
 }) {
-  const price = displayPrice(o, true);
   return (
     <Link
       href={href}
@@ -215,7 +213,9 @@ export function ProductGroupRow({
         </p>
       </div>
       <strong className="shrink-0 text-sm text-slate-950">
-        {formatPrice(price.value, price.currency)}
+        {o.store_count > 1
+          ? "Ver precios"
+          : formatPrice(o.price, o.currency)}
       </strong>
     </Link>
   );
@@ -244,7 +244,7 @@ function Delivery({ o }: { o: ProductOffer }) {
 
   return (
     <details className="relative z-10 text-xs text-slate-500">
-      <summary className="cursor-pointer select-none">
+      <summary className="inline-flex min-h-11 cursor-pointer select-none items-center py-2">
         {desde != null
           ? `Domicilio desde ${formatPrice(desde, o.currency)}`
           : "Domicilio a convenir"}
@@ -276,15 +276,7 @@ export function OfferCard({
   isBestPrice?: boolean;
   isNearest?: boolean;
 }) {
-  const price = displayPrice(o);
   const prox = proximityLabel(o.proximity);
-  const ownPrice =
-    o.price != null &&
-    o.price_cmp != null &&
-    o.currency &&
-    o.currency.toUpperCase() !== COMPARE_CURRENCY.toUpperCase()
-      ? formatPrice(o.price, o.currency)
-      : null;
   const hasDiscount =
     o.old_price != null && o.price != null && o.old_price > o.price;
 
@@ -353,15 +345,12 @@ export function OfferCard({
       <div className="flex flex-col items-start justify-between gap-2 sm:items-end">
         <div className="sm:text-right">
           <strong className="text-lg text-slate-950">
-            {formatPrice(price.value, price.currency)}
+            {formatPrice(o.price, o.currency)}
           </strong>
           {hasDiscount && (
             <p className="text-xs text-slate-400 line-through">
               {formatPrice(o.old_price, o.currency)}
             </p>
-          )}
-          {ownPrice && (
-            <p className="text-xs text-slate-500">En el negocio: {ownPrice}</p>
           )}
         </div>
         <Link
@@ -378,11 +367,14 @@ export function OfferCard({
 
 export function OfferList({ offers }: { offers: ProductOffer[] }) {
   const available = offers.filter((o) => o.available);
-
-  const priced = available.filter((o) => o.price_cmp != null);
-  const bestPrice = priced.length
-    ? Math.min(...priced.map((o) => o.price_cmp as number))
-    : null;
+  const priced = available.filter(
+    (offer): offer is ProductOffer & { price: number } =>
+      offer.price != null,
+  );
+  const bestPrice =
+    hasSinglePriceCurrency(available) && priced.length
+      ? Math.min(...priced.map((offer) => offer.price))
+      : null;
 
   const withProx = available.filter((o) => o.proximity != null);
   const nearest = withProx.length
@@ -401,7 +393,7 @@ export function OfferList({ offers }: { offers: ProductOffer[] }) {
           key={`${o.product_id}-${o.variant_id ?? "base"}`}
           offer={o}
           isBestPrice={
-            bestPrice != null && o.available && o.price_cmp === bestPrice
+            bestPrice != null && o.available && o.price === bestPrice
           }
           isNearest={
             nearest?.product_id === o.product_id &&

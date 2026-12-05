@@ -45,7 +45,6 @@ export type SearchFilters = {
   nearMunicipio?: string;
   domicilio?: boolean;
   includeSoldOut?: boolean;
-  currency?: string;
   minSim?: number;
 };
 

@@ -33,7 +33,7 @@ export type MapPoint = {
   /** Pares etiqueta/valor extra que se muestran en el tooltip */
   datos?: {
     name: string;
-    visitas: number;
+    visitas?: number;
     municipio: string;
     tipo: string;
     urlPoster: string;

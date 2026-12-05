@@ -21,7 +21,7 @@ export function ShareOption({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-16 shrink-0 flex-col items-center gap-2 text-center",
+        "flex w-18 shrink-0 flex-col items-center gap-2 text-center transition-transform active:scale-95",
         className,
       )}
     >
@@ -33,7 +33,7 @@ export function ShareOption({
         {icon}
       </span>
 
-      <span className="w-full text-[10px] leading-3 text-muted-foreground">
+      <span className="w-full text-[11px] leading-4 text-muted-foreground">
         {label}
       </span>
     </button>

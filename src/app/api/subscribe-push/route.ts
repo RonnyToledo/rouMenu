@@ -10,7 +10,11 @@
  */
 
 import { createClient } from "@/lib/core/supabase";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
+import {
+  isSameOriginRequest,
+  isValidPushEndpoint,
+} from "@/lib/push/validation";
 import { NextRequest, NextResponse } from "next/server";
 
 interface PushSubscriptionBody {
@@ -21,22 +25,45 @@ interface PushSubscriptionBody {
   };
 }
 
-// Cliente admin con service_role para writes sin RLS
-// (solo se instancia una vez en module scope)
-const supabaseAdmin = createAdminClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
+function isPushSubscriptionBody(value: unknown): value is PushSubscriptionBody {
+  if (typeof value !== "object" || value === null || !("keys" in value)) {
+    return false;
+  }
+  const keys = value.keys;
+  return (
+    "endpoint" in value &&
+    typeof value.endpoint === "string" &&
+    typeof keys === "object" &&
+    keys !== null &&
+    "p256dh" in keys &&
+    typeof keys.p256dh === "string" &&
+    "auth" in keys &&
+    typeof keys.auth === "string"
+  );
+}
 
 export async function POST(request: NextRequest) {
-  try {
-    const subscription: PushSubscriptionBody = await request.json();
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
 
-    // Validación
+  try {
+    const body: unknown = await request.json();
+    if (!isPushSubscriptionBody(body)) {
+      return NextResponse.json(
+        { error: "Suscripción inválida — faltan endpoint o keys" },
+        { status: 400 },
+      );
+    }
+
+    const subscription = body;
+
     if (
-      !subscription.endpoint ||
-      !subscription.keys?.p256dh ||
-      !subscription.keys?.auth
+      !isValidPushEndpoint(subscription.endpoint) ||
+      typeof subscription.keys.p256dh !== "string" ||
+      typeof subscription.keys.auth !== "string" ||
+      subscription.keys.p256dh.length > 256 ||
+      subscription.keys.auth.length > 256
     ) {
       return NextResponse.json(
         { error: "Suscripción inválida — faltan endpoint o keys" },
@@ -44,7 +71,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const shopKey = request.headers.get("x-shop-key") ?? null;
+    const rawShopKey = request.headers.get("x-shop-key");
+    const shopKey = rawShopKey?.trim() || null;
+    if (
+      shopKey &&
+      (shopKey.length > 180 || /[/?#]/.test(shopKey))
+    ) {
+      return NextResponse.json({ error: "Invalid shop key" }, { status: 400 });
+    }
 
     // Intentar obtener el usuario autenticado (puede no existir)
     const supabase = createClient();
@@ -61,6 +95,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Guardar con admin client (bypasea RLS, funciona para ambos casos)
+    const supabaseAdmin = getSupabaseAdminClient();
     const { error } = await supabaseAdmin.from("push_subscriptions").upsert(
       {
         // Identificadores — al menos uno estará presente
@@ -68,6 +103,7 @@ export async function POST(request: NextRequest) {
         shop_key: shopKey,
 
         // Datos de la suscripción Web Push
+        subscription,
         endpoint: subscription.endpoint,
         p256dh: subscription.keys.p256dh,
         auth: subscription.keys.auth,

@@ -1,186 +1,349 @@
 "use client";
-import React, { useCallback, useContext, useMemo, memo } from "react";
-import { Badge } from "@/components/ui/badge";
-import { TbShoppingCartPlus, TbShoppingCartMinus } from "react-icons/tb";
-import { motion, AnimatePresence } from "framer-motion";
+import React, {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  AnimatePresence,
+  motion,
+  useAnimationControls,
+  useReducedMotion,
+} from "framer-motion";
+import { Minus, Plus, Trash2 } from "lucide-react";
+import { TbShoppingCartPlus } from "react-icons/tb";
 import { MyContext } from "@/context/MyContext";
 import { Product } from "@/types/InitialStatus";
-import { FaRegTrashCan } from "react-icons/fa6";
-import { ScrollTo } from "@/functions/ScrollTo";
 import { cartKey } from "@/reducer/reducerGeneral";
 import { repriceVariantForQuantity } from "@/lib/cart/discountUtils";
 import { cn } from "@/lib/utils";
-// Variantes de animación fuera del componente (se crean solo una vez)
-const slideVariants = {
-  initial: { opacity: 0, width: 0 },
-  animate: { opacity: 1, width: "100%" },
-  exit: { opacity: 0, width: 0 },
+
+/* ─── Medidas y tiempos ──────────────────────────────────────── */
+
+const SIZE = 36; // px: alto de la pastilla y ancho en reposo (size-9)
+const EXPANDED_W = 100; // px: [−] 36 · cantidad 28 · [+] 36
+const COLLAPSE_MS = 2600; // inactividad antes de volver al modo compacto
+
+const SPRING = {
+  type: "spring",
+  stiffness: 520,
+  damping: 34,
+  mass: 0.7,
+} as const;
+
+// Entrada/salida rápida de cada "estado" interno de la pastilla
+const swap = {
+  initial: { opacity: 0, scale: 0.6 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.6 },
 };
 
-const iconVariants = {
-  trash: {
-    initial: { opacity: 0, scale: 0.8, rotate: -45 },
-    animate: { opacity: 1, scale: 1, rotate: 0 },
-    exit: { opacity: 0, scale: 0.8, rotate: 45 },
-  },
-  minus: {
-    initial: { opacity: 0, scale: 0.8, y: -8 },
-    animate: { opacity: 1, scale: 1, y: 0 },
-    exit: { opacity: 0, scale: 0.8, y: 8 },
-  },
+const iconSwap = {
+  initial: { opacity: 0, scale: 0.6, rotate: -30 },
+  animate: { opacity: 1, scale: 1, rotate: 0 },
+  exit: { opacity: 0, scale: 0.6, rotate: 30 },
 };
 
-const transition = { duration: 0.4 };
+function haptic(ms: number) {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    navigator.vibrate(ms);
+  }
+}
+
+/* ─── Contador con "roll" vertical ───────────────────────────── */
+
+const roll = {
+  enter: (d: number) => ({ y: d * 14, opacity: 0 }),
+  center: { y: 0, opacity: 1 },
+  exit: (d: number) => ({ y: d * -14, opacity: 0 }),
+};
+
+function Counter({ value, direction }: { value: number; direction: 1 | -1 }) {
+  return (
+    <span
+      aria-live="polite"
+      aria-atomic="true"
+      className="relative grid h-9 w-7 place-items-center overflow-hidden text-sm font-semibold tabular-nums"
+    >
+      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+        <motion.span
+          key={value}
+          custom={direction}
+          variants={roll}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/* ─── Componente principal ───────────────────────────────────── */
 
 interface ButtonOfCartProps {
   product: Product;
   variant?: "outline" | "default";
 }
 
+/**
+ * Una sola pastilla que cambia de forma según el carrito:
+ *  - idle      → botón circular con "añadir"
+ *  - expanded  → stepper [− n +] (aparece al añadir o al tocar el contador)
+ *  - compact   → círculo con la cantidad (el stepper se pliega solo tras
+ *                un rato sin tocarlo, para no tapar el precio)
+ */
 export const ButtonOfCart = memo(function ButtonOfCart({
   product,
   variant = "default",
 }: ButtonOfCartProps) {
   const { store, dispatchStore } = useContext(MyContext);
+  const reduceMotion = useReducedMotion();
+  const shake = useAnimationControls();
 
-  // Buscar la cantidad real de este producto+variante en el store
+  const [open, setOpen] = useState(false);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [pulse, setPulse] = useState(0);
+  const collapseTimer = useRef<number | null>(null);
+
+  // Cantidad real de este producto+variante en el carrito
   const productInStore = useMemo(() => {
     const key = cartKey(product);
     return store.products.find((p) => cartKey(p) === key);
   }, [store.products, product]);
 
-  const productCant = productInStore?.selected_variant?.Cant ?? 0;
-  const productStock = product.selected_variant?.stock ?? 0;
+  const count = productInStore?.selected_variant?.Cant ?? 0;
+  const stock = product.selected_variant?.stock ?? 0;
   const currencyDisabled = !!product.selected_variant?.currencyDisabled;
+  const atLimit = !!store.stock_enabled && count >= stock;
+  const isLast = count === 1;
 
-  const slideOpen = productCant > 0;
+  const mode: "idle" | "compact" | "expanded" =
+    count === 0 ? "idle" : open ? "expanded" : "compact";
 
-  const isDisabled = useMemo(
-    () => (store.stocks && productCant >= productStock) || currencyDisabled,
-    [store.stocks, productCant, productStock, currencyDisabled],
+  /* ── Auto-plegado ── */
+  const keepOpen = useCallback(() => {
+    setOpen(true);
+    if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
+    collapseTimer.current = window.setTimeout(
+      () => setOpen(false),
+      COLLAPSE_MS,
+    );
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (collapseTimer.current) window.clearTimeout(collapseTimer.current);
+    },
+    [],
   );
 
-  const isLastItem = productCant === 1;
+  /* ── Carrito ── */
+  const commit = useCallback(
+    (next: number) => {
+      dispatchStore({
+        type: "AddCart",
+        payload: JSON.stringify({
+          ...product,
+          selected_variant: repriceVariantForQuantity(
+            product.selected_variant,
+            next,
+          ),
+        }),
+      });
+    },
+    [dispatchStore, product],
+  );
+
+  // Tope de stock: sacudida corta + vibración en vez de un botón muerto
+  const blocked = useCallback(() => {
+    haptic(30);
+    if (!reduceMotion) {
+      shake.start({
+        x: [0, -3, 3, -2, 2, 0],
+        transition: { duration: 0.28 },
+      });
+    }
+  }, [shake, reduceMotion]);
 
   const handleIncrement = useCallback(() => {
     if (currencyDisabled) return;
-    ScrollTo(product.productId, 120);
-    dispatchStore({
-      type: "AddCart",
-      payload: JSON.stringify({
-        ...product,
-        selected_variant: repriceVariantForQuantity(
-          product.selected_variant,
-          productCant + 1,
-        ),
-      }),
-    });
-  }, [dispatchStore, product, productCant, currencyDisabled]);
+    if (atLimit) {
+      blocked();
+      return;
+    }
+    setDirection(1);
+    setPulse((p) => p + 1);
+    haptic(8);
+    commit(count + 1);
+    keepOpen();
+  }, [currencyDisabled, atLimit, blocked, commit, count, keepOpen]);
 
   const handleDecrement = useCallback(() => {
-    const newCant = productCant - 1;
-    dispatchStore({
-      type: "AddCart",
-      payload: JSON.stringify({
-        ...product,
-        selected_variant: repriceVariantForQuantity(
-          product.selected_variant,
-          newCant,
-        ),
-      }),
-    });
-  }, [dispatchStore, product, productCant]);
+    if (count === 0) return;
+    setDirection(-1);
+    haptic(8);
+    commit(Math.max(0, count - 1));
+    keepOpen();
+  }, [commit, count, keepOpen]);
 
-  const containerClasses = useMemo(
-    () =>
-      `absolute flex items-center justify-end rounded-full right-2 overflow-hidden z-1 ${
-        variant === "default" ? "bg-primary" : ""
-      }`,
-    [variant],
-  );
+  /* ── Estilos ── */
+  const tone =
+    variant === "outline"
+      ? "border border-border bg-background text-foreground"
+      : "bg-primary text-primary-foreground";
+  const press =
+    variant === "outline"
+      ? "hover:bg-foreground/5 active:bg-foreground/10"
+      : "hover:bg-white/10 active:bg-white/20";
+
+  const spring = reduceMotion ? { duration: 0 } : SPRING;
 
   return (
-    <motion.div className={containerClasses} transition={transition}>
-      <AnimatePresence>
-        {slideOpen && (
-          <motion.div
-            className="flex items-center rounded-l-full"
-            variants={slideVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={transition}
-          >
-            <button
-              type="button"
-              className={cn(
-                "size-7 rounded-full flex items-center justify-center shrink-0",
-                "bg-primary text-white transition-colors duration-200",
-                "hover:bg-primary/90",
-              )}
-              onClick={handleDecrement}
-              disabled={productCant === 0}
-              aria-label={
-                isLastItem ? "Eliminar del carrito" : "Reducir cantidad"
-              }
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {isLastItem ? (
-                  <motion.span
-                    key="trash"
-                    variants={iconVariants.trash}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    className="inline-flex"
-                  >
-                    <FaRegTrashCan aria-hidden="true" className="size-4" />
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="minus"
-                    variants={iconVariants.minus}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    className="inline-flex"
-                  >
-                    <TbShoppingCartMinus
-                      className="size-4"
-                      aria-hidden="true"
-                    />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </button>
-            <div className="flex items-center justify-center bg-primary">
-              <Badge
-                className="bg-primary p-1"
-                aria-label={`Cantidad: ${productCant}`}
-              >
-                {productCant}
-              </Badge>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <button
-        type="button"
-        disabled={isDisabled}
+    <motion.div animate={shake} className="relative ml-auto size-9 shrink-0">
+      {/* Aro que "late" al añadir */}
+      {pulse > 0 && !reduceMotion && (
+        <motion.span
+          key={pulse}
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-full",
+            variant === "outline" ? "bg-foreground" : "bg-primary",
+          )}
+          initial={{ scale: 1, opacity: 0.35 }}
+          animate={{ scale: 1.7, opacity: 0 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+        />
+      )}
+
+      <motion.div
+        initial={false}
+        animate={{ width: mode === "expanded" ? EXPANDED_W : SIZE }}
+        transition={spring}
         className={cn(
-          "size-7 rounded-full flex items-center justify-center shrink-0",
-          "bg-primary text-white transition-colors duration-200",
-          "hover:bg-primary/90",
+          "absolute right-0 top-0 z-10 h-9 overflow-hidden rounded-full shadow-xs",
+          tone,
+          currencyDisabled && "opacity-40",
         )}
-        onClick={handleIncrement}
-        aria-label="Añadir al carrito"
       >
-        {!slideOpen && productCant > 0 ? (
-          productCant
-        ) : (
-          <TbShoppingCartPlus className="size-4" aria-hidden="true" />
-        )}
-      </button>
+        <AnimatePresence initial={false}>
+          {/* ── Reposo: añadir ── */}
+          {mode === "idle" && (
+            <motion.button
+              key="idle"
+              type="button"
+              {...swap}
+              transition={{ duration: 0.14 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+              onClick={handleIncrement}
+              disabled={currencyDisabled}
+              aria-label="Añadir al carrito"
+              className={cn(
+                "absolute inset-0 grid place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                press,
+                atLimit && "opacity-50",
+              )}
+            >
+              <TbShoppingCartPlus className="size-4" aria-hidden="true" />
+            </motion.button>
+          )}
+
+          {/* ── Compacto: solo la cantidad ── */}
+          {mode === "compact" && (
+            <motion.button
+              key="compact"
+              type="button"
+              {...swap}
+              transition={{ duration: 0.14 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+              onClick={keepOpen}
+              aria-label={`${count} en el carrito, toca para editar`}
+              className={cn(
+                "absolute inset-0 grid place-items-center rounded-full text-sm font-semibold tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                press,
+              )}
+            >
+              {count}
+            </motion.button>
+          )}
+
+          {/* ── Expandido: stepper ── */}
+          {mode === "expanded" && (
+            <motion.div
+              key="stepper"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="absolute right-0 top-0 flex h-9 items-center"
+              style={{ width: EXPANDED_W }}
+            >
+              <motion.button
+                type="button"
+                whileTap={reduceMotion ? undefined : { scale: 0.88 }}
+                onClick={handleDecrement}
+                aria-label={
+                  isLast ? "Eliminar del carrito" : "Reducir cantidad"
+                }
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  press,
+                )}
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {isLast ? (
+                    <motion.span
+                      key="trash"
+                      {...iconSwap}
+                      transition={{ duration: 0.12 }}
+                      className="inline-flex"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="minus"
+                      {...iconSwap}
+                      transition={{ duration: 0.12 }}
+                      className="inline-flex"
+                    >
+                      <Minus
+                        className="size-4"
+                        strokeWidth={2.4}
+                        aria-hidden="true"
+                      />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
+
+              <Counter value={count} direction={direction} />
+
+              <motion.button
+                type="button"
+                whileTap={reduceMotion ? undefined : { scale: 0.88 }}
+                onClick={handleIncrement}
+                aria-label="Aumentar cantidad"
+                aria-disabled={atLimit || undefined}
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-full outline-none transition-[background-color,opacity] focus-visible:ring-2 focus-visible:ring-ring",
+                  press,
+                  atLimit && "opacity-40",
+                )}
+              >
+                <Plus className="size-4" strokeWidth={2.4} aria-hidden="true" />
+              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
     </motion.div>
   );
 });

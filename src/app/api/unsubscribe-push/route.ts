@@ -3,43 +3,62 @@
  * Elimina la suscripción de Web Push del usuario
  */
 
-import { createClient } from "@/lib/core/supabase";
-import { NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
+import {
+  isSameOriginRequest,
+  isValidPushEndpoint,
+} from "@/lib/push/validation";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { error: "Invalid request origin" },
+      { status: 403 },
+    );
+  }
+
   try {
-    const supabase = createClient();
-
-    // Obtener usuario actual
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+    const body: unknown = await request.json();
+    const endpoint =
+      typeof body === "object" &&
+      body !== null &&
+      "endpoint" in body &&
+      typeof body.endpoint === "string"
+        ? body.endpoint
+        : "";
+    if (!isValidPushEndpoint(endpoint)) {
+      return NextResponse.json({ error: "Invalid endpoint" }, { status: 400 });
     }
 
-    // Eliminar suscripción
-    const { error } = await supabase
+    const supabase = getSupabaseAdminClient();
+    const { error: subscriptionError } = await supabase
       .from("push_subscriptions")
       .delete()
-      .eq("user_id", user.id);
+      .eq("endpoint", endpoint);
 
-    if (error) {
-      console.error("Error eliminando suscripción:", error);
+    if (subscriptionError) {
+      console.error("Error eliminando suscripción:", subscriptionError);
       return NextResponse.json(
         { error: "Error eliminando suscripción" },
         { status: 500 },
       );
     }
 
-    console.info(`✓ Suscripción eliminada para usuario: ${user.id}`);
+    const { error: reminderError } = await supabase
+      .from("cart_push_reminders")
+      .delete()
+      .eq("endpoint", endpoint);
 
-    return NextResponse.json(
-      { success: true, message: "Desuscrito de Web Push" },
-      { status: 200 },
-    );
+    if (reminderError) {
+      console.error("Error cancelando recordatorios:", reminderError);
+      return NextResponse.json(
+        { error: "Error cancelando recordatorios" },
+        { status: 503 },
+      );
+    }
+
+    return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
     console.error("Error en unsubscribe-push:", error);
     return NextResponse.json(

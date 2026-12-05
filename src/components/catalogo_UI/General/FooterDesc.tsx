@@ -18,10 +18,10 @@ export default function Footer() {
   const pathname = usePathname();
 
   const ruta = useMemo(() => {
-    if (!store?.sitioweb) return prevRuta;
-    const startRuta = `/t/${store?.sitioweb}`;
+    if (!store?.slug) return prevRuta;
+    const startRuta = `/t/${store?.slug}`;
     return prevRuta.map((obj) => ({ ...obj, url: startRuta.concat(obj.url) }));
-  }, [store?.sitioweb]);
+  }, [store?.slug]);
 
   return (
     <div>
@@ -30,7 +30,7 @@ export default function Footer() {
           {store?.name}
         </h3>
         <p className="text-xs text-white/80 mt-1.5 line-clamp-4 leading-relaxed">
-          {store?.parrrafo || "..."}
+          {store?.description || "..."}
         </p>
       </div>
 
@@ -49,6 +49,28 @@ export default function Footer() {
               {obj.name}
             </Link>
           ))}
+
+        <div className="mt-3 text-white/70 text-[10px] uppercase tracking-widest font-semibold">
+          Legal
+        </div>
+        <ul className="mt-1 space-y-1.5 text-xs text-white/80">
+          <li>
+            <Link
+              href="/terminos"
+              className="hover:text-white transition-colors"
+            >
+              Términos y condiciones
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/privacidad"
+              className="hover:text-white transition-colors"
+            >
+              Política de privacidad
+            </Link>
+          </li>
+        </ul>
       </div>
 
       <Separator className="my-3 bg-white/20" />

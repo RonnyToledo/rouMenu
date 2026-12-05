@@ -7,12 +7,11 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { BannerApp } from "@/lib/core/image";
+import { BannerApp, logoApp } from "@/lib/core/image";
 import ExpandableText from "../../Specific/truncateText";
 import { MyContext } from "@/context/MyContext";
-import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, Star } from "lucide-react";
 import AppImage from "@/components/ui/AppImage";
-import { FaStarHalf, FaStar, FaRegStar } from "react-icons/fa";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 const AUTOPLAY_MS = 4500;
@@ -67,62 +66,64 @@ function useCarousel(count: number) {
   return { index, goTo, next, prev, setPaused, onTouchStart, onTouchEnd };
 }
 
-/* ─── Slide: info de la tienda (el único por ahora) ─────────── */
+/* ─── Slide: banner de la tienda con info superpuesta ───────── */
 
-function StoreSlide({
-  image,
-  name,
-  subtitle,
-  expand,
-  tag,
-}: {
-  image: string;
-  name: string;
-  subtitle?: string;
-  expand: boolean;
-  tag?: string;
-}) {
+function StoreSlide({ image }: { image: string }) {
+  const { store } = useContext(MyContext);
+  const total = store.comentarios?.total ?? 0;
+  const promedio = store.comentarios?.promedio ?? 0;
+  const location = [store.municipality, store.region?.region_name]
+    .filter(Boolean)
+    .join(", ");
+
   return (
-    <div className="relative w-full shrink-0">
-      {/* Imagen */}
-      <div
-        className={`w-full overflow-hidden ${expand ? "aspect-video" : "aspect-square"}`}
-      >
-        <AppImage
-          width={300}
-          height={400}
-          src={image}
-          alt={name}
-          className="object-cover w-full h-full"
-          priority
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
-      </div>
+    // Móvil: h-64 (256px) para que descripción y CTA se vean sin scrollear
+    <div className="relative aspect-square sm:aspect-auto w-full overflow-hidden sm:h-96">
+      <AppImage
+        width={1200}
+        height={600}
+        src={image}
+        alt={`Banner de ${store.name}`}
+        className="h-full w-full object-cover aspect-3/4"
+        priority
+      />
+      <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/5 to-transparent" />
 
-      {/* Badge del tipo de negocio */}
-      {tag && (
-        <span className="absolute left-3 top-3 rounded-sm bg-black/60 px-2 py-1 text-[9px] font-medium uppercase tracking-[0.12em] text-white backdrop-blur-sm">
-          {tag}
-        </span>
-      )}
-
-      {/* Contenido sobre la imagen */}
-      <div className="absolute inset-0 flex flex-col justify-end gap-1 p-5">
-        <h2
-          className={`font-serif leading-tight tracking-tight text-white drop-shadow-sm ${
-            expand ? "text-4xl" : "text-2xl"
-          }`}
-        >
-          {name}
-        </h2>
-        {subtitle && (
-          <ExpandableText
-            text={subtitle}
-            lines={expand ? 4 : 2}
-            className="text-sm text-white/75 max-w-[85%]"
-            buttonClassName="text-white hover:text-white/80"
+      <div className="absolute inset-x-0 bottom-0 flex items-end gap-2.5 p-3 sm:gap-3 sm:p-4">
+        <div className="size-10 shrink-0 overflow-hidden rounded-full border-2 border-white/90 bg-white/10 sm:size-12">
+          <AppImage
+            src={store.poster_url || logoApp}
+            alt={`Logo de ${store.name}`}
+            width={96}
+            height={96}
+            className="h-full w-full object-cover"
           />
-        )}
+        </div>
+
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <h1 className="truncate text-base font-medium leading-tight text-white sm:text-lg">
+              {store.name}
+            </h1>
+            {store.verified ? (
+              <RiVerifiedBadgeFill className="size-4 shrink-0 text-white" />
+            ) : null}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-white/85">
+            <span className="inline-flex items-center gap-1">
+              <Star className="size-3 fill-amber-400/80 text-amber-400/80" />
+              {total > 0
+                ? `${promedio.toFixed(1)} · ${total} reseñas`
+                : "Sin reseñas"}
+            </span>
+            {location && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-3" />
+                {location}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -130,24 +131,34 @@ function StoreSlide({
 
 /* ─── Componente principal ───────────────────────────────────── */
 
-export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
+export default function HeroGlobal() {
   const { store } = useContext(MyContext);
-  // Construye el array de slides — por ahora solo el de la tienda.
+
+  // Por ahora solo el slide de la tienda.
   // En el futuro: [...storeSlide, ...eventos, ...promos]
   const slides: HeroSlide[] = [
     {
       id: "store",
       type: "store",
-      image: store.banner || BannerApp,
+      image: store.banner_url || BannerApp,
       title: "",
-      subtitle: "",
-      tag: "",
     },
   ];
 
   const count = slides.length;
   const { index, goTo, next, prev, setPaused, onTouchStart, onTouchEnd } =
     useCarousel(count);
+
+  const description = store.description ? (
+    <ExpandableText
+      text={store.description.replace(/\s*\n+\s*/g, " ")}
+      lines={2}
+      className="text-[13px] leading-relaxed text-muted-foreground sm:text-sm"
+    />
+  ) : null;
+
+  // Con un solo slide no hace falta carrusel (ni autoplay, ni gestos, ni ARIA de carrusel).
+
   return (
     <section
       className="p-2"
@@ -155,15 +166,14 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
       aria-label="Información de la tienda"
     >
       <div
-        className="relative overflow-hidden rounded-xl border border-border"
+        className="relative overflow-hidden rounded-3xl"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
-        {/* Track */}
         <div
-          className="flex transition-transform duration-500 ease-out"
+          className="flex transition-transform duration-500 ease-out motion-reduce:transition-none"
           style={{ transform: `translateX(-${index * 100}%)` }}
         >
           {slides.map((slide, i) => (
@@ -175,29 +185,21 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
               aria-hidden={i !== index}
               className="w-full shrink-0"
             >
-              {slide.type === "store" && (
-                <StoreSlide
-                  image={slide.image}
-                  name={slide.title}
-                  subtitle={slide.subtitle}
-                  expand={expand}
-                  tag={slide.tag}
-                />
-              )}
+              {slide.type === "store" && <StoreSlide image={slide.image} />}
               {/* slide.type === "event" → <EventSlide ... /> */}
               {/* slide.type === "promo" → <PromoSlide ... /> */}
             </div>
           ))}
         </div>
 
-        {/* Controles de navegación — solo visibles con más de 1 slide */}
+        {/* Controles: solo visibles con más de 1 slide */}
         {count > 1 && (
           <>
             <button
               type="button"
               onClick={prev}
               aria-label="Anterior"
-              className="absolute left-2 top-1/2 hidden -translate-y-1/2 items-center justify-center rounded-full bg-background/70 p-1.5 text-foreground backdrop-blur transition-colors hover:bg-background sm:flex"
+              className="absolute left-2 top-1/2 hidden min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 p-2 text-foreground backdrop-blur transition-colors hover:bg-background sm:flex"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -205,13 +207,13 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
               type="button"
               onClick={next}
               aria-label="Siguiente"
-              className="absolute right-2 top-1/2 hidden -translate-y-1/2 items-center justify-center rounded-full bg-background/70 p-1.5 text-foreground backdrop-blur transition-colors hover:bg-background sm:flex"
+              className="absolute right-2 top-1/2 hidden min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 p-2 text-foreground backdrop-blur transition-colors hover:bg-background sm:flex"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            {/* Dots */}
-            <div className="absolute bottom-3 right-4 flex gap-1.5">
+            {/* Dots arriba a la derecha para no chocar con el texto */}
+            <div className="absolute right-4 top-4 flex gap-1.5">
               {slides.map((slide, i) => (
                 <button
                   key={slide.id}
@@ -219,7 +221,7 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
                   onClick={() => goTo(i)}
                   aria-label={`Ir a la diapositiva ${i + 1}`}
                   aria-current={i === index}
-                  className={`h-1.5 rounded-full transition-all ${
+                  className={`h-1.5 rounded-full transition ${
                     i === index ? "w-5 bg-white" : "w-1.5 bg-white/40"
                   }`}
                 />
@@ -228,66 +230,8 @@ export default function HeroGlobal({ expand = false }: { expand?: boolean }) {
           </>
         )}
       </div>
-      {/* Info de la tienda */}
-      <div className="mt-0 flex flex-col gap-2 rounded-xl p-4 px-3">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex w-fit items-start gap-1  text-sm text-foreground">
-              <div className="flex items-center gap-1">
-                <RatingStars value={store.comentarios.promedio || 0} />
-              </div>
-              <span className="truncate text-xs text-foreground">
-                ({store.comentarios.total || 0} reseñas)
-              </span>
-            </div>
 
-            {(store.municipio || store.region.name) && (
-              <div className="line-clamp-1 flex items-center gap-1.5 border rounded-md p-0.5 border-border text-xs text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate text-foreground text-xs">
-                  {store.municipio}
-                  {store.region.name && store.municipio ? ", " : ""}
-                  {store.region.name}
-                </span>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center justify-start gap-2">
-            <h1 className="font-serif text-2xl leading-[1.05] tracking-tighter  text-foreground">
-              {store.name}
-            </h1>
-            {store.verified ? (
-              <RiVerifiedBadgeFill className="text-primary" />
-            ) : null}
-          </div>
-        </div>
-
-        {store.parrrafo && (
-          <ExpandableText
-            text={store.parrrafo}
-            lines={3}
-            className="text-sm leading-relaxed text-muted-foreground"
-          />
-        )}
-      </div>
+      {description && <div className="px-3 pt-3">{description}</div>}
     </section>
-  );
-}
-function RatingStars({ value }: { value: number }) {
-  return (
-    <>
-      {[1, 2, 3, 4, 5].map((n) =>
-        n <= Math.floor(value) ? (
-          <FaStar
-            key={n}
-            className="h-3.5 w-3.5 fill-slate-400 text-slate-400"
-          />
-        ) : n - value <= 0.5 ? (
-          <FaStarHalf key={n} className="h-3.5 w-3.5 text-slate-400" />
-        ) : (
-          <FaRegStar key={n} className="h-3.5 w-3.5 text-slate-400" />
-        ),
-      )}
-    </>
   );
 }

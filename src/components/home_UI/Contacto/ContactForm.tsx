@@ -207,6 +207,7 @@ export function ContactForm() {
             value={values.subject}
             onChange={(e) => update("subject", e.target.value)}
             placeholder="¿Sobre qué quieres hablar?"
+            inputMode="text"
             className={inputClass(errors.subject)}
           />
         </Field>

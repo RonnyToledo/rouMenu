@@ -4,6 +4,7 @@ import { PageHero, CTASection } from "@/components/home_UI/General/public-site";
 import { supabase } from "@/lib/core/supabase";
 import { notFound } from "next/navigation";
 import {
+  getPlanFeatureDescription,
   getPlanPriceLabel,
   isPlanFeatureEnabled,
 } from "@/components/home_UI/Home/helpers-functions";
@@ -34,14 +35,14 @@ export default async function PlansPage() {
   }
 
   return (
-    <div>
+    <>
       <PageHero
         eyebrow="Para negocios"
         title="Una presencia que crece contigo"
-        description="Explora opciones preparadas para distintas etapas. La información y precios definitivos se configurarán desde la plataforma."
+        description="Compara los precios y herramientas configurados para cada plan. Las funciones disponibles dependen del plan y de la configuración de cada negocio."
       />
       <main className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
-        <div className="mt-10 grid gap-4 ">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const isPro = plan.id === "pro";
 
@@ -59,15 +60,15 @@ export default async function PlansPage() {
                 <div className="flex items-center justify-between">
                   <span
                     className={[
-                      "text-[10px] font-bold tracking-widest",
-                      isPro ? "text-slate-400" : "text-slate-500",
+                      "text-xs font-bold tracking-widest",
+                      isPro ? "text-slate-600" : "text-slate-500",
                     ].join(" ")}
                   >
                     {plan.nombre.toUpperCase()}
                   </span>
 
                   {isPro && (
-                    <span className="rounded-full bg-white/10 px-2 py-1 text-[9px] font-semibold">
+                    <span className="rounded-full bg-white/10 px-2 py-1 text-xs font-semibold">
                       MÁS COMPLETO
                     </span>
                   )}
@@ -85,7 +86,7 @@ export default async function PlansPage() {
                   </span>
 
                   {plan.duracion_dias === 7 && (
-                    <p className="mt-1 text-[9px] text-slate-400">
+                    <p className="mt-1 text-xs text-slate-600">
                       Prueba durante 7 días
                     </p>
                   )}
@@ -94,7 +95,7 @@ export default async function PlansPage() {
                 {/* DESCRIPCIÓN */}
                 <p
                   className={[
-                    "min-h-12 text-[11px] leading-relaxed",
+                    "min-h-12 text-sm leading-relaxed",
                     isPro ? "text-slate-300" : "text-slate-500",
                   ].join(" ")}
                 >
@@ -128,12 +129,12 @@ export default async function PlansPage() {
                         <div>
                           <p
                             className={[
-                              "text-[11px] font-semibold",
+                              "text-sm font-semibold",
                               enabled
                                 ? isPro
                                   ? "text-white"
                                   : "text-slate-800"
-                                : "text-slate-400",
+                                : "text-slate-600",
                             ].join(" ")}
                           >
                             {feature.type === "limit"
@@ -141,16 +142,20 @@ export default async function PlansPage() {
                               : feature.label}
                           </p>
 
-                          {feature.type !== "limit" && enabled && (
-                            <p
-                              className={[
-                                "mt-0.5 text-[9px] leading-relaxed",
-                                isPro ? "text-slate-400" : "text-slate-500",
-                              ].join(" ")}
-                            >
-                              {feature.description}
-                            </p>
-                          )}
+                          {feature.type !== "limit" &&
+                            (enabled || feature.key === "sales_agent") && (
+                              <p
+                                className={[
+                                  "mt-0.5 text-xs leading-relaxed",
+                                  enabled && isPro
+                                    ? "text-slate-600"
+                                    : "text-slate-500",
+                                ].join(" ")}
+                              >
+                                {getPlanFeatureDescription(plan, feature.key) ??
+                                  feature.description}
+                              </p>
+                            )}
                         </div>
                       </div>
                     );
@@ -158,13 +163,10 @@ export default async function PlansPage() {
                 </div>
 
                 {/* CTA */}
-                <Button
-                  asChild
-                  variant={isPro ? "secondary" : "outline"}
-                  className="mt-6 w-full rounded-full"
-                >
+                <Button>
                   <Link
                     href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
+                    className="mt-6 w-full rounded-full"
                   >
                     {plan.id === "trial" ? "Probar gratis" : "Crear mi RouMenu"}
                     <ArrowRight size={14} className="ml-1" />
@@ -180,6 +182,6 @@ export default async function PlansPage() {
         description="Conversemos sobre la mejor forma de comenzar en RouMenu."
         button="Registrar mi negocio"
       />
-    </div>
+    </>
   );
 }

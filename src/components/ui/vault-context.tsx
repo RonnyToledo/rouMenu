@@ -53,7 +53,7 @@ export const ToggleVault: React.FC<ToggleVaultProps> = ({
 const buttonBaseStyles = `
   w-[100px] h-[40px] rounded-full 
   flex items-center justify-center cursor-pointer z-50 
-  transition-all duration-300 hover:scale-105 shadow-lg font-bold
+  transition duration-300 hover:scale-105 shadow-lg font-bold
 `;
 
 interface TriggerProps {

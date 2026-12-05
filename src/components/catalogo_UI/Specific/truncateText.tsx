@@ -23,19 +23,21 @@ export default function ExpandableText({
   const textRef = useRef<HTMLParagraphElement | null>(null);
   const id = useId();
 
+  // 1) Medir de inmediato (antes del primer paint) y luego en cada resize
   useLayoutEffect(() => {
     const element = textRef.current;
     if (!element) return;
 
-    const resizeObserver = new ResizeObserver(() => {
+    const measure = () => {
       const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
-      const maxHeight = lineHeight * lines;
-      setShouldClamp(element.scrollHeight > maxHeight + 1);
-    });
+      setShouldClamp(element.scrollHeight > lineHeight * lines + 1);
+    };
 
+    measure();
+    const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(element);
     return () => resizeObserver.disconnect();
-  }, [lines, text]); // re-mide si cambia el texto (store.history/parrrafo puede llegar async)
+  }, [lines, text]);
 
   function getLines(line: number) {
     const map: Record<number, string> = {
@@ -53,30 +55,32 @@ export default function ExpandableText({
 
   return (
     <div className="space-y-0">
-      <motion.div
-        layout
-        initial={false}
-        transition={{ duration: 0.33, ease: [0.22, 0.9, 0.23, 1] }}
-        className="overflow-hidden"
-      >
-        <motion.p
-          ref={textRef}
+      <AnimatePresence initial={false}>
+        <motion.div
           layout
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25 }}
-          id={id}
-          className={cn(
-            "whitespace-pre-line text-sm text-muted-foreground leading-relaxed",
-            !expanded && shouldClamp ? getLines(lines) : "",
-            className,
-          )}
-          aria-expanded={expanded}
+          initial={false}
+          transition={{ duration: 0.33, ease: [0.22, 0.9, 0.23, 1] }}
+          className="overflow-hidden"
         >
-          {text}
-        </motion.p>
-      </motion.div>
+          <motion.p
+            ref={textRef}
+            layout
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            id={id}
+            // 2) Recortado por defecto: ya no depende de shouldClamp
+            className={cn(
+              "whitespace-pre-line text-sm text-muted-foreground leading-relaxed",
+              !expanded && getLines(lines),
+              className,
+            )}
+            aria-expanded={expanded}
+          >
+            {text}
+          </motion.p>
+        </motion.div>
+      </AnimatePresence>
 
       <AnimatePresence initial={false}>
         {shouldClamp && (

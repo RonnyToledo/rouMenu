@@ -30,7 +30,7 @@ export default function RatingSection({
 
   const product = useMemo(
     () =>
-      productData ?? store.products.find((obj) => obj.productId == specific),
+      productData ?? store.products.find((obj) => obj.product_id == specific),
     [productData, store.products, specific],
   );
 
@@ -60,7 +60,7 @@ export default function RatingSection({
     if (!user?.id) return;
     try {
       const res = await axios.post(
-        `/api/tienda/${store.sitioweb || ""}/product/${product?.productId || ""}/coment`,
+        `/api/tienda/${store.slug || ""}/product/${product?.product_id || ""}/coment`,
         {
           comentario: {
             cmt: rating.description,
@@ -112,7 +112,7 @@ export default function RatingSection({
                 <div className="grid grid-cols-2 items-center gap-3 mb-3">
                   {/* Score grande */}
                   <div className="flex flex-col items-center gap-1">
-                    <span className="text-5xl font-bold text-foreground leading-none">
+                    <span className="text-4xl font-bold leading-none text-foreground sm:text-5xl">
                       {product.coment.promedio}
                     </span>
                     <div className="flex gap-0.5">
@@ -137,13 +137,12 @@ export default function RatingSection({
 
                 {/* Link — mismo estilo Button ghost del header */}
                 <Button
-                  asChild
                   variant="ghost"
                   size="sm"
-                  className="rounded-full text-xs px-3 h-8"
+                  className="h-10 rounded-full px-3 text-xs"
                 >
                   <Link
-                    href={`/t/${store.sitioweb}/producto/${product?.productId}/coment`}
+                    href={`/t/${store.slug}/producto/${product?.product_id}/coment`}
                     className="text-primary"
                   >
                     Ver todos los comentarios →
@@ -166,12 +165,12 @@ export default function RatingSection({
               </div>
 
               {/* Stars — mismo patrón del ProductSpecific (rounded-full bg-secondary) */}
-              <div className="flex gap-2 justify-center">
+              <div className="flex justify-center gap-1.5">
                 {[1, 2, 3, 4, 5].map((starValue) => (
                   <button
                     key={starValue}
                     onClick={() => handleStarClick(starValue)}
-                    className="w-10 h-10 rounded-full bg-radial from-product/20 to-transparent hover:bg-product/10 flex items-center justify-center transition-colors group"
+                    className="size-11 rounded-full bg-radial from-product/20 to-transparent hover:bg-product/10 flex items-center justify-center transition-colors group"
                     aria-label={`Calificar con ${starValue} estrella${starValue > 1 ? "s" : ""}`}
                   >
                     <Star
@@ -229,7 +228,7 @@ export function StarSpecifications({ datos }: { datos: StarDistribution }) {
             <span className="w-3 text-xs text-muted-foreground">{item}</span>
             <div className="flex-1 h-1.5 bg-secondary rounded-full overflow-hidden border border-border">
               <div
-                className="h-full bg-product rounded-full transition-all duration-500"
+                className="h-full bg-product rounded-full transition duration-300"
                 style={{ width: `${porcentaje}%` }}
               />
             </div>

@@ -23,9 +23,5 @@ export default async function page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return (
-    <div>
-      <CommentsPage id={id} />
-    </div>
-  );
+  return <CommentsPage id={id} />;
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchPublicResource } from "@/lib/url-public";
 
 interface OGData {
   url: string;
@@ -9,8 +10,33 @@ interface OGData {
   favicon: string;
 }
 
+// Rate limit en memoria: 30 requests por minuto por IP (por instancia).
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT = 30;
+const requestLog = new Map<string, number[]>();
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const timestamps = requestLog.get(ip) ?? [];
+  const recent = timestamps.filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) {
+    requestLog.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  requestLog.set(ip, recent);
+  return false;
+}
+
+function clientIp(request: NextRequest): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
+
 function extractMetaContent(html: string, property: string): string {
-  // Try og: properties
   const ogRegex = new RegExp(
     `<meta[^>]*property=["']${property}["'][^>]*content=["']([^"']*)["']`,
     "i",
@@ -18,7 +44,6 @@ function extractMetaContent(html: string, property: string): string {
   let match = ogRegex.exec(html);
   if (match) return match[1];
 
-  // Try reversed attribute order (content before property)
   const ogRegexReversed = new RegExp(
     `<meta[^>]*content=["']([^"']*)["'][^>]*property=["']${property}["']`,
     "i",
@@ -26,7 +51,6 @@ function extractMetaContent(html: string, property: string): string {
   match = ogRegexReversed.exec(html);
   if (match) return match[1];
 
-  // Try name= attribute (for twitter: and description)
   const nameRegex = new RegExp(
     `<meta[^>]*name=["']${property}["'][^>]*content=["']([^"']*)["']`,
     "i",
@@ -50,7 +74,6 @@ function extractTitle(html: string): string {
 }
 
 function extractFavicon(html: string, baseUrl: string): string {
-  // Try link[rel="icon"] or link[rel="shortcut icon"]
   const iconRegex =
     /<link[^>]*rel=["'](?:shortcut )?icon["'][^>]*href=["']([^"']*)["']/i;
   let match = iconRegex.exec(html);
@@ -72,7 +95,6 @@ function extractFavicon(html: string, baseUrl: string): string {
     }
   }
 
-  // Default to /favicon.ico
   try {
     const url = new URL(baseUrl);
     return `${url.origin}/favicon.ico`;
@@ -94,6 +116,10 @@ function resolveUrl(src: string, baseUrl: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  if (isRateLimited(clientIp(request))) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
   const url = request.nextUrl.searchParams.get("url");
 
   if (!url) {
@@ -101,42 +127,23 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Validate URL
-    new URL(url);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(url, {
-      signal: controller.signal,
+    const { buffer, response } = await fetchPublicResource(url, {
+      maxBytes: 2 * 1024 * 1024,
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; LinkPreviewBot/1.0; +https://example.com)",
+        "User-Agent": "Mozilla/5.0 (compatible; RouMenu/1.0)",
         Accept: "text/html,application/xhtml+xml",
       },
     });
 
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: `Failed to fetch URL: ${response.status}` },
-        { status: 502 },
-      );
-    }
-
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("text/html") && !contentType.includes("xhtml")) {
-      return NextResponse.json(
-        { error: "URL does not return HTML content" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "URL does not return HTML content" }, { status: 400 });
     }
 
-    const html = await response.text();
+    const html = buffer.toString("utf-8");
 
     const ogData: OGData = {
-      url,
+      url: response.url ?? url,
       title:
         extractMetaContent(html, "og:title") ||
         extractMetaContent(html, "twitter:title") ||
@@ -146,8 +153,7 @@ export async function GET(request: NextRequest) {
         extractMetaContent(html, "twitter:description") ||
         extractMetaContent(html, "description"),
       image: resolveUrl(
-        extractMetaContent(html, "og:image") ||
-          extractMetaContent(html, "twitter:image"),
+        extractMetaContent(html, "og:image") || extractMetaContent(html, "twitter:image"),
         url,
       ),
       siteName:
@@ -157,17 +163,12 @@ export async function GET(request: NextRequest) {
     };
 
     return NextResponse.json(ogData, {
-      headers: {
-        "Cache-Control": "public, max-age=86400, s-maxage=86400",
-      },
+      headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" },
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       return NextResponse.json({ error: "Request timeout" }, { status: 504 });
     }
-    return NextResponse.json(
-      { error: "Failed to fetch link preview" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Failed to fetch link preview" }, { status: 500 });
   }
 }

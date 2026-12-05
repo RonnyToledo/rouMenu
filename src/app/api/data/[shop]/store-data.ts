@@ -61,7 +61,7 @@ export async function getEditorStore(
     };
   }
 
-  if (!store.sitioweb) {
+  if (!store.slug) {
     return {
       ok: false,
       response: privateJson({ error: "Not Web" }, 400),

@@ -42,10 +42,10 @@ export default function PreviewRatingGeneral({
       if (!rating.nombre) throw new Error("No existe el campo de nombre");
 
       const res = await axios.post(
-        `/api/tienda/${store.sitioweb || ""}/coment`,
+        `/api/tienda/${store.slug || ""}/coment`,
         {
           comentario: { cmt: rating.description, star: rating.selectedRating },
-          uid: store.UUID,
+          uid: store.store_id,
           uuid: user?.id,
         },
         { headers: { "Content-Type": "application/json" } },

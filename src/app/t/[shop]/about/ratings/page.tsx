@@ -19,9 +19,5 @@ export async function generateMetadata({
 }
 
 export default function page() {
-  return (
-    <div>
-      <CommentPage />
-    </div>
-  );
+  return <CommentPage />;
 }

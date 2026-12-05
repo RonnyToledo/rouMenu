@@ -2,6 +2,7 @@ import sanitizeHtml from "sanitize-html"; // npm i sanitize-html && npm i -D @ty
 import { createClient } from "../core/supabase";
 import type { Post } from "@/types/blog"; // debe incluir: ui_store, former, next
 import { cache } from "react";
+import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
 
 const supabase = createClient();
 
@@ -26,7 +27,7 @@ const live = <T>(q: T, now = new Date().toISOString()): T =>
 
 async function getPublicStoreIds(now = new Date().toISOString()) {
   const { data, error } = await supabase
-    .from("Sitios")
+    .from("public_stores")
     .select("UUID")
     .eq("active", true)
     .or(`plan_vence.is.null,plan_vence.gt.${now}`);
@@ -65,7 +66,7 @@ type ListPostRow = {
   abstract: string | null;
   description: string | null;
   created_at: string;
-  Sitios: { name: string; verified: boolean } | null;
+  ui_store: string;
 };
 
 export async function getPostsPage(
@@ -85,7 +86,7 @@ export async function getPostsPage(
     supabase
       .from("blogs")
       .select(
-        "slug,title,image,abstract,description,created_at,Sitios(name,verified)",
+        "slug,title,image,abstract,description,created_at,ui_store",
       )
       .not("slug", "is", null)
       .not("title", "is", null),
@@ -99,6 +100,24 @@ export async function getPostsPage(
     .range(start, start + POSTS_PAGE_SIZE);
 
   const rows = (data ?? []) as unknown as ListPostRow[];
+  const postStoreIds = [...new Set(rows.map((post) => post.ui_store))];
+  const { data: stores, error: storesError } = postStoreIds.length
+    ? await supabase
+        .from("public_stores")
+        .select("UUID,name,sitioweb,verified")
+        .in("UUID", postStoreIds)
+    : { data: [], error: null };
+  if (storesError) {
+    console.error("Error fetching public stores for blog posts:", storesError);
+  }
+  const storesById = new Map(
+    (stores ?? [])
+      .map((store) =>
+        normalizePublicStoreListItem(store as Record<string, unknown>),
+      )
+      .filter((store): store is NonNullable<typeof store> => store !== null)
+      .map((store) => [store.UUID, store]),
+  );
   const validRows = rows.filter(
     (post): post is ListPostRow & { slug: string; title: string } =>
       Boolean(post.slug && post.title),
@@ -109,8 +128,8 @@ export async function getPostsPage(
     image: p.image ?? null,
     abstract: p.abstract ?? null,
     date: fmt(p.created_at),
-    store: p.Sitios?.name ?? "",
-    storeVerified: p.Sitios?.verified ?? false,
+    store: storesById.get(p.ui_store)?.name ?? "",
+    storeVerified: storesById.get(p.ui_store)?.verified ?? false,
     minutes: Math.max(
       1,
       Math.round(strip(p.description ?? "").split(/\s+/).length / 200),
@@ -130,7 +149,7 @@ export const getPostsByStore = (storeId: string) =>
 
 export async function getStoreBySlug(sitioweb: string) {
   const { data } = await supabase
-    .from("Sitios")
+    .from("public_stores")
     .select("UUID,name")
     .eq("sitioweb", sitioweb)
     .maybeSingle();
@@ -146,13 +165,21 @@ export const getPostBySlug = cache(
     let query = live(
       supabase
         .from("blogs")
-        .select("*,Sitios(name,urlPoster,verified)")
+        .select("*")
         .eq("slug", slug),
       now,
     );
     if (publicOnly) query = query.in("ui_store", storeIds);
     const { data } = await query.maybeSingle();
     if (!data) return null;
+    const { data: store } = await supabase
+      .from("public_stores")
+      .select("UUID,name,sitioweb,tipo,urlPoster,verified")
+      .eq("UUID", data.ui_store)
+      .maybeSingle();
+    const normalizedStore = store
+      ? normalizePublicStoreListItem(store as Record<string, unknown>)
+      : null;
 
     // description es HTML escrito por editores de tiendas: se sanitiza aquí.
     const description = sanitizeHtml(data.description ?? "", {
@@ -163,7 +190,19 @@ export const getPostBySlug = cache(
         "*": ["class"],
       },
     });
-    return { ...data, description } as Post;
+    return {
+      ...data,
+      description,
+      Sitios: normalizedStore
+        ? {
+            name: normalizedStore.name ?? "",
+            sitioweb: normalizedStore.sitioweb,
+            tipo: normalizedStore.tipo ?? "",
+            urlPoster: normalizedStore.urlPoster,
+            verified: normalizedStore.verified,
+          }
+        : { name: "", sitioweb: "", tipo: "" },
+    } as Post;
   },
 );
 const navCols = "slug,title,image,abstract";

@@ -1,97 +1,45 @@
 "use client";
 
-import { useContext, useEffect, useState, useCallback } from "react";
-import { supabase } from "@/lib/core/supabase";
+import { useContext } from "react";
+import { MyContext } from "@/context/MyContext";
 import { ReviewCard } from "../About/ReviewCard";
 import CommentsView from "../About/CommentsView";
-import { MyContext } from "@/context/MyContext";
-import { ReordenateData } from "@/functions/ReordenateDataReviews";
-import {
-  PAGE_SIZE,
-  applyOwnerIdentity,
-  type Review,
-  type ReviewFilter,
-} from "@/lib/catalog/reviews";
+import { useReviewsFeed } from "@/hooks/useReviewsFeed";
 
 export default function CommentsPage({ id }: { id: string }) {
   const { store } = useContext(MyContext);
-  const [filter, setFilter] = useState<ReviewFilter>("all");
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [page, setPage] = useState<number>(1);
-  const [totalPages, setTotalPages] = useState<number>(1);
-  const [totalCount, setTotalCount] = useState<number>(0);
+  const product = store.products.find((p) => p.product_id === id);
 
-  const fetchComments = useCallback(
-    async (
-      currentPage: number = 1,
-      filterParam: string = "all",
-      UUID: string,
-    ): Promise<void> => {
-      setLoading(true);
-      try {
-        const start = (currentPage - 1) * PAGE_SIZE;
-        const end = start + PAGE_SIZE - 1;
-
-        let query = supabase
-          .from("coment")
-          .select("* ,user(*),replies_coment(*,user(*))", { count: "exact" })
-          .eq("UIProduct", UUID)
-          .order("created_at", { ascending: false })
-          .range(start, end);
-
-        if (filterParam === "positive") {
-          query = query.gte("star", 3);
-        } else if (filterParam === "negative") {
-          query = query.lt("star", 2);
-        }
-
-        const { data, count, error } = await query;
-
-        if (error) throw error;
-        if (data) {
-          // Si el emisor es el owner (store.Editor), se muestra logo y nombre de la tienda
-          setReviews(applyOwnerIdentity(ReordenateData(data, store), store));
-          setTotalCount(count ?? 0);
-          setTotalPages(Math.ceil((count ?? 0) / PAGE_SIZE));
-        }
-      } catch (err) {
-        console.error("Error al cargar comentarios:", err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [store],
-  );
-
-  useEffect(() => {
-    if (id) {
-      fetchComments(page, filter, id);
-    }
-  }, [page, filter, id, fetchComments]);
-
-  // Vuelve a la página 1 al cambiar de filtro
-  const handleFilterChange = useCallback((value: ReviewFilter) => {
-    setFilter(value);
-    setPage(1);
-  }, []);
+  const feed = useReviewsFeed({
+    table: "product_comments",
+    repliesTable: "replies_coment",
+    ownerColumn: "product_id",
+    ownerId: id,
+  });
 
   return (
     <CommentsView
-      reviews={reviews}
-      loading={loading}
-      filter={filter}
-      onFilterChange={handleFilterChange}
-      page={page}
-      totalPages={totalPages}
-      totalCount={totalCount}
-      onPrev={() => setPage((p) => Math.max(p - 1, 1))}
-      onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+      title={product?.title ? `Opiniones de ${product.title}` : "Opiniones"}
+      description="Calificaciones de personas que compraron este producto."
+      backHref={store.slug ? `/t/${store.slug}/producto/${id}` : undefined}
+      backLabel="Ver producto"
+      reviews={feed.reviews}
+      loading={feed.loading}
+      error={feed.error}
+      onRetry={feed.retry}
+      filter={feed.filter}
+      onFilterChange={feed.setFilter}
+      page={feed.page}
+      totalPages={feed.totalPages}
+      filteredCount={feed.filteredCount}
+      stats={feed.stats}
+      onPrev={feed.prevPage}
+      onNext={feed.nextPage}
       renderReview={(review) => (
         <ReviewCard
           key={review.id}
           {...review}
-          setReviews={setReviews}
+          setReviews={feed.setReviews}
           table="replies_coment"
         />
       )}

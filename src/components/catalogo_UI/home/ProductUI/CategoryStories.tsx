@@ -15,8 +15,8 @@ const MAX_STORIES = 5;
 function getProductScore(product: Product) {
   let score = 0;
 
-  if (isNewProduct(product.creado)) score += 2;
-  if (product.favorito) score += 3;
+  if (isNewProduct(product.created_at)) score += 2;
+  if (product.favorite) score += 3;
 
   // opcional: pequeño extra si tiene stock, para no priorizar algo agotado
   if ((product.selected_variant?.stock ?? 0) > 0) score += 1;
@@ -53,41 +53,47 @@ export function CategoryStories() {
   if (rankedProducts.length === 0) return null;
 
   return (
-    <section aria-labelledby="new-arrivals-title" className="p-2 pb-3">
+    <section
+      aria-labelledby="new-arrivals-title"
+      className="mx-auto w-full max-w-7xl px-3 py-3 sm:px-6 lg:px-8"
+    >
       <div className="mb-3 flex items-end justify-between px-1">
         <div>
           <h2
             id="new-arrivals-title"
-            className="mt-1.5 font-serif text-2xl font-normal leading-none tracking-tighter text-foreground"
+            className="font-serif text-2xl font-normal leading-tight tracking-tight text-foreground sm:text-3xl"
           >
             Novedades
           </h2>
         </div>
-        <span className="pb-0.5 text-[10px] text-muted-foreground">
+        <span className="pb-0.5 text-xs text-muted-foreground sm:text-sm">
           {rankedProducts.length}{" "}
           {rankedProducts.length === 1 ? "producto" : "productos"}
         </span>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div
+        aria-label="Productos destacados"
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {rankedProducts.map((product) => {
           const currency =
-            store.monedas.find((m) => m.id === product.default_moneda)
+            store.monedas.find((m) => m.id === product.default_currency_id)
               ?.nombre || "";
           return (
             <NewArrivalCard
-              key={product.productId}
+              key={product.product_id}
               label={product.title}
-              tag={product.favorito ? "Favorito" : "Nuevo"}
-              onClick={() => ScrollTo(product.productId, 120)}
+              tag={product.favorite ? "Favorito" : "Nuevo"}
+              onClick={() => ScrollTo(product.product_id, 120)}
               image={
                 product.selected_variant?.image ||
-                store.urlPoster ||
+                store.poster_url ||
                 BannerApp ||
                 logoApp
               }
               price={
-                product.venta ? (
+                product.for_sale ? (
                   <ProductPrice
                     price={getVariantBasePrice(product.selected_variant)}
                     old_price={product.selected_variant?.old_price}
@@ -128,29 +134,40 @@ function NewArrivalCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-36 shrink-0 rounded-lg border border-border bg-card p-1.5 text-left transition-colors hover:border-primary/30"
+      style={{ aspectRatio: "3/4" }}
+      className="relative block w-36 shrink-0 snap-start overflow-hidden rounded-2xl bg-secondary text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-40"
     >
-      <span className="block overflow-hidden rounded-md bg-secondary">
-        {image ? (
-          <AppImage
-            src={image}
-            alt={label}
-            width={200}
-            height={172}
-            className="h-21.5 w-full object-cover"
-          />
-        ) : (
-          <span className="grid h-21.5 place-items-center">{icon}</span>
-        )}
+      {/* Imagen de fondo */}
+      {image ? (
+        <AppImage
+          src={image}
+          alt={label}
+          fill
+          sizes="160px"
+          className="object-cover transition-transform duration-300"
+        />
+      ) : (
+        <span className="absolute inset-0 grid place-items-center">{icon}</span>
+      )}
+
+      {/* Gradiente oscuro bottom-up */}
+      <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent" />
+
+      {/* Badge (Nuevo / Favorito) */}
+      <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-lg">
+        {tag}
       </span>
-      <span className="mt-2 block px-0.5 pb-0.5">
-        <span className="block text-[8px] font-bold uppercase tracking-widest text-muted-foreground">
-          {tag}
-        </span>
-        <span className="mt-1 block truncate font-serif text-[13px] leading-tight text-foreground">
+
+      {/* Título + precio sobre la sombra */}
+      <span className="absolute inset-x-0 bottom-0 block p-2.5">
+        <span className="mb-1 block text-xs font-medium leading-snug text-white line-clamp-2 drop-shadow">
           {label}
         </span>
-        {price ? <span className="mt-1 block">{price}</span> : null}
+        {price ? (
+          <span className="block text-white drop-shadow **:text-white! **:drop-shadow">
+            {price}
+          </span>
+        ) : null}
       </span>
     </button>
   );

@@ -1,25 +1,31 @@
 "use client";
 
-import { MapPin, Mail, Tag, Phone, Info } from "lucide-react";
+import {
+  ChevronRight,
+  Clock,
+  Mail,
+  MapPin,
+  Phone,
+  Star,
+  Tag,
+} from "lucide-react";
 import { MyContext } from "@/context/MyContext";
 import Image from "next/image";
 import React, { useContext, useState, useMemo, useCallback, memo } from "react";
-import { logoAdmin } from "@/lib/core/image";
+import AppImage from "@/components/ui/AppImage";
+import { BannerApp, logoAdmin, logoApp } from "@/lib/core/image";
 import StoreMap from "@/components/map/StoreMap";
 import Link from "next/link";
-import { Star, ChevronRight, Clock } from "lucide-react";
-import { ScheduleInterface } from "@/types/InitialStatus";
+import { ScheduleEntry } from "@/types/InitialStatus";
 import { Separator } from "@/components/ui/separator";
 import { format } from "@formkit/tempo";
 import PreviewRatingGeneral from "../General/PreviewRatingGeneral";
 import { useAuth } from "@/context/AppContext";
-import HeroGlobal from "../home/Hero/HeroGlobal";
 import { socialHandleLabel, ContactIcon } from "@/lib/content/contactLinks";
 import ExpandableText from "../Specific/truncateText";
+import { RiVerifiedBadgeFill } from "react-icons/ri";
 
-const EYEBROW =
-  "text-[11px] font-medium uppercase tracking-widest text-muted-foreground";
-const CARD = "bg-card border border-border rounded-2xl p-4 shadow-sm";
+const CARD = "rounded-2xl border border-border bg-card p-4 shadow-sm";
 const WEEK = [
   "lunes",
   "martes",
@@ -47,7 +53,9 @@ export default function AboutPage() {
     },
     [requireAuth],
   );
-
+  const slotRef = useCallback((el: HTMLDivElement | null) => {
+    if (el) window.dispatchEvent(new Event("hero-slot-ready"));
+  }, []);
   const handleCloseReview = useCallback(() => setReviewOpen(false), []);
 
   const groupedHorarios = useMemo(
@@ -56,7 +64,7 @@ export default function AboutPage() {
   );
 
   const mapCenter = useMemo(() => {
-    const location = store.ubicacion;
+    const location = store.location;
     if (
       !location ||
       !Number.isFinite(location.latitude) ||
@@ -65,268 +73,381 @@ export default function AboutPage() {
       return null;
     }
     return [location.latitude, location.longitude] as [number, number];
-  }, [store.ubicacion]);
+  }, [store.location]);
+  const locationLabel = [store.municipality, store.region?.region_name]
+    .filter(Boolean)
+    .join(", ");
+  const contactPhone = store.phone ? `+${store.phone}` : null;
+  const hasLocation = Boolean(mapCenter || store.address || locationLabel);
+  const visibleReviews = useMemo(() => {
+    const seen = new Set<string>();
+    return (store.comentarios.data ?? []).filter((review) => {
+      if (seen.has(review.id)) return false;
+      seen.add(review.id);
+      return true;
+    });
+  }, [store.comentarios.data]);
   const activeStar = ratingHover || ratingSelect;
 
   return (
     <div className="min-h-screen bg-background transition-colors duration-300">
-      {/* ── HERO ── */}
-      <div className="">
-        <HeroGlobal />
-      </div>
+      <section
+        aria-labelledby="about-title"
+        className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8"
+      >
+        <div className="mx-auto grid max-w-7xl overflow-hidden rounded-3xl border border-border bg-card shadow-sm md:grid-cols-[1.05fr_0.95fr]">
+          <div className="relative h-44 overflow-hidden sm:h-52 md:h-64">
+            <AppImage
+              src={store.banner_url || BannerApp}
+              alt={`Banner de ${store.name || "la tienda"}`}
+              className="h-full w-full object-cover"
+              width={1440}
+              height={900}
+              sizes="(max-width: 768px) 100vw, 55vw"
+              priority
+            />
+          </div>
 
-      {/* ── INFO CARDS ── */}
-      <section className="px-4 pb-10 space-y-3">
-        {/* Store name */}
-        <LabeledCard
-          icon={<Info />}
-          label="Nombre de la tienda"
-          value={store.name}
-        />
+          <div className="flex min-w-0 flex-col justify-center border-t border-border p-5 sm:p-7 md:border-l md:border-t-0 lg:p-9">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="size-14 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
+                <AppImage
+                  src={store.poster_url || logoApp}
+                  alt={`Logo de ${store.name || "la tienda"}`}
+                  width={112}
+                  height={112}
+                  className="h-full w-full object-cover"
+                  priority
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-start gap-1.5">
+                  <h1
+                    id="about-title"
+                    className="wrap-break-word font-serif text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl"
+                  >
+                    {store.name
+                      ? `Acerca de ${store.name}`
+                      : "Acerca del negocio"}
+                  </h1>
+                  {store.verified && (
+                    <RiVerifiedBadgeFill
+                      role="img"
+                      aria-label="Negocio verificado"
+                      className="mt-1 size-4 shrink-0 text-primary"
+                    />
+                  )}
+                </div>
+                <div className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+                  {store.comentarios.total > 0 ? (
+                    <>
+                      <Star
+                        aria-hidden="true"
+                        className="size-4 fill-amber-500 text-amber-500"
+                      />
+                      <span>
+                        {store.comentarios.promedio.toFixed(1)} ·{" "}
+                        {store.comentarios.total} reseñas
+                      </span>
+                    </>
+                  ) : (
+                    <span>Aún sin reseñas</span>
+                  )}
+                </div>
+              </div>
+            </div>
 
-        {/* History */}
-        {store.history && (
-          <LabeledCard
-            icon={<Info />}
-            label="Sobre nosotros"
-            value={store.history}
-            clamp
-          />
-        )}
+            {store.description && (
+              <ExpandableText
+                text={store.description.replace(/\s*\n+\s*/g, " ")}
+                lines={3}
+                className="mt-5 max-w-[52ch] text-sm leading-relaxed text-muted-foreground"
+              />
+            )}
 
-        {/* Map */}
-        {mapCenter && (
-          <div className={CARD}>
-            <div className="flex items-start gap-3">
+            <Link
+              href={`/t/${store.slug}`}
+              className="mt-5 inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              Ver catálogo
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {store.history && (
+        <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+              Sobre nosotros
+            </h2>
+            <ExpandableText
+              text={store.history}
+              lines={4}
+              className="mt-3 text-sm leading-relaxed text-muted-foreground"
+            />
+          </div>
+        </section>
+      )}
+
+      <section
+        aria-label="Ubicación y datos del negocio"
+        className={`mx-auto grid max-w-7xl gap-4 px-4 py-8 sm:px-6 lg:px-8 ${
+          hasLocation ? "md:grid-cols-[1.15fr_0.85fr]" : ""
+        }`}
+      >
+        {hasLocation && (
+          <div className="rounded-3xl border border-border bg-card p-4 sm:p-5">
+            <div className="mb-4 flex items-start gap-3">
               <IconCircle>
                 <MapPin />
               </IconCircle>
-              <div className="min-w-0 flex-1 space-y-2 pt-0.5">
-                <p className={EYEBROW}>Ubicación</p>
-                <div className="rounded-xl overflow-hidden">
-                  <StoreMap
-                    latitude={mapCenter[0]}
-                    longitude={mapCenter[1]}
-                    height={220}
-                  />
-                </div>
-                <p className="text-sm text-foreground">{store?.direccion}</p>
-                <p className="text-xs text-muted-foreground">
-                  {store.municipio}
-                  {store.region.name && store.municipio ? ", " : ""}
-                  {store.region.name}
-                </p>
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold text-foreground">
+                  Ubicación
+                </h2>
+                {store.address && (
+                  <p className="mt-1 text-sm text-foreground">
+                    {store.address}
+                  </p>
+                )}
+                {locationLabel && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {locationLabel}
+                  </p>
+                )}
               </div>
             </div>
+            {mapCenter ? (
+              <StoreMap
+                latitude={mapCenter[0]}
+                longitude={mapCenter[1]}
+                height={200}
+              />
+            ) : (
+              <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
+                No hay un mapa disponible para esta ubicación.
+              </p>
+            )}
           </div>
         )}
 
-        {/* Schedule */}
-        <div className={CARD}>
-          <div className="flex items-start gap-3">
-            <IconCircle>
-              <Clock />
-            </IconCircle>
-            <div className="min-w-0 flex-1 space-y-2 pt-0.5">
-              <p className={EYEBROW}>Horario comercial</p>
+        <div className="rounded-3xl border border-border bg-card p-5">
+          <h2 className="text-lg font-semibold text-foreground">
+            Datos del negocio
+          </h2>
+          <div className="mt-2 divide-y divide-border">
+            <DetailRow icon={<Clock />} label="Horario comercial">
               <HorariosComponent
                 groupedHorarios={groupedHorarios}
                 horario={store.horario || []}
               />
-            </div>
+            </DetailRow>
+            {!mapCenter && locationLabel && (
+              <DetailRow icon={<MapPin />} label="Ubicación">
+                {locationLabel}
+                {store.address ? ` · ${store.address}` : ""}
+              </DetailRow>
+            )}
+            {contactPhone && (
+              <DetailRow icon={<Phone />} label="Teléfono">
+                <a
+                  href={`tel:${contactPhone}`}
+                  className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {contactPhone}
+                </a>
+              </DetailRow>
+            )}
+            {store.email && (
+              <DetailRow icon={<Mail />} label="Correo electrónico">
+                <a
+                  href={`mailto:${store.email}`}
+                  className="break-all text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {store.email}
+                </a>
+              </DetailRow>
+            )}
+            {store.category_type && (
+              <DetailRow icon={<Tag />} label="Categoría">
+                {store.category_type}
+              </DetailRow>
+            )}
           </div>
         </div>
-
-        {/* Email */}
-        {store.email && (
-          <LabeledCard
-            icon={<Mail />}
-            label="Correo electrónico"
-            value={store.email}
-            isLink={`mailto:${store.email}`}
-          />
-        )}
-
-        {/* Phone */}
-        <LabeledCard
-          icon={<Phone />}
-          label="Número de teléfono"
-          value={`+${store.cell}`}
-          isLink={`tel:+${store.cell}`}
-        />
-
-        {/* Category */}
-        {store.tipo && (
-          <LabeledCard icon={<Tag />} label="Categoría" value={store.tipo} />
-        )}
       </section>
 
-      {/* ── REVIEWS ── */}
-      <section className="px-4 py-12 bg-secondary/30">
-        {/* Header */}
-        <div className="mb-10 text-center">
-          <h3 className="text-2xl font-semibold tracking-tight mb-2 text-foreground">
-            Experiencias de Clientes
-          </h3>
-          <div className="flex items-center justify-center gap-1.5 mb-1">
-            <span className="font-semibold text-amber-500">
-              {store.comentarios.promedio.toFixed(1)}
-            </span>
-            <div className="flex gap-0.5">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <Star
-                  key={s}
-                  className={`w-4 h-4 ${
-                    s <= Math.round(store.comentarios.promedio)
-                      ? "fill-amber-400 text-amber-400"
-                      : "text-muted-foreground/30"
+      <section
+        aria-labelledby="reviews-title"
+        className="bg-secondary/30 px-4 py-10 sm:py-12"
+      >
+        <div className="mx-auto max-w-4xl">
+          <header className="mb-8 text-center">
+            <h2
+              id="reviews-title"
+              className="mb-2 text-2xl font-semibold tracking-tight text-foreground"
+            >
+              Experiencias de clientes
+            </h2>
+            {store.comentarios.total > 0 && (
+              <div className="mb-1 flex items-center justify-center gap-1.5">
+                <span className="font-semibold text-amber-500">
+                  {store.comentarios.promedio.toFixed(1)}
+                </span>
+                <div className="flex gap-0.5" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`size-4 ${
+                        star <= Math.round(store.comentarios.promedio)
+                          ? "fill-amber-400 text-amber-400"
+                          : "text-muted-foreground/30"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-sm text-muted-foreground">
+              {store.comentarios.total > 0
+                ? `Basado en ${store.comentarios.total} reseñas`
+                : "Aún no hay reseñas"}
+            </p>
+          </header>
+
+          <div className="mx-auto mb-8 max-w-3xl space-y-4">
+            {visibleReviews.length > 0 ? (
+              visibleReviews.map((review) => (
+                <article key={review.id} className={CARD}>
+                  <div className="mb-2 flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        {review.user_name || "Cliente"}
+                      </p>
+                      <span className="sr-only">
+                        Puntuación: {review.rating} de 5 estrellas
+                      </span>
+                      <div className="mt-1 flex gap-0.5" aria-hidden="true">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`size-3 ${
+                              star <= review.rating
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-muted-foreground/30"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <time
+                      dateTime={review.created_at}
+                      className="shrink-0 text-xs text-muted-foreground"
+                    >
+                      {format(review.created_at, "short")}
+                    </time>
+                  </div>
+                  {review.comment && (
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                      {`"${review.comment}"`}
+                    </p>
+                  )}
+                </article>
+              ))
+            ) : (
+              <p
+                className={`${CARD} text-center text-sm text-muted-foreground`}
+              >
+                {store.comentarios.total > 0
+                  ? "No hay reseñas recientes para mostrar."
+                  : "Cuando haya reseñas, aparecerán aquí."}
+              </p>
+            )}
+          </div>
+
+          <Link
+            href={`/t/${store.slug}/about/ratings`}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            Ver todas las reseñas
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Link>
+
+          <div className="mt-10 border-t border-border pt-8 text-center">
+            <p
+              id="rating-prompt"
+              className="mb-4 text-sm font-medium text-foreground"
+            >
+              Califica tu experiencia en esta tienda
+            </p>
+            <div
+              role="group"
+              aria-labelledby="rating-prompt"
+              className="flex justify-center gap-2 sm:gap-3"
+            >
+              {[1, 2, 3, 4, 5].map((starValue) => (
+                <button
+                  key={starValue}
+                  type="button"
+                  aria-label={`Calificar con ${starValue} ${
+                    starValue === 1 ? "estrella" : "estrellas"
                   }`}
-                />
+                  aria-pressed={ratingSelect === starValue}
+                  onClick={() => handleStarClick(starValue)}
+                  onMouseEnter={() => setRatingHover(starValue)}
+                  onMouseLeave={() => setRatingHover(0)}
+                  className="flex size-11 items-center justify-center rounded-full border border-border bg-card transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <Star
+                    aria-hidden="true"
+                    className={`size-5 transition-colors ${
+                      starValue <= activeStar
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-muted-foreground/50 hover:text-amber-400"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Basado en {store.comentarios.total} reseñas
-          </p>
-        </div>
-
-        {/* Review list */}
-        <div className="space-y-4 mb-8">
-          {store.comentarios.data.map((review) => (
-            <div key={review.id} className={CARD}>
-              <div className="flex justify-between items-start mb-2">
-                <div>
-                  <p className="font-medium text-sm text-foreground">
-                    {review.user.name}
-                  </p>
-                  <div className="flex gap-0.5 mt-1">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-3 h-3 ${
-                          s <= review.star
-                            ? "fill-amber-400 text-amber-400"
-                            : "text-muted-foreground/30"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <span className="text-[10px] text-muted-foreground">
-                  {format(review.created_at, "short")}
-                </span>
-              </div>
-              {review.cmt && (
-                <p className="text-xs italic text-muted-foreground leading-relaxed line-clamp-3 mt-2">
-                  {`"${review.cmt}"`}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Ver todas */}
-        <Link
-          href={`/t/${store.sitioweb}/about/ratings`}
-          className="w-full h-11 border border-border rounded-full bg-card shadow-sm text-xs font-medium uppercase tracking-widest hover:bg-accent/60 transition-colors flex items-center justify-center gap-2 text-foreground"
-        >
-          Ver todas las reseñas
-          <ChevronRight className="w-4 h-4" />
-        </Link>
-
-        {/* Rate CTA */}
-        <div className="mt-12 text-center">
-          <p className="text-xs font-medium text-muted-foreground mb-4 uppercase tracking-widest">
-            ¿Te gusta nuestro catálogo?
-          </p>
-          <div className="flex justify-center gap-3">
-            {[1, 2, 3, 4, 5].map((starValue) => (
-              <button
-                key={starValue}
-                onClick={() => handleStarClick(starValue)}
-                onMouseEnter={() => setRatingHover(starValue)}
-                onMouseLeave={() => setRatingHover(0)}
-                className="size-11 rounded-full border border-border bg-card flex items-center justify-center hover:bg-accent/60 transition-colors"
-                type="button"
-              >
-                <Star
-                  className={`w-5 h-5 transition-colors ${
-                    starValue <= activeStar
-                      ? "fill-amber-400 text-amber-400"
-                      : "text-muted-foreground/30 hover:text-amber-400"
-                  }`}
-                />
-              </button>
-            ))}
-          </div>
         </div>
       </section>
 
-      {/* ── REDES SOCIALES ── */}
-      {store.redes.length > 0 && (
-        <section className="px-4 py-10">
-          <h3 className="text-2xl font-semibold tracking-tight mb-6 text-foreground">
-            Redes Sociales
-          </h3>
-          <div className="space-y-3">
-            {store.redes.map((red, idx) => (
+      {store.social_links.length > 0 && (
+        <section
+          aria-labelledby="social-title"
+          className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8"
+        >
+          <h2
+            id="social-title"
+            className="mb-4 text-xl font-semibold tracking-tight text-foreground"
+          >
+            Redes sociales
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {store.social_links.map((red, idx) => (
               <div
                 key={idx}
-                className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3"
+                className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-4"
               >
-                <div className="w-9 h-9 rounded-full bg-background border border-border flex items-center justify-center shrink-0">
-                  <ContactIcon
-                    iconName={red.tipo}
-                    className="w-4 h-4 text-muted-foreground"
-                  />
-                </div>
+                <span className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-background text-muted-foreground [&_svg]:size-4">
+                  <ContactIcon iconName={red.tipo} className="size-4" />
+                </span>
                 <Link
                   href={red.url}
-                  className="text-sm text-primary hover:opacity-75 transition-opacity"
+                  className="min-w-0 break-all text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {socialHandleLabel(red.tipo, red.user)}
+                  {socialHandleLabel(red.tipo, red.user || "")}
                 </Link>
               </div>
             ))}
           </div>
         </section>
       )}
-
-      {/* ── CONTACTO ── */}
-      <section className="px-4 py-10">
-        <h3 className="text-2xl font-semibold tracking-tight mb-6 text-foreground">
-          Información de Contacto
-        </h3>
-
-        <div className="grid grid-cols-1 gap-5">
-          {/* Ubicación */}
-          <ContactRow
-            icon={<MapPin className="w-5 h-5 opacity-60" />}
-            label="Ubicación & Servicios"
-            value={`${store.municipio}, ${store.region.name}. Envíos a domicilio disponibles.`}
-          />
-
-          {/* Teléfono */}
-          <ContactRow
-            icon={<Phone className="w-5 h-5 opacity-60" />}
-            label="Teléfono"
-            value={`+${store.cell}`}
-            href={`tel:+${store.cell}`}
-          />
-
-          {/* Email */}
-          {store.email && (
-            <ContactRow
-              icon={<Mail className="w-5 h-5 opacity-60" />}
-              label="Email"
-              value={store.email}
-              href={`mailto:${store.email}`}
-            />
-          )}
-        </div>
-      </section>
 
       <Separator className="bg-border" />
 
@@ -383,82 +504,27 @@ function IconCircle({ children }: { children: React.ReactNode }) {
   );
 }
 
-const LabeledCard = memo(function LabeledCard({
+function DetailRow({
   icon,
   label,
-  value,
-  clamp,
-  isLink,
+  children,
 }: {
   icon: React.ReactNode;
   label: string;
-  value?: string | null;
-  clamp?: boolean;
-  isLink?: string;
-}) {
-  if (!value) return null;
-  return (
-    <div className={CARD}>
-      <div className="flex items-start gap-3">
-        <IconCircle>{icon}</IconCircle>
-        <div className="min-w-0 flex-1 space-y-1 pt-0.5">
-          <p className={EYEBROW}>{label}</p>
-          {isLink ? (
-            <a
-              href={isLink}
-              className="block text-sm text-primary hover:opacity-75 transition-opacity"
-            >
-              {value}
-            </a>
-          ) : clamp ? (
-            <ExpandableText
-              text={value}
-              lines={3}
-              className="text-sm text-foreground"
-            />
-          ) : (
-            <p className="text-sm text-foreground">{value}</p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-});
-
-const ContactRow = memo(function ContactRow({
-  icon,
-  label,
-  value,
-  href,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  href?: string;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-4">
-      <div className="w-10 h-10 flex items-center justify-center bg-secondary rounded-full shrink-0">
-        {icon}
-      </div>
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-foreground mb-1">
+    <div className="flex items-start gap-3 py-3 first:pt-1 last:pb-1">
+      <IconCircle>{icon}</IconCircle>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <p className="mb-1 text-xs font-medium text-muted-foreground">
           {label}
         </p>
-        {href ? (
-          <a
-            href={href}
-            className="text-sm text-muted-foreground hover:text-primary transition-colors"
-          >
-            {value}
-          </a>
-        ) : (
-          <p className="text-sm text-muted-foreground">{value}</p>
-        )}
+        <div className="text-sm text-foreground">{children}</div>
       </div>
     </div>
   );
-});
+}
 
 /* ── Schedule helpers (sin cambios) ── */
 
@@ -489,7 +555,7 @@ const diaIndex = (nombre: string) => {
   return i === -1 ? 99 : i; // desconocidos al final, sort estable
 };
 
-function agruparHorarios(horarios: ScheduleInterface[]): HorarioGroup[] {
+function agruparHorarios(horarios: ScheduleEntry[]): HorarioGroup[] {
   if (!horarios?.length) return [];
 
   const ordenados = [...horarios].sort(
@@ -515,7 +581,7 @@ function agruparHorarios(horarios: ScheduleInterface[]): HorarioGroup[] {
   }
 
   if (current) groups.push(current);
-  return groups; // sin console.log ni sort aquí
+  return groups;
 }
 
 function formatearDias(dias: string[]): string {
@@ -538,7 +604,7 @@ const HorariosComponent = memo(function HorariosComponent({
   horario,
 }: {
   groupedHorarios: HorarioGroup[];
-  horario: ScheduleInterface[];
+  horario: ScheduleEntry[];
 }) {
   if (!horario?.length) {
     return (

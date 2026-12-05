@@ -55,7 +55,7 @@ export function parseEventDesc(desc?: string | null): ParsedEventDesc {
         : (parsed.code?.name ?? null);
 
     // Extrae moneda
-    result.currency = parsed.monedas;
+    result.currency = parsed.moneda ?? parsed.monedas;
 
     // Procesa total explícito
     const explicitTotal = Number(parsed.total);

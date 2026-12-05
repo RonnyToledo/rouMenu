@@ -69,7 +69,7 @@ export default function StockAlertButton({
         type="button"
         aria-label="Avisarme cuando haya stock"
         className={cn(
-          "w-full h-13 rounded-full text-[14px] font-semibold transition-all duration-300",
+          "w-full h-13 rounded-full text-[14px] font-semibold transition duration-300",
           "flex items-center justify-center gap-2.5 active:scale-[0.98]",
           "border border-[rgba(44,26,14,0.2)]  bg-transparent",
           done && "opacity-60 cursor-not-allowed",
@@ -93,7 +93,7 @@ export default function StockAlertButton({
         type="button"
         aria-label="Avisarme cuando haya stock"
         className={cn(
-          "size-7 rounded-md flex items-center justify-center shrink-0",
+          "size-10 rounded-full flex items-center justify-center shrink-0",
           "border transition-colors duration-200",
           done
             ? "bg-emerald-50 border-emerald-200 text-emerald-600"

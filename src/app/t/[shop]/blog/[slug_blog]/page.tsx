@@ -15,9 +15,9 @@ interface PageProps {
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { slug_blog } = await params;
+  const { shop, slug_blog } = await params;
   return buildPostMetadata(slug_blog, {
-    path: `/blog/${encodeURIComponent(slug_blog)}`,
+    path: `/t/${encodeURIComponent(shop ?? "")}/blog/${encodeURIComponent(slug_blog)}`,
   });
 }
 
@@ -38,7 +38,7 @@ export default async function Page({ params }: PageProps) {
     <PostPage
       post={post}
       nav={nav}
-      basePath={shop ? `/t/${shop}/blog` : "/blog"}
+      basePath={shop ? `/t/${encodeURIComponent(shop)}/blog` : "/blog"}
       withNavOffset
     />
   );

@@ -10,18 +10,20 @@ import { supabase } from "@/lib/core/supabase";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import type { SearchSuggestions } from "@/lib/store/public-data";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
+import { formatPrice } from "@/services/format-fuse";
 
 interface ProductResult {
   type: "producto";
   id: number;
   productId: string;
   title: string;
-  price: number;
+  price: number | null;
   image?: string;
   descripcion?: string;
   storeId: string;
   storeName?: string;
-  stock: number;
+  available: boolean | null;
+  currency: string | null;
   score: number;
   storeSitioWeb?: string;
 }
@@ -58,6 +60,13 @@ interface SearchResults {
   sitios: SitioResult[];
 }
 
+type SearchProductOffer = {
+  product_id: string;
+  store_id: string;
+  currency: string | null;
+  available: boolean;
+};
+
 const RECENT_KEY = "roumenu:recent-searches";
 const EMPTY: SearchSuggestions = { productos: [], categorias: [], tiendas: [] };
 
@@ -71,7 +80,62 @@ async function searchRpc(query: string): Promise<SearchResults | null> {
       console.error("Error en búsqueda fuzzy:", error);
       return null;
     }
-    return data as SearchResults;
+    if (!data) return null;
+
+    const results = data as SearchResults;
+    if (!Array.isArray(results.productos)) return null;
+    if (!results.productos.length) return results;
+
+    const { data: offerData, error: offerError } = await supabase.rpc(
+      "search_product_offers",
+      {
+        p_q: query,
+        p_country: null,
+        p_region: null,
+        p_municipio: null,
+        p_near_region: null,
+        p_near_municipio: null,
+        p_domicilio: null,
+        p_only_available: false,
+        p_currency: null,
+        p_min_sim: 0.3,
+        p_sort: "relevancia",
+        p_limit: 60,
+        p_offset: 0,
+      },
+    );
+
+    if (offerError) {
+      console.error("Error al cargar disponibilidad y moneda:", offerError);
+      return null;
+    }
+
+    const offersByProduct = new Map<
+      string,
+      { available: boolean; currency: string | null }
+    >();
+    for (const offer of (offerData ?? []) as SearchProductOffer[]) {
+      const key = `${offer.store_id}:${offer.product_id}`;
+      const existing = offersByProduct.get(key);
+      offersByProduct.set(key, {
+        available: Boolean(existing?.available || offer.available),
+        currency: existing?.currency ?? offer.currency,
+      });
+    }
+
+    return {
+      ...results,
+      productos: results.productos.map((product) => {
+        const offer = offersByProduct.get(
+          `${product.storeId}:${product.productId}`,
+        );
+        return {
+          ...product,
+          available: offer?.available ?? null,
+          currency: offer?.currency ?? null,
+        };
+      }),
+    };
   } catch (error) {
     console.error("Error inesperado:", error);
     return null;
@@ -196,28 +260,52 @@ export default function BusquedaPage({
 
   const onOpen = () => saveRecent(searchTerm);
 
-  const renderProductCard = (p: ProductResult) => (
-    <ResultRow
-      key={`producto-${p.productId}`}
-      href={
-        p.storeSitioWeb
-          ? `/t/${p.storeSitioWeb}/producto/${p.productId}`
-          : undefined
-      }
-      onOpen={onOpen}
-      image={p.image}
-      alt={p.title}
-      title={p.title}
-      subtitle={p.storeName ? `en ${p.storeName}` : undefined}
-      badge={
-        <span
-          className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${p.stock ? "bg-slate-100 text-slate-700" : "border border-slate-200 text-slate-400"}`}
-        >
-          {p.stock ? `$${p.price}` : "Agotado"}
-        </span>
-      }
-    />
-  );
+  const renderProductCard = (p: ProductResult) => {
+    const availabilityLabel =
+      p.available === null
+        ? "Disponibilidad no confirmada"
+        : p.available
+          ? "Disponible"
+          : "Agotado";
+    const availabilityClass =
+      p.available === null
+        ? "bg-amber-50 text-amber-700"
+        : p.available
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-slate-100 text-slate-600";
+
+    return (
+      <ResultRow
+        key={`producto-${p.storeId}-${p.productId}`}
+        href={
+          p.storeSitioWeb
+            ? `/t/${p.storeSitioWeb}/producto/${p.productId}`
+            : undefined
+        }
+        onOpen={onOpen}
+        image={p.image}
+        alt={p.title}
+        title={p.title}
+        subtitle={p.storeName ? `en ${p.storeName}` : undefined}
+        badge={
+          <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:flex-col sm:items-end sm:gap-1">
+            <strong className="whitespace-nowrap text-sm font-semibold text-slate-950">
+              {p.price == null
+                ? "Consultar precio"
+                : p.currency
+                  ? formatPrice(p.price, p.currency)
+                  : "Moneda no disponible"}
+            </strong>
+            <span
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${availabilityClass}`}
+            >
+              {availabilityLabel}
+            </span>
+          </div>
+        }
+      />
+    );
+  };
 
   const renderCategoriaCard = (c: CategoriaResult) => (
     <ResultRow
@@ -299,9 +387,10 @@ export default function BusquedaPage({
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex-1 truncate rounded-full px-2 py-2 text-xs font-semibold text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-950 data-[state=active]:shadow-sm"
+                  aria-label={`${label} ${cant}`}
+                  className="min-w-0 flex-1 truncate rounded-full px-1 py-2 text-[11px] font-semibold text-slate-500 data-[state=active]:bg-white data-[state=active]:text-slate-950 data-[state=active]:shadow-sm sm:gap-1 sm:px-2 sm:text-xs"
                 >
-                  {cant}
+                  <span className="hidden shrink-0 sm:inline">{cant}</span>
                   <span className="truncate">{label}</span>
                 </TabsTrigger>
               ))}
@@ -475,8 +564,8 @@ function ResultRow({
   verified?: boolean;
 }) {
   const body = (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/5">
-      <div className="flex min-w-0 items-center gap-3">
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-900/5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
+      <div className="flex min-w-0 items-center gap-3 sm:flex-1">
         <Image
           width={56}
           height={56}
@@ -498,7 +587,7 @@ function ResultRow({
           )}
         </div>
       </div>
-      {badge}
+      {badge && <div className="pl-[68px] sm:pl-0">{badge}</div>}
     </div>
   );
 
@@ -509,6 +598,7 @@ function ResultRow({
       target="_blank"
       rel="noopener noreferrer"
       onClick={onOpen}
+      className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
     >
       {body}
     </Link>

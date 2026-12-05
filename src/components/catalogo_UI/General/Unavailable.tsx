@@ -76,7 +76,7 @@ export default function Unavailable() {
           <Button
             onClick={handleRetry}
             disabled={isRetrying}
-            className="rounded-full gap-2 px-8 h-11 active:scale-[0.98] transition-all bg-orange-500 hover:bg-orange-600 text-white"
+            className="rounded-full gap-2 px-8 h-11 active:scale-[0.98] transition bg-orange-500 hover:bg-orange-600 text-white"
           >
             <RefreshCw
               className={`w-4 h-4 ${isRetrying ? "animate-spin" : ""}`}
@@ -84,9 +84,8 @@ export default function Unavailable() {
             {isRetrying ? "Reintentando..." : "Reintentar"}
           </Button>
           <Button
-            asChild
             variant="outline"
-            className="rounded-full gap-2 px-8 h-11 border-border active:scale-[0.98] transition-all"
+            className="rounded-full gap-2 px-8 h-11 border-border active:scale-[0.98] transition"
           >
             <Link href="/">
               <Search className="w-4 h-4" />
@@ -110,14 +109,12 @@ export default function Unavailable() {
             <Button
               variant="outline"
               className="rounded-full border-border text-xs h-9"
-              asChild
             >
               <Link href="https://wa.me/5352489105">Contactar soporte</Link>
             </Button>
             <Button
               variant="ghost"
               className="text-muted-foreground hover:text-foreground rounded-full text-xs h-9"
-              asChild
             >
               <Link href="mailto:ronnytoledo33@gmail.com?subject=Quiero%20reportar%20un%20problema">
                 Reportar problema

@@ -46,14 +46,14 @@ async function compute(): Promise<HomeProductHighlights> {
 
   // Visitas del producto representativo de cada grupo.
   const { data } = await supabase
-    .from("Products")
-    .select("productId,visitas")
+    .from("products")
+    .select("product_id,visitas")
     .in(
-      "productId",
+      "product_id",
       groups.map((g) => g.product_id),
     );
   const visits = new Map<string, number>(
-    (data ?? []).map((r) => [r.productId as string, Number(r.visitas ?? 0)]),
+    (data ?? []).map((r) => [r.product_id as string, Number(r.visitas ?? 0)]),
   );
 
   const signals: Signals = {

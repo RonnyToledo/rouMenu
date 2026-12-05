@@ -118,6 +118,7 @@ const startingPoints = [
 ] as const;
 
 type Stats = Awaited<ReturnType<typeof getPlatformStats>>;
+type OptionalStats = Stats | null;
 
 function DiscoveryMockup() {
   return (
@@ -162,7 +163,7 @@ function ModeMockup({
   products,
 }: {
   number: string;
-  stats: Stats;
+  stats: OptionalStats;
   store: FeaturedStore | null;
   products: SampleProduct[];
 }) {
@@ -174,26 +175,26 @@ function ModeMockup({
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
           <span className="rounded-lg bg-white px-3 py-2 shadow-sm">País</span>
-          <span className="text-slate-400">/</span>
+          <span className="text-slate-600">/</span>
           <span className="rounded-lg bg-white px-3 py-2 shadow-sm">
             Región
           </span>
-          <span className="text-slate-400">/</span>
+          <span className="text-slate-600">/</span>
           <span className="rounded-lg bg-white px-3 py-2 shadow-sm">
             Ciudad
           </span>
         </div>
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-2 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
           <span>
-            <b className="block text-lg text-slate-900">{stats.stores}</b>
+            <b className="block text-lg text-slate-900">{stats?.stores ?? "—"}</b>
             negocios
           </span>
           <span>
-            <b className="block text-lg text-slate-900">{stats.products}</b>
+            <b className="block text-lg text-slate-900">{stats?.products ?? "—"}</b>
             productos
           </span>
           <span>
-            <b className="block text-lg text-slate-900">{stats.regions}</b>
+            <b className="block text-lg text-slate-900">{stats?.regions ?? "—"}</b>
             regiones
           </span>
         </div>
@@ -226,7 +227,11 @@ function ModeMockup({
         {products[0] ? `“${products[0].title}”` : "Buscar productos"}
       </div>
       <div className="mt-5 flex flex-col gap-3">
-        {products.map((p) => (
+        {products.length === 0 ? (
+          <p className="rounded-xl bg-white px-3 py-4 text-sm text-slate-600">
+            No hay productos de muestra disponibles.
+          </p>
+        ) : products.map((p) => (
           <div
             key={p.id}
             className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-3"
@@ -256,11 +261,21 @@ function ModeMockup({
 }
 
 export default async function HowPage() {
-  const [stats, store, products] = await Promise.all([
+  const [statsResult, storeResult, productsResult] = await Promise.allSettled([
     getPlatformStats(),
     getFeaturedStore(),
     getSampleProducts(3),
   ]);
+  const stats =
+    statsResult.status === "fulfilled" ? statsResult.value : null;
+  const store =
+    storeResult.status === "fulfilled" ? storeResult.value : null;
+  const products =
+    productsResult.status === "fulfilled" ? productsResult.value : [];
+  const hasLiveDataError =
+    statsResult.status === "rejected" ||
+    storeResult.status === "rejected" ||
+    productsResult.status === "rejected";
 
   const p0 = products[0];
   const storeName = store?.name ?? "Tu negocio";
@@ -272,6 +287,16 @@ export default async function HowPage() {
         title="Descubre lo que necesitas. Conecta con quien lo ofrece."
         description="RouMenu conecta personas con lugares, negocios, productos y servicios desde una experiencia simple de descubrir y explorar."
       />
+
+      {hasLiveDataError && (
+        <p
+          className="mx-auto max-w-7xl px-5 pt-4 text-sm text-slate-600 lg:px-8"
+          role="status"
+        >
+          No se pudieron cargar algunos datos en vivo. El resto de la página
+          sigue disponible; vuelve a intentarlo más tarde.
+        </p>
+      )}
 
       <section className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:items-center lg:px-8 lg:py-28">
         <div>
@@ -306,7 +331,7 @@ export default async function HowPage() {
                   className="group rounded-3xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 sm:p-6"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold tracking-[.18em] text-slate-400">
+                    <span className="text-xs font-bold tracking-[.18em] text-slate-600">
                       {mode.number}
                     </span>
                     <Icon
@@ -356,7 +381,7 @@ export default async function HowPage() {
                 className="absolute -left-2 top-5 size-4 rounded-full border-4 border-white bg-slate-800 md:-top-2 md:left-0"
                 aria-hidden="true"
               />
-              <p className="text-xs font-bold tracking-[.18em] text-slate-400">
+              <p className="text-xs font-bold tracking-[.18em] text-slate-600">
                 {number}
               </p>
               <h3 className="mt-3 text-lg font-semibold text-slate-950">
@@ -379,7 +404,7 @@ export default async function HowPage() {
       <section className="bg-slate-950 text-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 py-16 lg:grid-cols-[.7fr_1.3fr] lg:items-center lg:px-8 lg:py-24">
           <div>
-            <span className="text-xs font-bold uppercase tracking-[.2em] text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-[.2em] text-slate-600">
               La información importa
             </span>
             <h2 className="mt-5 text-3xl font-semibold tracking-tight sm:text-5xl">
@@ -389,14 +414,14 @@ export default async function HowPage() {
               Cada negocio puede mostrar la información que ayuda a las personas
               a decidir qué opción explorar o contactar.
             </p>
-            <p className="mt-6 text-sm text-slate-400">
+            <p className="mt-6 text-sm text-slate-600">
               La información disponible depende de cada negocio.
             </p>
           </div>
           <div className="relative min-h-75 rounded-3xl border border-slate-700 bg-slate-900 p-6">
             <div className="mx-auto flex max-w-xs flex-col gap-3 rounded-2xl border border-slate-700 bg-slate-950 p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-600">
                   Perfil del negocio
                 </span>
                 <span className="size-2 rounded-full bg-slate-500" />
@@ -411,7 +436,7 @@ export default async function HowPage() {
                 )}
               </h3>
               {store?.tipo && (
-                <p className="text-sm text-slate-400">{store.tipo}</p>
+                <p className="text-sm text-slate-600">{store.tipo}</p>
               )}
               <div className="mt-5 grid grid-cols-2 gap-2 text-xs text-slate-300">
                 {[
@@ -464,7 +489,7 @@ export default async function HowPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:col-span-2">
-                <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-400">
+                <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-600">
                   Necesidad
                 </p>
                 <p className="mt-4 text-xl font-medium text-slate-900">
@@ -472,7 +497,7 @@ export default async function HowPage() {
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 p-5">
-                <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-400">
+                <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-600">
                   RouMenu
                 </p>
                 <p className="mt-3 font-semibold text-slate-900">
@@ -496,7 +521,7 @@ export default async function HowPage() {
                 </div>
               </div>
               <div className="rounded-2xl bg-slate-950 p-5 text-white">
-                <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-[.16em] text-slate-400">
+                <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-[.16em] text-slate-600">
                   {store.name}
                   {store.verified && (
                     <RiVerifiedBadgeFill
@@ -508,7 +533,7 @@ export default async function HowPage() {
                 {store.tipo && (
                   <p className="mt-3 font-semibold">{store.tipo}</p>
                 )}
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-slate-600">
                   Información pública
                 </p>
                 <div className="mt-5 flex flex-col gap-2 text-sm text-slate-300">
@@ -545,7 +570,7 @@ export default async function HowPage() {
             <div className="mt-10 flex flex-col gap-6">
               {businessSteps.map(([number, title, description]) => (
                 <div key={number} className="flex gap-4">
-                  <span className="text-xs font-bold tracking-[.16em] text-slate-400">
+                  <span className="text-xs font-bold tracking-[.16em] text-slate-600">
                     {number}
                   </span>
                   <div>
@@ -581,7 +606,7 @@ export default async function HowPage() {
               <p className="mt-1 text-sm text-slate-500">{store.tipo}</p>
             )}
             <div className="mt-8 border-t border-slate-100 pt-5">
-              <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-600">
                 Productos / Servicios
               </p>
               {store && store.products.length > 0 && (
@@ -613,7 +638,7 @@ export default async function HowPage() {
         <SectionHeading title="Una plataforma, dos perspectivas." />
         <div className="mt-12 grid grid-cols-1 items-center gap-5 md:grid-cols-[1fr_auto_1fr]">
           <div className="rounded-3xl border border-slate-200 p-7">
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-slate-400">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-slate-600">
               Personas
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
@@ -633,7 +658,7 @@ export default async function HowPage() {
             RouMenu
           </div>
           <div className="rounded-3xl border border-slate-200 p-7">
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-slate-400">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-slate-600">
               Negocios
             </p>
             <div className="mt-6 flex flex-wrap gap-2">

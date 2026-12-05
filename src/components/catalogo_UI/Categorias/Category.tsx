@@ -14,23 +14,26 @@ interface Props {
 
 export default function Category({ categoria }: Props) {
   const { store } = useContext(MyContext);
-  const finCategory = store?.categorias?.find((obj) => obj.id === categoria);
+  const finCategory = store?.categories?.find((obj) => obj.id === categoria);
 
   useEffect(() => {
-    if (!finCategory && store?.categorias && store?.categorias.length > 0) {
+    if (!finCategory && store?.categories && store?.categories.length > 0) {
       notFound();
     }
-  }, [categoria, finCategory, store?.categorias]);
+  }, [categoria, finCategory, store?.categories]);
 
   const items = useMemo(
     () =>
       (store?.products ?? [])
-        .filter((obj) => obj.caja == categoria)
-        .sort((a, b) => Number(a?.order ?? 0) - Number(b?.order ?? 0)),
+        .filter((obj) => obj.category_id == categoria)
+        .sort(
+          (a, b) => Number(a?.sort_order ?? 0) - Number(b?.sort_order ?? 0),
+        ),
     [store?.products, categoria],
   );
 
-  const cover = finCategory?.image || store?.urlPoster || BannerApp || logoApp;
+  const cover =
+    finCategory?.image_url || store?.poster_url || BannerApp || logoApp;
 
   return (
     <div>
@@ -71,9 +74,9 @@ export default function Category({ categoria }: Props) {
           {items.map((product, index) => (
             <ProductGrid
               product={product}
-              key={product.productId ?? index}
+              key={product.product_id ?? index}
               i={index}
-              banner={store?.urlPoster || BannerApp || logoApp}
+              banner={store?.poster_url || BannerApp || logoApp}
             />
           ))}
         </div>

@@ -1,12 +1,17 @@
 import { supabase } from "@/lib/core/supabase";
 import { Post } from "@/types/blog";
 
-// Query base reutilizable
-const BASE_BLOG_QUERY = "*, Sitios(sitioweb, name, tipo, urlPoster)";
+type PublicBlogStore = {
+  UUID: string;
+  sitioweb: string;
+  name: string;
+  tipo: string;
+  urlPoster: string | null;
+};
 
 async function getPublicStoreIds(now: string): Promise<string[]> {
   const { data, error } = await supabase
-    .from("Sitios")
+    .from("public_stores")
     .select("UUID")
     .eq("active", true)
     .or(`plan_vence.is.null,plan_vence.gt.${now}`);
@@ -17,6 +22,29 @@ async function getPublicStoreIds(now: string): Promise<string[]> {
   }
 
   return (data ?? []).map((store) => store.UUID);
+}
+
+async function attachPublicStores<T extends { ui_store: string }>(
+  posts: T[],
+): Promise<Array<T & { Sitios: Omit<PublicBlogStore, "UUID"> | null }>> {
+  const storeIds = [...new Set(posts.map((post) => post.ui_store))];
+  const { data, error } = storeIds.length
+    ? await supabase
+        .from("public_stores")
+        .select("UUID,sitioweb,name,tipo,urlPoster")
+        .in("UUID", storeIds)
+    : { data: [], error: null };
+  if (error) {
+    console.error("Error fetching public blog stores:", error.message);
+    return posts.map((post) => ({ ...post, Sitios: null }));
+  }
+  const stores = new Map(
+    (data ?? []).map(({ UUID, ...store }) => [UUID, store]),
+  );
+  return posts.map((post) => ({
+    ...post,
+    Sitios: stores.get(post.ui_store) ?? null,
+  }));
 }
 
 export class BlogService {
@@ -33,7 +61,7 @@ export class BlogService {
 
     let query = supabase
       .from("blogs")
-      .select(BASE_BLOG_QUERY)
+      .select("*")
       .eq("published", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
       .in("ui_store", storeIds)
@@ -57,7 +85,7 @@ export class BlogService {
       return { posts: [], error };
     }
 
-    return { posts: data || [], error: null };
+    return { posts: await attachPublicStores(data ?? []), error: null };
   }
 
   /**
@@ -72,7 +100,7 @@ export class BlogService {
 
     const { data, error } = await supabase
       .from("blogs")
-      .select(BASE_BLOG_QUERY)
+      .select("*")
       .eq("published", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
       .in("ui_store", storeIds)
@@ -84,7 +112,8 @@ export class BlogService {
       return { post: null, error };
     }
 
-    return { post: data, error: null };
+    const [post] = await attachPublicStores([data]);
+    return { post, error: null };
   }
 
   /**
@@ -99,7 +128,7 @@ export class BlogService {
 
     const { data, error } = await supabase
       .from("blogs")
-      .select(BASE_BLOG_QUERY)
+      .select("*")
       .eq("published", true)
       .or(`publish_at.is.null,publish_at.lte.${now}`)
       .in("ui_store", storeIds)
@@ -111,7 +140,7 @@ export class BlogService {
       return { posts: [], error };
     }
 
-    return { posts: data || [], error: null };
+    return { posts: await attachPublicStores(data ?? []), error: null };
   }
 
   /**

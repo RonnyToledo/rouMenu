@@ -1,24 +1,33 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Categoria } from "@/types/InitialStatus";
+import { Category } from "@/types/InitialStatus";
 import { Button } from "@/components/ui/button";
 import { MdNavigateNext, MdNavigateBefore } from "react-icons/md";
 import { ScrollTo } from "@/functions/ScrollTo";
 import { cn } from "@/lib/utils";
 
-const SCROLL_STEP_PX = 260;
-const HEADER_HEIGHT_PX = 56; // altura real del header (h-12 + py-1)
+const SCROLL_STEP_PX = 320;
+const SECTION_GAP_PX = 8; // aire entre la barra y la sección al navegar
+
+/** Alto real del header, publicado por useHeaderMetrics. Estable aunque se oculte. */
+function getHeaderHeight() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(
+    "--header-h",
+  );
+  return Number.parseFloat(value) || 0;
+}
 
 export function CategoryStickyBar({
   categories,
   activeId,
   category_hidden,
 }: {
-  categories: Categoria[];
+  categories: Category[];
   activeId: string;
   category_hidden: boolean;
 }) {
+  const barRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -37,7 +46,7 @@ export function CategoryStickyBar({
     const checkPosition = () => {
       ticking = false;
       const top = sentinel.getBoundingClientRect().top;
-      setIsStuck(top <= HEADER_HEIGHT_PX);
+      setIsStuck(top <= getHeaderHeight());
     };
 
     const onScroll = () => {
@@ -74,8 +83,13 @@ export function CategoryStickyBar({
     });
   };
 
+  // Espacio que tapan header + barra: se mide al pulsar, sin valores fijos
+  const goToCategory = (id: string) => {
+    const barHeight = barRef.current?.offsetHeight ?? 0;
+    ScrollTo(id, getHeaderHeight() + barHeight + SECTION_GAP_PX);
+  };
+
   const visible = category_hidden ? isStuck : true;
-  const translateY = visible ? 0 : -8;
 
   return (
     <>
@@ -85,37 +99,35 @@ export function CategoryStickyBar({
         <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
       )}
 
+      {/* Capa externa: posición. Sigue al header con la misma duración */}
       <div
+        ref={barRef}
+        // Oculta: fuera del orden de tabulación y de lectores de pantalla
+        inert={!visible}
         className={cn(
-          "z-10 w-full  mb-8  max-w-md bg-background/80 backdrop-blur-md border-b border-border transition-all duration-300",
-          category_hidden
-            ? cn(
-                "fixed inset-x-0 mx-auto top-(--header-offset,3.5rem)",
-                visible ? "opacity-100" : "opacity-0 pointer-events-none",
-              )
-            : "sticky top-(--header-offset,3.5rem)",
+          "nav-motion pointer-events-none z-30 mx-auto mb-8 w-full max-w-7xl px-2 pb-1 transition-[top,opacity,transform] duration-300",
+          "top-[max(var(--header-offset),env(safe-area-inset-top))]",
+          category_hidden ? "fixed inset-x-0" : "sticky",
+          visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0",
         )}
-        style={
-          category_hidden
-            ? { transform: `translateY(${translateY}px)` }
-            : undefined
-        }
       >
-        <div className="relative flex items-center gap-2 px-1">
-          <div
-            className={cn(
-              "pointer-events-none absolute left-0 top-0 h-full w-12 z-10 bg-linear-to-r from-background to-transparent transition-opacity duration-300",
-              visible ? "opacity-100 " : "opacity-0",
-            )}
-          />
+        {/* Cápsula: mismo material que el header */}
+        <div
+          className={cn(
+            "relative flex items-center overflow-hidden rounded-full border border-border/70 bg-card/85 shadow-[0_6px_24px_-12px_rgb(0_0_0/0.3)] backdrop-blur-xl backdrop-saturate-150",
+            visible ? "pointer-events-auto" : "pointer-events-none",
+          )}
+        >
+          <div className="pointer-events-none absolute left-0 top-0 z-10 hidden h-full w-14 bg-linear-to-r from-card to-transparent md:block" />
 
           <Button
+            type="button"
             variant="ghost"
             size="icon"
             onClick={() => scroll("left")}
+            aria-label="Desplazar categorías a la izquierda"
             className={cn(
-              "absolute left-0 z-20 rounded-full h-7 md:h-9 transition-opacity duration-300",
-              visible ? "opacity-100" : "opacity-0 pointer-events-none",
+              "absolute left-1 z-20 hidden size-9 rounded-full md:inline-flex",
             )}
           >
             <MdNavigateBefore />
@@ -123,50 +135,44 @@ export function CategoryStickyBar({
 
           <div
             ref={listRef}
-            className={cn(
-              "flex gap-5 overflow-x-auto no-scrollbar flex-1 h-12 transition-[padding] duration-300",
-              visible ? "px-12 " : "px-2",
-            )}
+            className="no-scrollbar flex h-11 flex-1 items-center gap-1 overflow-x-auto px-1.5 md:h-12 md:px-12"
           >
             {categories.map((cat) => {
               const active = cat.id === activeId;
               return (
                 <Button
                   key={cat.id}
+                  type="button"
                   ref={(el) => {
                     chipRefs.current[cat.id] = el;
                   }}
-                  onClick={() => ScrollTo(cat.id, 90)}
+                  onClick={() => goToCategory(cat.id)}
+                  aria-current={active ? "true" : undefined}
                   variant="ghost"
                   className={cn(
-                    "px-1 rounded-none border-0 border-b-2 bg-transparent text-[11px] uppercase tracking-wider transition-colors hover:bg-transparent",
-                    "shrink-0 whitespace-nowrap h-full",
-                    "max-w-[60vw] md:max-w-55  font-normal font-serif leading-none tracking-tighter",
+                    "min-h-11 shrink-0 rounded-full px-3 text-xs uppercase tracking-wide transition-[background-color,color,transform] active:scale-95 md:px-4 md:text-sm",
+                    "max-w-[60vw] whitespace-nowrap font-serif leading-none",
                     active
-                      ? "border-primary text-foreground font-bold"
-                      : "border-transparent text-muted-foreground hover:text-foreground",
+                      ? "bg-primary font-bold text-primary-foreground hover:bg-primary hover:text-primary-foreground"
+                      : "font-normal text-muted-foreground hover:bg-accent hover:text-foreground",
                   )}
                 >
-                  {cat.name}
+                  <span className="truncate">{cat.name}</span>
                 </Button>
               );
             })}
           </div>
 
-          <div
-            className={cn(
-              "pointer-events-none absolute right-0 top-0 h-full w-12 z-10 bg-linear-to-l from-background to-transparent transition-opacity duration-300",
-              visible ? "opacity-100" : "opacity-0",
-            )}
-          />
+          <div className="pointer-events-none absolute right-0 top-0 z-10 h-full w-4 bg-linear-to-l from-card to-transparent md:w-14" />
 
           <Button
+            type="button"
             variant="ghost"
             size="icon"
             onClick={() => scroll("right")}
+            aria-label="Desplazar categorías a la derecha"
             className={cn(
-              "absolute right-0 z-20 rounded-full h-7 md:h-9 transition-opacity duration-300",
-              visible ? "opacity-100" : "opacity-0 pointer-events-none",
+              "absolute right-1 z-20 hidden size-9 rounded-full md:inline-flex",
             )}
           >
             <MdNavigateNext />

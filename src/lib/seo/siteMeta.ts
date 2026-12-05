@@ -107,7 +107,7 @@ export function createPageMetadata({
 
 export async function buildSiteMetadata(
   opts: SiteMetaOpts = {},
-): Promise<Metadata & { jsonLd?: unknown }> {
+): Promise<Metadata & { jsonLd: unknown }> {
   const siteName = opts.siteName ?? SITE_NAME;
   const baseUrl = (opts.url ?? SITE_URL).replace(/\/$/, "");
   const path = opts.path ? `/${opts.path.replace(/^\//, "")}` : "";
@@ -211,6 +211,5 @@ export async function buildSiteMetadata(
     },
   };
 
-  // adjuntamos jsonLd como campo adicional para que el caller pueda inyectarlo donde prefiera
-  return { ...(metadata as Metadata), jsonLd };
+  return { ...metadata, jsonLd };
 }

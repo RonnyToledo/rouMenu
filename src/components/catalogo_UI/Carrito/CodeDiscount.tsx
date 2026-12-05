@@ -19,7 +19,7 @@ export default function CodeDiscount({ compra, setCompra }: Props) {
   const [couponCode, setCouponCode] = useState<string>("");
 
   const applyCoupon = useCallback(() => {
-    const validCoupon = store.codeDiscount.find(
+    const validCoupon = store.discount_codes.find(
       (obj) => obj.code === couponCode,
     );
     if (!validCoupon) {
@@ -41,7 +41,7 @@ export default function CodeDiscount({ compra, setCompra }: Props) {
       title: "Código aplicado",
       description: `Descuento del ${validCoupon.discount}% aplicado correctamente.`,
     });
-  }, [couponCode, store.codeDiscount, setCompra]);
+  }, [store.discount_codes, setCompra, couponCode]);
 
   const removeCoupon = useCallback(() => {
     setAppliedCoupon(false);
@@ -72,13 +72,13 @@ export default function CodeDiscount({ compra, setCompra }: Props) {
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
               onKeyDown={handleKeyDown}
-              className="flex-1 h-8 border-none bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none px-0"
+              className="h-11 flex-1 border-none bg-transparent px-0 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
             />
             <Button
               onClick={applyCoupon}
               variant="ghost"
               size="sm"
-              className="rounded-full text-xs h-7 px-3 text-primary hover:bg-primary/10"
+              className="h-11 rounded-full px-4 text-xs text-primary hover:bg-primary/10"
               disabled={!couponCode}
             >
               Aplicar
@@ -99,7 +99,7 @@ export default function CodeDiscount({ compra, setCompra }: Props) {
               variant="ghost"
               size="icon"
               onClick={removeCoupon}
-              className="w-7 h-7 rounded-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors"
+              className="h-11 w-11 rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </Button>

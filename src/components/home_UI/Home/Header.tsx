@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Menu, X, ArrowLeft } from "lucide-react";
+import { Search, Menu, X, ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { IconType } from "react-icons/lib";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,10 @@ import Image from "next/image";
 import { logoApp } from "@/lib/core/image";
 import { useApp } from "@/context/AppContext";
 import {
-  Drawer,
-  DrawerContent,
+  ResponsiveDrawer,
+  ResponsiveDrawerContent,
+} from "@/components/ui/responsive-drawer";
+import {
   DrawerDescription,
   DrawerHeader,
   DrawerTrigger,
@@ -32,6 +34,9 @@ import {
   useRouteLoadingProgress,
   useScrollHide,
 } from "@/hooks/useHeaderBehavior";
+import { useHeaderMetrics } from "@/hooks/useNavMetrics";
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 type StoreHeaderProps = {
   /**
@@ -39,6 +44,7 @@ type StoreHeaderProps = {
    * según la ruta actual (/buscar).
    */
   searchMode?: boolean;
+  /** query/onQueryChange no se usan; se mantienen por compatibilidad. */
   query?: string;
   onQueryChange?: (value: string) => void;
   children: React.ReactNode;
@@ -71,6 +77,18 @@ const otherPages = [
 // botón genérico de "Buscar en Roumenu...".
 const routeInfo = otherPages;
 
+const primaryLinks = [
+  { href: "/lugares", label: "Lugares" },
+  { href: "/productos", label: "Productos" },
+  { href: "/planes", label: "Planes" },
+  { href: "/registrar-negocio", label: "Para negocios" },
+];
+
+// "Más páginas" sin repetir lo que ya está en "Explorar"
+const secondaryPages = otherPages.filter(
+  (page) => !primaryLinks.some((link) => link.href === page.href),
+);
+
 type PageInfo = { icon: IconType; title: string; subtitle: string };
 
 function getPageInfo(pathname: string, randomTitle?: string): PageInfo {
@@ -84,6 +102,9 @@ function getPageInfo(pathname: string, randomTitle?: string): PageInfo {
       subtitle: randomTitle || "Explora negocios",
     };
   }
+  const primary = primaryLinks.find((l) => pathname.startsWith(l.href));
+  if (primary && !routeInfo.some((l) => l.href === primary.href))
+    return { icon: FaShop, title: primary.label, subtitle: "RouMenu" };
   const match = routeInfo.find((l) => pathname.startsWith(l.href));
   if (match)
     return { icon: match.icon, title: match.label, subtitle: "RouMenu" };
@@ -106,39 +127,44 @@ export default function Header({
   const inputRef = useRef<HTMLInputElement>(null);
   const data = useApp()?.generalData ?? {};
   const [search, setSearch] = useState("");
+  const isMobile = useIsMobile();
 
   // --- Detección de ruta para activar el modo búsqueda ---
   const isSearchRoute = pathname?.startsWith("/buscar") ?? false;
   const searchMode = searchModeProp ?? isSearchRoute;
 
-  // --- Scroll-hide (tomado de Header) ---
+  // --- Scroll-hide ---
   const hidden = useScrollHide();
-  const lastScroll = useRef(0);
+  // Solo se navega cuando el usuario escribe; así no se borra ?buscar= al entrar
+  const typedRef = useRef(false);
+
+  // Sincroniza el input con la URL (enlace directo, atrás/adelante).
+  // Se usa window.location para no exigir <Suspense> como useSearchParams.
+  useEffect(() => {
+    typedRef.current = false;
+    if (pathname !== "/buscar") return;
+    const sync = () => {
+      typedRef.current = false;
+      setSearch(
+        new URLSearchParams(window.location.search).get("buscar") ?? "",
+      );
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [pathname]);
 
   useEffect(() => {
-    if (pathname !== "/buscar") return;
+    if (pathname !== "/buscar" || !typedRef.current) return;
     const id = setTimeout(() => {
-      const url = `/buscar${search ? `?buscar=${encodeURIComponent(search)}` : ""}`;
-      router.replace(url);
+      const query = new URLSearchParams(window.location.search);
+      if (search) query.set("buscar", search);
+      else query.delete("buscar");
+      const qs = query.toString();
+      router.replace(`/buscar${qs ? `?${qs}` : ""}`, { scroll: false });
     }, 300);
     return () => clearTimeout(id);
   }, [search, pathname, router]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const cur = window.pageYOffset;
-      const last = lastScroll.current;
-      const delta = cur - last;
-
-      // ignorar micro-movimientos (evita jitter)
-      if (Math.abs(delta) < 5) return;
-
-      lastScroll.current = cur;
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // Autofocus el input cuando entramos a /buscar (o cuando se fuerza searchMode)
   useEffect(() => {
@@ -148,6 +174,7 @@ export default function Header({
   // No esconder el header mientras el menú desplegable está abierto,
   // para no llevarnos el panel con él.
   const translateHidden = hidden && !menuOpen;
+  const headerRef = useHeaderMetrics(translateHidden);
 
   const loadProgress = useRouteLoadingProgress(pathname);
   const pageInfo = useMemo(
@@ -159,18 +186,18 @@ export default function Header({
     <>
       {!pathname.includes("/t/") ? (
         <header
-          className="sticky top-0 z-50 w-full bg-background/80 px-2 py-1 backdrop-blur-md transition-transform duration-300"
+          ref={headerRef}
+          className="nav-motion sticky top-0 z-50 w-full px-2 pb-1 pt-[max(0.375rem,env(safe-area-inset-top))] transition-transform duration-300"
           style={{
             transform: translateHidden ? "translateY(-100%)" : "translateY(0)",
           }}
         >
           {/* La burbuja */}
-          <div className="relative mx-auto flex h-12 max-w-2xl items-center gap-1 overflow-hidden rounded-full border border-border bg-card px-1 shadow-sm transition-colors hover:bg-accent/60">
-            {/* Relleno de "carga de página" — simula la barra del navegador
-                pero contenido dentro de la forma de la burbuja. */}
+          <div className="relative mx-auto flex h-13 max-w-7xl items-center gap-1 overflow-hidden rounded-full border border-border/70 bg-card/80 px-1.5 shadow-[0_6px_24px_-12px_rgb(0_0_0/0.3)] backdrop-blur-xl backdrop-saturate-150">
+            {/* Progreso de "carga de página" como línea inferior */}
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-accent/70 transition-[width] duration-300 ease-out"
+              className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300 ease-out"
               style={{
                 width: `${loadProgress}%`,
                 opacity: loadProgress > 0 ? 1 : 0,
@@ -185,7 +212,7 @@ export default function Header({
                   variant={"ghost"}
                   onClick={() => router.push("/")}
                   aria-label="Volver"
-                  className=" size-9 transition-none"
+                  className="size-10 shrink-0 rounded-full"
                 >
                   <ArrowLeft className="size-5" />
                 </Button>
@@ -200,7 +227,7 @@ export default function Header({
                     alt="RouMenu"
                     width={40}
                     height={40}
-                    className="size-11 rounded-full object-cover"
+                    className="size-10 rounded-full object-cover"
                   />
                 </Link>
               )}
@@ -212,10 +239,14 @@ export default function Header({
                     ref={inputRef}
                     type="text"
                     inputMode="search"
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => {
+                      typedRef.current = true;
+                      setSearch(e.target.value);
+                    }}
+                    aria-label="Buscar"
                     value={search}
                     placeholder={`Buscar ${data.random_title ?? "productos"}...`}
-                    className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground border-0 focus:ring-0 focus-visible:ring-0"
+                    className="h-10 w-full rounded-full border-0 bg-muted/70 px-4 text-base shadow-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
                   />
                 </div>
               ) : (
@@ -239,17 +270,37 @@ export default function Header({
                 </button>
               )}
 
+              <nav
+                aria-label="Navegación principal"
+                className="hidden shrink-0 items-center gap-1 lg:flex"
+              >
+                {primaryLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={pathname === link.href ? "page" : undefined}
+                    className={cn(
+                      "rounded-full px-3 py-2 text-sm font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                      pathname === link.href
+                        ? "bg-primary/10 text-primary hover:text-primary"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+
               {/* Derecha: botón de menú */}
 
-              <Drawer open={menuOpen} onOpenChange={setMenuOpen}>
+              <ResponsiveDrawer open={menuOpen} onOpenChange={setMenuOpen}>
                 <DrawerTrigger asChild>
                   <Button
                     type="button"
                     variant={"ghost"}
-                    onClick={() => setMenuOpen((v) => !v)}
                     aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
                     aria-expanded={menuOpen}
-                    className="size-11"
+                    className="size-10 shrink-0 rounded-full"
                   >
                     {menuOpen ? (
                       <X className="size-5" />
@@ -258,12 +309,20 @@ export default function Header({
                     )}
                   </Button>
                 </DrawerTrigger>
-                <DrawerContent className="mx-auto w-full max-w-md bg-white p-0">
-                  <DrawerHeader className="border-b border-slate-100 px-5 pb-4 pt-6 text-left">
-                    <DrawerTitle className="text-lg font-semibold text-slate-900">
+                <ResponsiveDrawerContent
+                  desktopHeight="full"
+                  className={cn(
+                    "flex flex-col bg-background/95 backdrop-blur-lg border-border p-3 transition-colors duration-300",
+                    isMobile
+                      ? "pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
+                      : "p-4",
+                  )}
+                >
+                  <DrawerHeader className="border-b border-border px-5 pb-4 pt-6 text-left">
+                    <DrawerTitle className="text-lg font-semibold text-foreground">
                       Navegación RouMenu
                     </DrawerTitle>
-                    <DrawerDescription className="text-sm text-slate-500">
+                    <DrawerDescription className="text-sm text-muted-foreground">
                       Accede a las secciones y páginas del proyecto.
                     </DrawerDescription>
                   </DrawerHeader>
@@ -272,24 +331,44 @@ export default function Header({
                     <Link
                       href="/buscar"
                       onClick={() => setMenuOpen(false)}
-                      className="mb-5 flex items-center gap-3 rounded-xl bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                      className="mb-5 flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
                     >
                       <FaSearch className="size-4" />
                       Buscar en RouMenu
                     </Link>
 
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                      Más páginas
+                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                      Explorar
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {otherPages.map((link) => (
+                    <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-1">
+                      {primaryLinks.map((link) => (
                         <Link
                           key={link.href}
                           href={link.href}
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                          className="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                         >
-                          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                          {link.label}
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="size-3.5 text-muted-foreground"
+                          />
+                        </Link>
+                      ))}
+                    </div>
+
+                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                      Más páginas
+                    </p>
+                    <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
+                      {secondaryPages.map((link) => (
+                        <Link
+                          key={link.href}
+                          href={link.href}
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                        >
+                          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                             <link.icon className="size-3.5" />
                           </span>
                           {link.label}
@@ -298,20 +377,20 @@ export default function Header({
                     </div>
                   </div>
 
-                  <DrawerFooter className="border-t border-slate-100 bg-slate-50 text-sm text-slate-600">
+                  <DrawerFooter className="border-t border-border text-sm text-muted-foreground">
                     <div className="flex items-center justify-between">
                       <span>¿Necesitas soporte?</span>
                       <Link
                         href="/contacto"
                         onClick={() => setMenuOpen(false)}
-                        className="font-semibold text-slate-900 underline underline-offset-2"
+                        className="font-semibold text-foreground underline underline-offset-2"
                       >
                         Contáctanos
                       </Link>
                     </div>
                   </DrawerFooter>
-                </DrawerContent>
-              </Drawer>
+                </ResponsiveDrawerContent>
+              </ResponsiveDrawer>
             </div>
           </div>
         </header>

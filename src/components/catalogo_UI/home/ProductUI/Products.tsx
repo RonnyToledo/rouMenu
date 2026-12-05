@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useContext, useMemo } from "react";
+import React, { useContext, useMemo, useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Search, X } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
 import {
   deduplicateProductsByProductId,
   getCategoriesWithProducts,
   getUncategorizedProducts,
 } from "@/lib/catalog/categorySelectors";
-import { AppState, Categoria, Product } from "@/types/InitialStatus";
+import { AppState, Category, Product } from "@/types/InitialStatus";
 import { useStickyHeader } from "@/hooks/useStickyHeader";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { CategoryStickyBar } from "./CategoryStickyBar";
@@ -31,11 +33,44 @@ type FlatItem =
 
 export default function Products() {
   const { store } = useContext(MyContext);
-  const categories = store.categorias;
+  const categories = store.categories;
   const products = store.products;
   const { sentinelRef } = useStickyHeader();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  const [categoryFilter, setCategoryFilter] = useState(
+    searchParams.get("cat") ?? "all",
+  );
+  const [onlyAvailable, setOnlyAvailable] = useState(
+    searchParams.get("disp") === "1",
+  );
 
-  console.log(store);
+  useEffect(() => {
+    setQuery(searchParams.get("q") ?? "");
+    setCategoryFilter(searchParams.get("cat") ?? "all");
+    setOnlyAvailable(searchParams.get("disp") === "1");
+  }, [searchParams]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const params = new URLSearchParams(searchParams.toString());
+      const q = query.trim();
+      if (q) params.set("q", q);
+      else params.delete("q");
+      if (categoryFilter && categoryFilter !== "all")
+        params.set("cat", categoryFilter);
+      else params.delete("cat");
+      if (onlyAvailable) params.set("disp", "1");
+      else params.delete("disp");
+      const qs = params.toString();
+      const next = qs ? `${pathname}?${qs}` : pathname;
+      const current = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
+      if (next !== current) router.replace(next, { scroll: false });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, categoryFilter, onlyAvailable, pathname, router, searchParams]);
 
   const layoutMode: CatalogLayoutMode =
     store?.edit?.catalogLayout === "masonry" ? "masonry" : "classic";
@@ -46,7 +81,7 @@ export default function Products() {
       categories,
       products,
       store.isPremiumMember,
-    ).sort((a, b) => (a.order || 0) - (b.order || 0));
+    ).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   }, [categories, products, store.isPremiumMember]);
 
   const uncategorizedProducts = useMemo(() => {
@@ -59,44 +94,120 @@ export default function Products() {
     SCROLL_SPY_OFFSET,
   );
 
+  const normalizedQuery = query.trim().toLowerCase();
+  const hasActiveFilters =
+    normalizedQuery.length > 0 || categoryFilter !== "all" || onlyAvailable;
+  const isAvailable = (p: Product) =>
+    p.for_sale !== false &&
+    (!store.stock_enabled || (p.selected_variant?.stock ?? 0) > 0);
+  const filteredProducts = useMemo(() => {
+    if (!hasActiveFilters) return [];
+    return deduplicateProductsByProductId(products ?? [])
+      .filter((p) => p.visible !== false)
+      .filter((p) =>
+        categoryFilter === "all" ? true : p.category_id === categoryFilter,
+      )
+      .filter((p) => (onlyAvailable ? isAvailable(p) : true))
+      .filter((p) => {
+        if (!normalizedQuery) return true;
+        const haystack =
+          `${p.title ?? ""} ${p.description ?? ""}`.toLowerCase();
+        return haystack.includes(normalizedQuery);
+      })
+      .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+  }, [
+    products,
+    hasActiveFilters,
+    categoryFilter,
+    onlyAvailable,
+    normalizedQuery,
+    store.stock_enabled,
+  ]);
+
   return (
     <div className="mt-2" id="products">
       {/* sentinel de 1px, no ocupa espacio real */}
       <div ref={sentinelRef} className="h-px" />
 
-      <CategoryStickyBar
-        categories={sortedCategories}
-        activeId={activeCategoryId}
-        category_hidden={store.edit.category_hidden}
-      />
-      {store.edit.category_hidden ? <div className="h-10" /> : null}
-
-      {layoutMode === "masonry" ? (
-        <MasonryLayout
-          store={store}
-          sortedCategories={sortedCategories}
-          products={products}
-          uncategorizedProducts={uncategorizedProducts}
-        />
+      {hasActiveFilters ? (
+        <section className="mb-8 px-2">
+          <div className="mb-3 flex items-end justify-between gap-3 px-2">
+            <h2 className="font-serif text-xl font-normal leading-tight tracking-tight">
+              Resultados
+            </h2>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {filteredProducts.length}{" "}
+              {filteredProducts.length === 1 ? "producto" : "productos"}
+            </span>
+          </div>
+          {filteredProducts.length > 0 ? (
+            <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 sm:gap-x-3 xl:grid-cols-4">
+              {filteredProducts.map((product, i) => (
+                <div key={product.product_id} className="break-inside-avoid">
+                  <ProductGrid
+                    product={product}
+                    banner={store?.poster_url || BannerApp || logoApp}
+                    i={i}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="px-2 py-8 text-sm text-muted-foreground">
+              No encontramos productos con esos filtros.
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategoryFilter("all");
+                  setOnlyAvailable(false);
+                }}
+                className="ml-2 font-semibold text-foreground underline underline-offset-4"
+              >
+                Limpiar filtros
+              </button>
+            </p>
+          )}
+        </section>
       ) : (
-        <ClassicLayout
-          store={store}
-          sortedCategories={sortedCategories}
-          uncategorizedProducts={uncategorizedProducts}
-        />
+        <>
+          <CategoryStickyBar
+            categories={sortedCategories}
+            activeId={activeCategoryId}
+            category_hidden={store.edit.category_hidden}
+          />
+          {store.edit.category_hidden ? <div className="h-10" /> : null}
+
+          {layoutMode === "masonry" ? (
+            <MasonryLayout
+              store={store}
+              sortedCategories={sortedCategories}
+              products={products}
+              uncategorizedProducts={uncategorizedProducts}
+            />
+          ) : (
+            <ClassicLayout
+              store={store}
+              sortedCategories={sortedCategories}
+              uncategorizedProducts={uncategorizedProducts}
+            />
+          )}
+        </>
       )}
 
-      <div className="flex flex-wrap gap-2 mb-8 px-2">
-        {sortedCategories.map((tag) => (
-          <Link
-            href={`#${tag.id}`}
-            key={tag.id}
-            className="text-xs px-3 py-1.5 rounded-full bg-secondary border border-border text-muted-foreground hover:text-foreground transition-colors  font-normal"
-          >
-            {tag.name}
-          </Link>
-        ))}
-      </div>
+      {!normalizedQuery && (
+        <div className="flex flex-wrap gap-2 mb-8 px-2">
+          {sortedCategories.map((tag) => (
+            <Link
+              href={`#${tag.id}`}
+              key={tag.id}
+              className="min-h-11 inline-flex items-center rounded-full bg-secondary px-3 py-1.5 text-xs font-normal text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {tag.name}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -114,7 +225,7 @@ function ClassicLayout({
   uncategorizedProducts,
 }: {
   store: AppState;
-  sortedCategories: Categoria[];
+  sortedCategories: Category[];
   uncategorizedProducts: Product[];
 }) {
   return (
@@ -126,7 +237,7 @@ function ClassicLayout({
       {uncategorizedProducts.length > 0 && (
         <UncategorizedSection
           products={uncategorizedProducts}
-          banner={store?.urlPoster || BannerApp || logoApp}
+          banner={store?.poster_url || BannerApp || logoApp}
         />
       )}
     </>
@@ -137,31 +248,34 @@ function CategoryItem({
   categoria,
   store,
 }: {
-  categoria: Categoria;
+  categoria: Category;
   store: AppState;
 }) {
   const products = useMemo(
     () =>
       deduplicateProductsByProductId(
-        store.products.filter((p) => p.caja === categoria.id),
-      ).sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)),
+        store.products.filter((p) => p.category_id === categoria.id),
+      ).sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0)),
     [store.products, categoria.id],
   );
 
   return (
-    <section id={categoria.id} className="scroll-mt-24 mb-12">
-      <div className="flex items-center justify-center mx-auto px-2 mb-2">
-        <h2 className="text-lg  font-normal font-serif leading-none tracking-tighter uppercase line-clamp-1">
+    <section id={categoria.id} className="scroll-mt-24 mb-8 md:mb-12">
+      <div className="mb-3 flex items-end justify-between gap-3 px-4">
+        <h2 className="line-clamp-1 font-serif text-xl font-normal leading-tight tracking-tight">
           {categoria.name}
         </h2>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {products.length} {products.length === 1 ? "producto" : "productos"}
+        </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 px-2">
+      <div className="grid grid-cols-2 gap-x-2 gap-y-4 px-2 sm:grid-cols-3 sm:gap-x-3 xl:grid-cols-4">
         {products.map((product, i) => (
-          <div key={product.productId} className="break-inside-avoid mb-2">
+          <div key={product.product_id} className="break-inside-avoid">
             <ProductGrid
               product={product}
-              banner={store?.urlPoster || BannerApp || logoApp}
+              banner={store?.poster_url || BannerApp || logoApp}
               i={i}
             />
           </div>
@@ -181,20 +295,26 @@ function UncategorizedSection({
   const visibleProducts = useMemo(
     () =>
       deduplicateProductsByProductId(products).sort(
-        (a, b) => (a.order || 0) - (b.order || 0),
+        (a, b) => (a.sort_order || 0) - (b.sort_order || 0),
       ),
     [products],
   );
 
   return (
     <section id={UNCATEGORIZED_ID} className="scroll-mt-24 mb-6">
-      <div className="px-4 mb-2">
-        <h2 className="text-base font-semibold uppercase">Otros productos</h2>
+      <div className="mb-3 flex items-end justify-between gap-3 px-4">
+        <h2 className="font-serif text-xl font-normal leading-tight tracking-tight">
+          Otros productos
+        </h2>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {visibleProducts.length}{" "}
+          {visibleProducts.length === 1 ? "producto" : "productos"}
+        </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 px-2">
+      <div className="grid grid-cols-2 gap-x-2 gap-y-4 px-2 sm:grid-cols-3 sm:gap-x-3 xl:grid-cols-4">
         {visibleProducts.map((product, i) => (
-          <div key={product.productId} className="break-inside-avoid mb-2">
+          <div key={product.product_id} className="break-inside-avoid">
             <ProductGrid product={product} banner={banner} i={i} />
           </div>
         ))}
@@ -218,7 +338,7 @@ function MasonryLayout({
   uncategorizedProducts,
 }: {
   store: AppState;
-  sortedCategories: Categoria[];
+  sortedCategories: Category[];
   products: Product[];
   uncategorizedProducts: Product[];
 }) {
@@ -227,8 +347,8 @@ function MasonryLayout({
 
     sortedCategories.forEach((categoria) => {
       const catProducts = deduplicateProductsByProductId(
-        products.filter((p) => p.caja === categoria.id),
-      ).sort((a, b) => (a.order || 0) - (b.order || 0));
+        products.filter((p) => p.category_id === categoria.id),
+      ).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
       if (catProducts.length === 0) return;
 
@@ -245,7 +365,7 @@ function MasonryLayout({
     if (uncategorizedProducts.length > 0) {
       items.push({ kind: "anchor", id: UNCATEGORIZED_ID });
       deduplicateProductsByProductId(uncategorizedProducts)
-        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
         .forEach((product) =>
           items.push({ kind: "product", product, categoryName: "Otros" }),
         );
@@ -277,16 +397,16 @@ function MasonryLayout({
       <div key={item.id} id={item.id} className="h-px" aria-hidden />
     ) : (
       <ProductGrid
-        key={item.product.productId}
+        key={item.product.product_id}
         product={item.product}
-        banner={store?.urlPoster || BannerApp || logoApp}
+        banner={store?.poster_url || BannerApp || logoApp}
         i={0}
         categoryName={item.categoryName}
       />
     );
 
   return (
-    <div className="flex gap-2 px-2 mt-2">
+    <div className="mx-auto mt-2 flex max-w-5xl gap-3 px-3">
       <div className="flex-1 flex flex-col gap-2 min-w-0">
         {leftItems.map(renderItem)}
       </div>

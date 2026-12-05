@@ -8,14 +8,25 @@ export function useScrollHide(threshold = 5) {
   const last = useRef(0);
 
   useEffect(() => {
+    // Parte de la posición real: la página puede montar ya desplazada
+    last.current = window.scrollY;
+
     const onScroll = () => {
-      const cur = window.pageYOffset;
+      const cur = window.scrollY;
+
+      // Arriba del todo siempre visible, aunque el movimiento sea mínimo
+      if (cur <= 0) {
+        setHidden(false);
+        last.current = 0;
+        return;
+      }
+
       const delta = cur - last.current;
 
       // ignorar micro-movimientos (evita jitter)
       if (Math.abs(delta) < threshold) return;
 
-      setHidden(cur > 0 && delta > 0);
+      setHidden(delta > 0);
       last.current = cur;
     };
 
@@ -31,26 +42,23 @@ export function useScrollHide(threshold = 5) {
 // desvanece.
 export function useRouteLoadingProgress(pathname: string) {
   const [progress, setProgress] = useState(0);
-  const isFirstRender = useRef(true);
+  const previousPath = useRef(pathname);
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    const t0 = setTimeout(() => setProgress(0), 15);
-    const t1 = setTimeout(() => setProgress(55), 120);
-    const t2 = setTimeout(() => setProgress(85), 320);
-    const t3 = setTimeout(() => {
-      setProgress(100);
-      setTimeout(() => setProgress(0), 250);
-    }, 550);
-    return () => {
-      clearTimeout(t0);
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
+    // Compara la ruta: no se dispara en el primer montaje, tampoco en StrictMode
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+
+    const timers = [
+      [15, 0],
+      [120, 55],
+      [320, 85],
+      [550, 100],
+      [800, 0],
+    ].map(([delay, value]) => setTimeout(() => setProgress(value), delay));
+
+    // Se cancelan todos: ninguno pisa la animación de la ruta siguiente
+    return () => timers.forEach(clearTimeout);
   }, [pathname]);
 
   return progress;

@@ -26,8 +26,10 @@ const StepIndicator = memo(function StepIndicator({
           return (
             <button
               key={step.id}
+              type="button"
               onClick={() => setCurrentStep(step.id)}
-              className="relative z-10 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors duration-200"
+              aria-current={isActive ? "step" : undefined}
+              className="relative z-10 flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200"
             >
               {isActive && (
                 <motion.div

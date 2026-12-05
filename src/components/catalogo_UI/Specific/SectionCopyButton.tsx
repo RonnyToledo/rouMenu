@@ -37,7 +37,7 @@ export default function SectionCopyButton({
       disabled={busy}
       aria-disabled={busy}
       aria-label="Copiar sección"
-      className="text-muted-foreground bg-radial from-product/20 to-transparent hover:underline flex items-center p-1.5! rounded-full"
+      className="text-muted-foreground bg-radial from-product/20 to-transparent hover:underline flex size-9 shrink-0 items-center justify-center rounded-full"
     >
       <Copy className="size-4" />
     </button>

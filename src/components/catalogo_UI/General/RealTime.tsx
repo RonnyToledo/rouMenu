@@ -60,15 +60,15 @@ export default function SitioRealtime({ uuid }: Props) {
   const navigateToProduct = useCallback(
     (productId: string, category: string) => {
       if (
-        pathname === `/t/${store.sitioweb}` ||
-        pathname === `/t/${store.sitioweb}/category/${category}`
+        pathname === `/t/${store.slug}` ||
+        pathname === `/t/${store.slug}/category/${category}`
       ) {
         ScrollTo(productId, 120);
       } else {
-        router.push(`/t/${store.sitioweb}/producto/${productId}`);
+        router.push(`/t/${store.slug}/producto/${productId}`);
       }
     },
-    [pathname, store.sitioweb, router],
+    [pathname, store.slug, router],
   );
 
   useEffect(() => {

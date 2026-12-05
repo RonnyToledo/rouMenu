@@ -105,7 +105,7 @@ export default function ShareButton({
   }
 
   return (
-    <div>
+    <>
       <Button
         type="button"
         variant={"ghost"}
@@ -120,6 +120,6 @@ export default function ShareButton({
       >
         {children ?? <FaRegShareFromSquare />}
       </Button>
-    </div>
+    </>
   );
 }

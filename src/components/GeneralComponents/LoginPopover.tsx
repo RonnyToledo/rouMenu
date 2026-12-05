@@ -175,7 +175,7 @@ export default function LoginPopover({
         <button
           onClick={handleGoogleLoginPopup}
           disabled={loading1}
-          className="w-full flex items-center justify-center gap-3 bg-white dark:bg-slate-700 border-2 border-slate-300 dark:border-slate-600 rounded-lg px-6 py-3 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-slate-400 dark:hover:border-slate-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-3 bg-white dark:bg-slate-700 border-2 border-slate-300 dark:border-slate-600 rounded-lg px-6 py-3 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-600 hover:border-slate-400 dark:hover:border-slate-500 transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading1 ? (
             <div className="w-5 h-5 border-2 border-slate-300 dark:border-slate-500 border-t-slate-700 dark:border-t-slate-200 rounded-full animate-spin" />

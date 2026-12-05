@@ -75,11 +75,15 @@ export default React.memo(function ProductGrid({
   const { store } = useContext(MyContext);
   const router = useRouter();
 
-  const isNew = useMemo(() => isNewProduct(product.creado), [product.creado]);
+  const isNew = useMemo(
+    () => isNewProduct(product.created_at),
+    [product.created_at],
+  );
   const currentCurrency = useMemo(
     () =>
-      store.monedas.find((m) => m.id === product.default_moneda)?.nombre || "",
-    [store.monedas, product.default_moneda],
+      store.monedas.find((m) => m.id === product.default_currency_id)?.nombre ||
+      "",
+    [store.monedas, product.default_currency_id],
   );
   const displayPrice = useMemo(
     () => getVariantBasePrice(product.selected_variant),
@@ -92,10 +96,13 @@ export default React.memo(function ProductGrid({
   const currencyDisabled = !!product.selected_variant?.currencyDisabled;
   const needsProductPage = useMemo(() => variantCount > 1, [variantCount]);
   const hasMultipleVariants = variantCount > 1;
+  const hasVolumeDiscount =
+    (product.selected_variant?.quantity_discounts?.length ?? 0) > 0;
+  const hasBadges = isNew || !!product.favorite || hasVolumeDiscount;
 
   const productUrl = useMemo(
-    () => `/t/${store.sitioweb}/producto/${product.productId}`,
-    [store.sitioweb, product.productId],
+    () => `/t/${store.slug}/producto/${product.product_id}`,
+    [store.slug, product.product_id],
   );
   const handleNavigateToProduct = useCallback(() => {
     router.push(productUrl);
@@ -105,7 +112,7 @@ export default React.memo(function ProductGrid({
   if (featured) {
     return (
       <motion.div
-        id={product.productId}
+        id={product.product_id}
         className="col-span-2 row-span-2"
         initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -134,7 +141,7 @@ export default React.memo(function ProductGrid({
 
   const { label: stockLabel, cls: stockCls } = stockChip(
     isInStock,
-    store.stocks,
+    store.stock_enabled,
   );
   const { label: currencyLabel, cls: currencyCls } = currencyDisabled
     ? {
@@ -145,7 +152,7 @@ export default React.memo(function ProductGrid({
 
   return (
     <motion.div
-      id={product.productId}
+      id={product.product_id}
       className={wrapperCls}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
@@ -157,8 +164,8 @@ export default React.memo(function ProductGrid({
         className={cn("relative block overflow-hidden rounded-lg shrink-0")}
       >
         <AppImage
-          key={`${product.productId}-${product.selected_variant?.image || ""}-${banner}`}
-          width={200}
+          key={`${product.product_id}-${product.selected_variant?.image || ""}-${banner}`}
+          width={100}
           height={100}
           placeholder="blur"
           blurDataURL={product.selected_variant?.image || banner}
@@ -180,7 +187,7 @@ export default React.memo(function ProductGrid({
         {currencyLabel ? (
           <span
             className={cn(
-              "absolute top-2 left-2 text-[9px] font-medium tracking-wide uppercase px-2 py-0.75 rounded-full",
+              "absolute top-2 left-2 rounded-full px-2 py-1 text-[10px] font-medium uppercase tracking-wide",
               currencyCls,
             )}
           >
@@ -190,7 +197,7 @@ export default React.memo(function ProductGrid({
           stockLabel && (
             <span
               className={cn(
-                "absolute top-2 left-2 text-[9px] font-medium tracking-wide uppercase px-2 py-0.75 rounded-full",
+                "absolute top-2 left-2 rounded-full px-2 py-1 text-[10px] font-medium uppercase tracking-wide",
                 stockCls,
               )}
             >
@@ -201,7 +208,7 @@ export default React.memo(function ProductGrid({
 
         {/* Rating badge */}
         {product.coment?.promedio ? (
-          <span className="absolute top-2 right-2 flex items-center gap-1 text-[10px] text-white bg-black/55 backdrop-blur-lg px-2 py-0.75 rounded-full">
+          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[10px] text-white backdrop-blur-lg">
             <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
             {product.coment.promedio}
           </span>
@@ -209,24 +216,24 @@ export default React.memo(function ProductGrid({
 
         {/* Discount badge */}
         {pct ? (
-          <span className="absolute bottom-2 left-2 text-[10px] font-medium bg-rose-500/85 text-white backdrop-blur-lg px-2 py-0.75 rounded-full">
+          <span className="absolute bottom-2 left-2 rounded-full bg-rose-500/85 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-lg">
             -{pct}%
           </span>
         ) : null}
 
         {/* Category badge */}
         {categoryName && (
-          <span className="absolute bottom-2 right-2 text-[9px] font-medium uppercase tracking-wider text-white/90 bg-black/40 backdrop-blur-sm px-2 py-0.75 rounded-full">
+          <span className="absolute bottom-2 right-2 rounded-full bg-black/40 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-white/90 backdrop-blur-sm">
             {categoryName}
           </span>
         )}
       </Link>
 
       {/* ── Content block ── */}
-      <div className="p-2 flex flex-col justify-between gap-1.5 min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 p-1.5 pt-2 md:gap-1.5 md:p-3">
         {/* Variants pill */}
         {hasMultipleVariants && (
-          <span className="text-[9px] font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-full self-start leading-tight">
+          <span className="self-start rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium leading-tight text-muted-foreground">
             {variantCount} variantes
           </span>
         )}
@@ -235,7 +242,7 @@ export default React.memo(function ProductGrid({
         <Link href={productUrl}>
           <h4
             className={cn(
-              "font-serif text-[15px] font-normal tracking-tight text-foreground line-clamp-2 leading-snug",
+              "line-clamp-2 font-serif text-[15px] font-normal leading-snug tracking-tight text-foreground md:text-base",
               "group-hover:text-primary transition-colors duration-200",
             )}
           >
@@ -244,26 +251,28 @@ export default React.memo(function ProductGrid({
         </Link>
 
         {/* Description */}
-        {!store?.edit?.minimalista && product.descripcion && (
-          <p className="text-[10px] text-muted-foreground line-clamp-2 leading-relaxed">
-            {cleanDescription(product.descripcion)}
+        {!store?.edit?.minimalista && product.description && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground md:text-sm">
+            {cleanDescription(product.description)}
           </p>
         )}
 
         {/* Badges row */}
-        <div className="flex flex-wrap gap-1">
-          {isNew && <EclipseBadge color="red">Nuevo</EclipseBadge>}
-          {product.favorito && (
-            <EclipseBadge color="caramel">Popular</EclipseBadge>
-          )}
-          {product.selected_variant?.quantity_discounts?.length ? (
-            <EclipseBadge color="teal">Precio por volumen</EclipseBadge>
-          ) : null}
-        </div>
+        {hasBadges && (
+          <div className="flex flex-wrap gap-1">
+            {isNew && <EclipseBadge color="red">Nuevo</EclipseBadge>}
+            {product.favorite && (
+              <EclipseBadge color="caramel">Popular</EclipseBadge>
+            )}
+            {hasVolumeDiscount ? (
+              <EclipseBadge color="teal">Precio por volumen</EclipseBadge>
+            ) : null}
+          </div>
+        )}
 
         {/* Price + CTA */}
-        <div className="flex items-center justify-between mt-auto pt-1 h-8">
-          {product.venta ? (
+        <div className="flex items-center justify-between mt-auto pt-1 min-h-9">
+          {product.for_sale ? (
             <ProductPrice
               price={displayPrice}
               old_price={old_price}
@@ -275,16 +284,16 @@ export default React.memo(function ProductGrid({
             <div />
           )}
 
-          {store?.carrito &&
-            product.venta &&
+          {store?.cart_enabled &&
+            product.for_sale &&
             !currencyDisabled &&
             (needsProductPage ? (
               <Button
                 type="button"
                 onClick={handleNavigateToProduct}
-                aria-label="Ver opciones"
+                aria-label={`Ver opciones de compra de ${product.title}`}
                 className={cn(
-                  "size-7 flex items-center bg-primary justify-center shrink-0 rounded-full",
+                  "size-9 flex items-center bg-primary justify-center shrink-0 rounded-full",
                   "text-primary-foreground transition-colors duration-200 hover:bg-primary/90",
                 )}
               >
@@ -321,7 +330,7 @@ function EclipseBadge({
   return (
     <span
       className={cn(
-        "text-[8px] font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-sm",
+        "text-[10px] font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-sm",
         badgeColors[color],
       )}
     >
@@ -342,7 +351,7 @@ function EclipseCartAction({
   if (!isInStock) {
     return (
       <StockAlertButton
-        productId={product.productId}
+        productId={product.product_id}
         variantId={product.selected_variant.id}
         variant="icon"
       />
@@ -372,12 +381,12 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
     <Link
       href={productUrl}
       className={cn(
-        "group relative block rounded-2xl overflow-hidden border border-border hover:border-primary/40 transition-all duration-400 h-full aspect-14/9 hover:shadow-lg",
+        "group relative block rounded-2xl overflow-hidden border border-border hover:border-primary/40 transition duration-200 h-full aspect-14/9 hover:shadow-lg",
       )}
     >
       <AppImage
-        key={`${product.productId}-${product.selected_variant?.image || ""}-${banner}`}
-        width={200}
+        key={`${product.product_id}-${product.selected_variant?.image || ""}-${banner}`}
+        width={100}
         height={100}
         placeholder="blur"
         blurDataURL={product.selected_variant?.image || banner}
@@ -411,7 +420,7 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
               Agotado
             </span>
           )}
-          {product.favorito && (
+          {product.favorite && (
             <span className="text-[10px] px-3 py-1 rounded-full bg-amber-500/25 text-amber-300">
               Popular
             </span>
@@ -424,9 +433,9 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
         </h3>
 
         {/* Description */}
-        {product.descripcion && (
+        {product.description && (
           <p className="text-[12px] text-white/65 mb-3 line-clamp-1">
-            {cleanDescription(product.descripcion)}
+            {cleanDescription(product.description)}
           </p>
         )}
 
@@ -464,13 +473,15 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
   const old_price = product.selected_variant?.old_price;
   const currencyDisabled = !!product.selected_variant?.currencyDisabled;
   const isDisabled =
-    (store.stocks && productCant >= productStock) || currencyDisabled;
+    (store.stock_enabled && productCant >= productStock) ||
+    currencyDisabled ||
+    product.for_sale === false;
 
   const handleIncrement = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
       if (isDisabled) return;
-      ScrollTo(product.productId, 120);
+      ScrollTo(product.product_id, 120);
       dispatchStore({
         type: "AddCart",
         payload: JSON.stringify({
@@ -505,17 +516,48 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
   return (
     <div className="flex items-center justify-between">
       {/* Price block */}
-      <ProductPrice
-        price={displayPrice}
-        old_price={old_price}
-        currency={currentCurrency}
-        size="lg"
-        onDark
-        unavailable={currencyDisabled}
-      />
+      {product.for_sale ? (
+        <ProductPrice
+          price={displayPrice}
+          old_price={old_price}
+          currency={currentCurrency}
+          size="lg"
+          onDark
+          unavailable={currencyDisabled}
+        />
+      ) : (
+        <span className="text-sm font-medium text-white/80">
+          No disponible para compra
+        </span>
+      )}
 
       {/* Cart controls */}
-      {currencyDisabled ? (
+      {!product.for_sale ? (
+        productCant > 0 ? (
+          <div className="flex items-center gap-2 rounded-full bg-white/10 px-2 py-1 text-white">
+            <button
+              type="button"
+              onClick={handleDecrement}
+              className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
+              aria-label={productCant === 1 ? "Eliminar del carrito" : "Reducir cantidad"}
+            >
+              {productCant === 1 ? (
+                <FaRegTrashCan className="size-4" />
+              ) : (
+                <TbShoppingCartMinus className="size-4" />
+              )}
+            </button>
+            <span className="min-w-5 text-center text-sm font-medium">
+              {productCant}
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm text-white/60">
+            <TbShoppingCartOff className="size-4" />
+            No disponible
+          </div>
+        )
+      ) : currencyDisabled ? (
         <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white/40 text-sm">
           <TbShoppingCartOff className="size-4" />
           No disponible
@@ -569,7 +611,7 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
 /* ─── Helpers ───────────────────────────────────────────────── */
 
 /**
- * Limpia el formato raro del campo descripcion que viene del backend:
+ * Limpia el formato raro del campo description que viene del backend:
  * {"Yogurt Natural ", " Topin"} → "Yogurt Natural, Topin"
  */
 function cleanDescription(raw?: string | null): string {

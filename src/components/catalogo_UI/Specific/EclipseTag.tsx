@@ -8,7 +8,7 @@ export default function EclipseTag({ children }: { children: string }) {
   };
   const cls = colorMap[children] ?? "bg-product/20";
   return (
-    <span className={`text-[10px] font-medium px-3 py-0.5 rounded-full ${cls}`}>
+    <span className={`text-[11px] font-medium px-2.5 py-1 rounded-full ${cls}`}>
       {children}
     </span>
   );

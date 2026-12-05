@@ -14,9 +14,5 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <div>
-      <UserContextProvider>{children}</UserContextProvider>
-    </div>
-  );
+  return <UserContextProvider>{children}</UserContextProvider>;
 }

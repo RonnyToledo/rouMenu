@@ -5,6 +5,7 @@ import {
   Package,
   Palette,
   ShoppingBag,
+  Sparkles,
   Tag,
 } from "lucide-react";
 import type { HomePlan } from "./Home";
@@ -67,6 +68,14 @@ export const planFeatures = [
     description:
       "Accede a más opciones para adaptar la apariencia de tu catálogo.",
     icon: Palette,
+  },
+  {
+    key: "sales_agent",
+    label: "Agente de ventas",
+    type: "feature",
+    description:
+      "Responde solo sobre el catálogo y la información publicada de tu tienda.",
+    icon: Sparkles,
   },
   {
     key: "soporte_prioritario",

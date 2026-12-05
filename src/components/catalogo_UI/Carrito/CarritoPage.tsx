@@ -2,13 +2,14 @@
 
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import { MyContext } from "@/context/MyContext";
-import { useRouter } from "next/navigation";
 import { v4 as uuidv4 } from "uuid";
 import { smartRound } from "@/functions/precios";
-import { CartAddLoadingOverlay } from "./CartClean";
 import { useAuth } from "@/context/AppContext";
 import PreviewRatingGeneral from "../General/PreviewRatingGeneral";
 import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
+import { ShoppingBag } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Details from "./Details";
 import Resumen from "./Resumen";
 import CodeDiscount from "./CodeDiscount";
@@ -24,6 +25,7 @@ import {
 } from "../../cart/CartContactStorage";
 import type { CompraInterface } from "@/types/interfaces_Cart";
 import { isAcceptingOrdersNow } from "@/lib/store/orderAvailability";
+import { CartReminderPrompt } from "@/components/CartReminderPrompt";
 
 const INITIAL_PURCHASE: CompraInterface = {
   pago: "cash",
@@ -46,19 +48,19 @@ const stepVariants = {
 };
 
 export default function CartPage() {
-  const router = useRouter();
   const { user, loading } = useAuth();
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store, dispatchStore, cartHydrated, cartHydrationError } =
+    useContext(MyContext);
 
   const newUID = useMemo(() => uuidv4(), []);
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
-  const [count, setCount] = useState(3);
+  const [cartSyncReady, setCartSyncReady] = useState(false);
   const [scheduleCheckTime, setScheduleCheckTime] = useState(() => new Date());
   const isAcceptingOrders =
     !!store.compraUUID || isAcceptingOrdersNow(store, scheduleCheckTime);
 
   const persistedContact = useMemo(
-    () => loadStoredCartContact(store.sitioweb || ""),
+    () => loadStoredCartContact(store.slug || ""),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -77,6 +79,10 @@ export default function CartPage() {
   const { sentinelRef } = useStickyHeader();
 
   useSyncPurchaseWithStore(store, setPurchase);
+
+  useEffect(() => {
+    setCartSyncReady(cartHydrated);
+  }, [cartHydrated]);
 
   const { downloading, showRatingModal, handleOrderClick, handleCloseRating } =
     useOrderSubmission({
@@ -99,25 +105,10 @@ export default function CartPage() {
     return () => clearInterval(interval);
   }, []);
 
-  // Redirige al home si el carrito quedó vacío (ej: tras enviar el pedido)
-  useEffect(() => {
-    if (purchase.pedido.length === 0 && store.sitioweb) {
-      const interval = setInterval(() => setCount((prev) => prev - 1), 1000);
-      const timeout = setTimeout(
-        () => router.push(`/t/${store.sitioweb}`),
-        3000,
-      );
-      return () => {
-        clearInterval(interval);
-        clearTimeout(timeout);
-      };
-    }
-  }, [purchase.pedido.length, store.sitioweb, router]);
-
   // Persiste los datos de contacto/entrega para la próxima visita
   useEffect(() => {
-    if (!store.sitioweb) return;
-    saveStoredCartContact(store.sitioweb, {
+    if (!store.slug) return;
+    saveStoredCartContact(store.slug, {
       nombre: purchase.people,
       phone: purchase.phonenumber,
       lugar: purchase.lugar,
@@ -130,12 +121,12 @@ export default function CartPage() {
     purchase.lugar,
     purchase.direccion,
     purchase.descripcion,
-    store.sitioweb,
+    store.slug,
   ]);
 
   useEffect(() => {
     const deliveryOptions = [
-      ...(store.local || (store.envios?.length ?? 0) === 0
+      ...(store.local_enabled || (store.envios?.length ?? 0) === 0
         ? [{ lugar: "Local", precio: 0 }]
         : []),
       ...(store.envios ?? []),
@@ -143,20 +134,23 @@ export default function CartPage() {
 
     if (deliveryOptions.length === 0) return;
 
-    const exists = deliveryOptions.some(
-      (option) => option.lugar === purchase.lugar,
-    );
+    // La opción actual si existe; si no, la primera
+    const selected =
+      deliveryOptions.find((o) => o.lugar === purchase.lugar) ??
+      deliveryOptions[0];
 
-    if (!exists) {
-      const first = deliveryOptions[0];
-
+    // Sincroniza lugar y tarifa solo si algo difiere (evita bucles)
+    if (
+      selected.lugar !== purchase.lugar ||
+      selected.precio !== purchase.shipping
+    ) {
       setPurchase((prev) => ({
         ...prev,
-        lugar: first.lugar,
-        shipping: first.precio,
+        lugar: selected.lugar,
+        shipping: selected.precio,
       }));
     }
-  }, [store.local, store.envios, purchase.lugar]);
+  }, [store.envios, store.local_enabled, purchase.lugar, purchase.shipping]);
 
   const totalItems = useMemo(
     () =>
@@ -179,27 +173,79 @@ export default function CartPage() {
 
   const moneda = store.monedas.find((m) => m.defecto)?.nombre || "";
 
-  if (loading) {
+  if (loading || !cartHydrated || !cartSyncReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-[65dvh] flex-col items-center justify-center gap-3 bg-background text-muted-foreground"
+      >
+        <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <p className="text-sm">Cargando tu pedido…</p>
       </div>
     );
   }
 
-  if (purchase.pedido.length === 0) return <CartAddLoadingOverlay />;
+  if (cartHydrationError) {
+    return (
+      <main
+        role="alert"
+        className="flex min-h-[65dvh] flex-col items-center justify-center px-6 py-16 text-center"
+      >
+        <h1 className="font-serif text-2xl font-semibold text-foreground">
+          No se pudo cargar tu pedido
+        </h1>
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+          {cartHydrationError}
+        </p>
+        <Button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-6 min-h-11 rounded-full px-5"
+        >
+          Reintentar
+        </Button>
+      </main>
+    );
+  }
+
+  if (purchase.pedido.length === 0) {
+    return (
+      <div className="min-h-[70dvh] bg-background">
+        <main className="mx-auto flex min-h-[65dvh] max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
+          <span className="mb-5 grid size-14 place-items-center rounded-full bg-secondary text-muted-foreground">
+            <ShoppingBag aria-hidden="true" className="size-6" />
+          </span>
+          <h1 className="font-serif text-2xl font-semibold text-foreground">
+            Tu pedido está vacío
+          </h1>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+            Explora el catálogo y añade los productos que quieras pedir.
+          </p>
+          <Button className="mt-6 min-h-11 rounded-full px-5">
+            <Link href={`/t/${store.slug}#products`}>Explorar catálogo</Link>
+          </Button>
+        </main>
+        <PreviewRatingGeneral
+          reviewOpen={showRatingModal}
+          onClose={handleCloseRating}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="bg-background min-h-screen pb-28">
       <div ref={sentinelRef} className="h-px" />
 
-      <div className="sticky top-(--header-offset,3.5rem) p-2 z-20 bg-background/80 backdrop-blur-lg border-b border-border/60 transition-[top] duration-300">
+      <div className="sticky top-(--header-offset,4rem) p-2 z-20 bg-background/80 backdrop-blur-lg border-b border-border/60">
         <StepIndicator
           currentStep={currentStep}
           setCurrentStep={(s) => setCurrentStep(s as 1 | 2)}
         />
       </div>
 
-      <div className="px-4 pt-4 relative overflow-hidden">
+      <div className="relative mx-auto max-w-3xl overflow-hidden px-4 pt-4">
         {!isAcceptingOrders && (
           <div
             role="status"
@@ -209,6 +255,7 @@ export default function CartPage() {
             revisar el carrito, pero no confirmar el pedido.
           </div>
         )}
+        {store.slug ? <CartReminderPrompt shopKey={store.slug} /> : null}
         <AnimatePresence mode="wait" custom={currentStep}>
           {currentStep === 1 ? (
             <motion.div
@@ -222,7 +269,7 @@ export default function CartPage() {
               className="space-y-2"
             >
               <CartItems compra={purchase} setCompra={setPurchase} />
-              {store.marketing && store.codeDiscount && !store.afiliate && (
+              {store.marketing && store.discount_codes && !store.afiliate && (
                 <CodeDiscount compra={purchase} setCompra={setPurchase} />
               )}
             </motion.div>

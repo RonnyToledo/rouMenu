@@ -1,0 +1,37 @@
+/* Sistema compartido de navegación.
+   Las medidas reales las publica JS (ResizeObserver); aquí solo van los valores por defecto. */
+:root {
+  --header-h: 0px; /* alto del header montado (estable) */
+  --header-offset: 0px; /* alto VISIBLE del header: 0 cuando se oculta. Para sticky */
+  --dock-h: 0px; /* alto del dock, ya incluye safe-area-inset-bottom */
+  --dock-offset: 0px; /* alto VISIBLE del dock: 0 cuando se oculta */
+  --kb-inset: 0px; /* alto tapado por el teclado virtual */
+}
+
+/* Los flotantes bajan con el dock, sin invadir el safe area */
+@utility bottom-above-nav {
+  bottom: calc(
+    max(var(--dock-offset), env(safe-area-inset-bottom)) + var(--kb-inset)
+  );
+  transition: bottom 300ms;
+}
+
+@utility pb-above-nav {
+  padding-bottom: var(--dock-h);
+}
+
+/* Pantalla completa entre header y dock (chat, mapas...) */
+@utility h-between-nav {
+  height: calc(100dvh - var(--header-h) - var(--dock-h) - var(--kb-inset));
+  min-height: 12rem;
+}
+
+/* @keyframes dock-pop vive en globals.css */
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-motion,
+  .nav-motion * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

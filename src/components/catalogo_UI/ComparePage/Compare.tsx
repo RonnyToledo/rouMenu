@@ -56,9 +56,9 @@ export default function ComparePage() {
   const availableOptions = (excludeId?: string | number) =>
     store.products.filter((p: Product) => p.id !== excludeId);
 
-  const replaceProduct = (side: "left" | "right", productId: string) => {
+  const replaceProduct = (side: "left" | "right", product_id: string) => {
     const found =
-      store.products.find((p: Product) => p.productId == productId) || null;
+      store.products.find((p: Product) => p.product_id == product_id) || null;
     if (side === "left") setLeft(found);
     else setRight(found);
   };
@@ -153,11 +153,11 @@ export default function ComparePage() {
               open1={open1}
               setOpen1={setOpen1}
               title={
-                store.products.find((p) => p.productId === left?.productId)
+                store.products.find((p) => p.product_id === left?.product_id)
                   ?.title || ""
               }
               array={availableOptions(right?.id)}
-              idString={left?.productId || ""}
+              idString={left?.product_id || ""}
               replaceProduct={replaceProduct}
               point="left"
             />
@@ -166,11 +166,11 @@ export default function ComparePage() {
               open1={open2}
               setOpen1={setOpen2}
               title={
-                store.products.find((p) => p.productId === right?.productId)
+                store.products.find((p) => p.product_id === right?.product_id)
                   ?.title || ""
               }
               array={availableOptions(left?.id)}
-              idString={right?.productId || ""}
+              idString={right?.product_id || ""}
               replaceProduct={replaceProduct}
             />
           </div>
@@ -183,9 +183,7 @@ export default function ComparePage() {
                 className="p-4 flex justify-center border-r last:border-r-0 border-border"
               >
                 {prod ? (
-                  <Link
-                    href={`/t/${store.sitioweb}/producto/${prod.productId}`}
-                  >
+                  <Link href={`/t/${store.slug}/producto/${prod.product_id}`}>
                     <Image
                       width={160}
                       height={160}
@@ -205,7 +203,11 @@ export default function ComparePage() {
           <div className="grid grid-cols-2 border-b border-border">
             <div className={cellClass("left", "price")}>
               {left ? (
-                left.selected_variant?.currencyDisabled ? (
+                !left.for_sale ? (
+                  <p className="text-xs font-medium text-muted-foreground">
+                    No disponible para compra
+                  </p>
+                ) : left.selected_variant?.currencyDisabled ? (
                   <p className="text-xs font-medium text-muted-foreground">
                     No disponible en tu moneda
                   </p>
@@ -228,7 +230,11 @@ export default function ComparePage() {
             </div>
             <div className={cellClass("right", "price")}>
               {right ? (
-                right.selected_variant?.currencyDisabled ? (
+                !right.for_sale ? (
+                  <p className="text-xs font-medium text-muted-foreground">
+                    No disponible para compra
+                  </p>
+                ) : right.selected_variant?.currencyDisabled ? (
                   <p className="text-xs font-medium text-muted-foreground">
                     No disponible en tu moneda
                   </p>
@@ -336,7 +342,32 @@ export default function ComparePage() {
                 className="p-3 flex justify-center border-r last:border-r-0 border-border"
               >
                 {prod ? (
-                  prod.selected_variant?.Cant === 0 ? (
+                  !prod.for_sale ? (
+                    prod.selected_variant?.Cant ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="w-7 h-7 rounded-full border border-border"
+                          onClick={() =>
+                            handleToCart({
+                              ...prod,
+                              Cant: (prod.selected_variant?.Cant || 0) - 1,
+                            } as Product)
+                          }
+                        >
+                          <Minus className="w-3 h-3" />
+                        </Button>
+                        <span className="text-sm font-semibold text-foreground w-5 text-center">
+                          {prod.selected_variant?.Cant}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        No disponible para compra
+                      </span>
+                    )
+                  ) : prod.selected_variant?.Cant === 0 ? (
                     <Button
                       variant="outline"
                       size="sm"
@@ -355,7 +386,7 @@ export default function ComparePage() {
                       <ShoppingCart className="w-3.5 h-3.5" />
                       {prod.selected_variant?.currencyDisabled
                         ? "No disp. en tu moneda"
-                        : prod.selected_variant?.stock
+                        : prod.for_sale && prod.selected_variant?.stock
                           ? "Agregar"
                           : "No disponible"}
                     </Button>
@@ -403,7 +434,7 @@ export default function ComparePage() {
           <div className="p-3 border-r border-border">
             {left ? (
               <ExpandableText
-                text={left.descripcion || ""}
+                text={left.description || ""}
                 lines={4}
                 className="text-xs text-muted-foreground"
               />
@@ -414,7 +445,7 @@ export default function ComparePage() {
           <div className="p-3">
             {right ? (
               <ExpandableText
-                text={right.descripcion || ""}
+                text={right.description || ""}
                 lines={4}
                 className="text-xs text-muted-foreground"
               />
@@ -431,7 +462,7 @@ export default function ComparePage() {
                 className={`p-3 flex flex-wrap gap-1.5 ${i === 0 ? "border-r border-border" : ""}`}
               >
                 {prod
-                  ? prod.caracteristicas.map((obj, idx) => (
+                  ? (prod.characteristics || [""]).map((obj, idx) => (
                       <Badge
                         key={idx}
                         variant="secondary"
@@ -470,7 +501,7 @@ interface PopoverInterface {
   idString: string;
   point: "left" | "right";
   array: Product[];
-  replaceProduct: (side: "left" | "right", productId: string) => void;
+  replaceProduct: (side: "left" | "right", product_id: string) => void;
 }
 
 function PopoverComponent({
@@ -510,7 +541,7 @@ function PopoverComponent({
               {array.map((p: Product) => (
                 <CommandItem
                   key={p.id}
-                  value={p.productId}
+                  value={p.product_id}
                   onSelect={(currentValue) => {
                     replaceProduct(point, currentValue);
                     setOpen1(false);
@@ -521,7 +552,7 @@ function PopoverComponent({
                   <Check
                     className={cn(
                       "ml-auto w-3.5 h-3.5",
-                      idString === p.productId ? "opacity-100" : "opacity-0",
+                      idString === p.product_id ? "opacity-100" : "opacity-0",
                     )}
                   />
                 </CommandItem>

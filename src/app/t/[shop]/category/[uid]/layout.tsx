@@ -13,7 +13,7 @@ export async function generateMetadata({
 
   try {
     const { data: store, error: storeError } = await supabase
-      .from("Sitios")
+      .from("public_stores")
       .select("UUID,name")
       .eq("sitioweb", shop)
       .eq("active", true)
@@ -23,10 +23,10 @@ export async function generateMetadata({
     if (!store) return unavailableCategoryMetadata(shop, uid);
 
     const { data: category, error } = await supabase
-      .from("categorias")
-      .select("id,name,description,image,storeId")
+      .from("categories")
+      .select("id,name,description,image,store_id")
       .eq("id", uid)
-      .eq("storeId", store.UUID)
+      .eq("store_id", store.UUID)
       .maybeSingle();
 
     if (error) throw error;
@@ -64,5 +64,5 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div>{children}</div>;
+  return <main>{children}</main>;
 }

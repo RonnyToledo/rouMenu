@@ -1,8 +1,10 @@
 // lib/productMeta.ts
 import { Metadata } from "next";
+import { cache } from "react";
 import { supabase } from "@/lib/core/supabase";
 import { logoApp } from "@/lib/core/image";
 import { SITE_URL } from "./siteMeta";
+import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
 type BuildOpts = {
   siteName?: string;
   canonicalBase?: string;
@@ -19,7 +21,7 @@ function trimToLength(s = "", max = 155) {
   return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trim() + "...";
 }
 
-export async function buildProductMetadata(
+async function buildProductMetadataUncached(
   shop: string,
   productId: string,
   opts?: BuildOpts,
@@ -34,28 +36,33 @@ export async function buildProductMetadata(
     return {
       title: siteName,
       description: `${siteName} — catálogos y productos.`,
+      robots: { index: false, follow: false },
     } as Metadata;
   }
 
   try {
     // 1. Tienda
-    const { data: store, error: errStore } = await supabase
-      .from("Sitios")
-      .select("UUID,name,urlPoster")
+    const { data: storeRaw, error: errStore } = await supabase
+      .from("public_stores")
+      .select("UUID,name,sitioweb,urlPoster,verified")
       .eq("sitioweb", shop)
       .single();
 
     if (errStore) throw errStore;
+    const store = storeRaw
+      ? normalizePublicStoreListItem(storeRaw as Record<string, unknown>)
+      : null;
+    if (!store) throw new Error("Store not found");
 
     // 2. Producto + variantes + moneda
     const { data: product, error: errProd } = await supabase
-      .from("Products")
+      .from("products")
       .select(
         `
-        productId,
+        product_id,
         title,
-        descripcion,
-        default_moneda,
+        description,
+        default_currency_id,
         monedas(*),
         product_variants (
           price,
@@ -66,8 +73,8 @@ export async function buildProductMetadata(
         )
       `,
       )
-      .eq("productId", productId)
-      .eq("storeId", store.UUID)
+      .eq("product_id", productId)
+      .eq("store_id", store.UUID)
       .single();
 
     if (errProd) throw errProd;
@@ -75,6 +82,7 @@ export async function buildProductMetadata(
       return {
         title: `${siteName} — Producto no encontrado`,
         description: "No se encontró el producto solicitado.",
+        robots: { index: false, follow: false },
       } as Metadata;
     }
 
@@ -103,7 +111,7 @@ export async function buildProductMetadata(
         ? rawTitle.slice(0, maxTitleLength - 3) + "..."
         : rawTitle;
 
-    const productSummary = (product.descripcion ?? "").trim();
+    const productSummary = (product.description ?? "").trim();
     const description = trimToLength(
       productSummary
         ? `${productSummary} Disponible en ${storeName}, a través de RouMenu.`
@@ -111,7 +119,7 @@ export async function buildProductMetadata(
       maxDescLength,
     );
 
-    const image = selectedVariant?.image ?? store?.urlPoster ?? imageFallback;
+    const image = selectedVariant?.image ?? store.urlPoster ?? imageFallback;
     const price = selectedVariant?.price ?? null;
     const stock = selectedVariant?.stock ?? 0;
     const canonical = `${canonicalBase}/t/${encodeURIComponent(shop)}/producto/${encodeURIComponent(productId)}`;
@@ -180,7 +188,7 @@ export async function buildProductMetadata(
       name: productTitle,
       image: [image],
       description,
-      sku: product.productId ?? undefined,
+      sku: product.product_id ?? undefined,
       brand: { "@type": "Organization", name: storeName },
     };
 
@@ -218,6 +226,9 @@ export async function buildProductMetadata(
     return {
       title: `${siteName} — Error`,
       description: "Ocurrió un error al generar los metadatos del producto.",
+      robots: { index: false, follow: false },
     } as Metadata;
   }
 }
+
+export const buildProductMetadata = cache(buildProductMetadataUncached);
