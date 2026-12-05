@@ -238,6 +238,9 @@ export type PlanItem = {
   nombre: string;
   precio_mensual: number;
   precio_anual?: number | null;
+  precio_mensual_cup?: number | null;
+  precio_anual_cup?: number | null;
+  usd_to_cup_rate?: number | null;
   currency_code?: string;
   max_productos: number;
   descripcion?: string | null;
