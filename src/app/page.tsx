@@ -42,9 +42,9 @@ export default async function CatalogExplorer() {
 
       // Planes reales, no precios "próximamente"
       supabase
-        .from("plan_config")
+        .from("public_subscription_plans")
         .select("*")
-        .order("precio_mensual", { ascending: true }),
+        .order("sort_order", { ascending: true }),
 
       // Total de catálogos activos, para el eyebrow del hero
       supabase
