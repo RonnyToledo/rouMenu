@@ -9,6 +9,9 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
+/.impeccable
+/.agents
+/.aider-desk
 
 # testing
 /coverage
