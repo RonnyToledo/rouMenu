@@ -72,6 +72,7 @@ function SuggestionCard({
   return (
     <Link
       href={`/t/${sitioweb}/producto/${product.product_id}`}
+      prefetch={false}
       className="relative block w-36 flex-none snap-start overflow-hidden rounded-2xl sm:w-40"
       style={{ aspectRatio: "3/4" }}
     >

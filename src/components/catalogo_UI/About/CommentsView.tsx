@@ -92,6 +92,7 @@ export default function CommentsView({
           {backHref && (
             <Link
               href={backHref}
+              prefetch={false}
               className="mt-5 inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {backLabel}

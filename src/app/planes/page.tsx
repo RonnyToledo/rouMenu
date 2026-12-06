@@ -4,13 +4,16 @@ import { PageHero, CTASection } from "@/components/home_UI/General/public-site";
 import { supabase } from "@/lib/core/supabase";
 import { notFound } from "next/navigation";
 import {
+  formatCupAmount,
+  formatUsdAmount,
   getPlanFeatureDescription,
-  getPlanPriceLabel,
   isPlanFeatureEnabled,
 } from "@/components/home_UI/Home/helpers-functions";
 import { planFeatures } from "@/components/home_UI/Home/plan-features";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { createPageMetadata } from "@/lib/seo/siteMeta";
+import { fetchPublicPlanCatalog } from "@/lib/subscriptions/public-plan-catalog";
+import { cn } from "cn";
 
 export const metadata = createPageMetadata({
   title: "Planes para negocios en RouMenu",
@@ -25,21 +28,19 @@ export const metadata = createPageMetadata({
 });
 
 export default async function PlansPage() {
-  const { data: plans, error } = await supabase
-    .from("plan_config")
-    .select("*")
-    .order("precio_mensual", { ascending: true });
+  const { data: catalog, error } = await fetchPublicPlanCatalog(supabase);
 
-  if (error) {
+  if (error || !catalog) {
     return notFound();
   }
+  const { plans, usdToCupRate } = catalog;
 
   return (
     <>
       <PageHero
         eyebrow="Para negocios"
         title="Una presencia que crece contigo"
-        description="Compara los precios y herramientas configurados para cada plan. Las funciones disponibles dependen del plan y de la configuración de cada negocio."
+        description="Compara los precios y herramientas configurados para cada plan. Los importes se expresan en USD. El pago anual es único; la selección se registra para revisión y no procesa un cobro online."
       />
       <main className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -81,14 +82,71 @@ export default async function PlansPage() {
                     isPro ? "border-slate-700" : "border-slate-200",
                   ].join(" ")}
                 >
-                  <span className="font-serif text-3xl">
-                    {getPlanPriceLabel(plan)}
-                  </span>
-
-                  {plan.duracion_dias === 7 && (
-                    <p className="mt-1 text-xs text-slate-600">
-                      Prueba durante 7 días
-                    </p>
+                  {plan.id === "trial" ? (
+                    <>
+                      <span className="font-serif text-3xl">Gratis</span>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Prueba durante 7 días
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <p
+                          className={[
+                            "text-xs font-semibold",
+                            isPro ? "text-slate-300" : "text-slate-500",
+                          ].join(" ")}
+                        >
+                          Mensual
+                        </p>
+                        <p className="mt-1 flex items-baseline gap-1.5">
+                          <span className="font-serif text-3xl font-semibold tracking-tight">
+                            {formatUsdAmount(plan.precio_mensual)}
+                          </span>
+                          <span className="text-xs opacity-70">USD / mes</span>
+                        </p>
+                      </div>
+                      {usdToCupRate && (
+                        <p className="mt-1 text-xs opacity-70">
+                          ≈ {formatCupAmount(plan.precio_mensual * usdToCupRate)}
+                        </p>
+                      )}
+                      <Link
+                        href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
+                        aria-label={`Elegir ${plan.nombre} anual por ${formatUsdAmount(plan.precio_anual)} USD, pago único`}
+                        className={[
+                          "mt-4 block rounded-lg px-2 py-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                          isPro
+                            ? "hover:bg-white/5 focus-visible:outline-white"
+                            : "hover:bg-slate-50 focus-visible:outline-slate-900",
+                        ].join(" ")}
+                      >
+                        <p className="text-sm font-semibold">
+                          Anual: {formatUsdAmount(plan.precio_anual)}
+                          <span className="ml-1 text-xs font-normal opacity-70">
+                            USD / año · pago único
+                          </span>
+                        </p>
+                        {plan.descuento_anual > 0 && (
+                          <p
+                            className={[
+                              "mt-1 flex items-center gap-1 text-xs font-medium",
+                              isPro ? "text-emerald-300" : "text-emerald-700",
+                            ].join(" ")}
+                          >
+                            Ahorra {Math.round(plan.descuento_anual)} % frente
+                            al pago mensual
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </p>
+                        )}
+                        {usdToCupRate && (
+                          <p className="mt-1 text-xs opacity-70">
+                            ≈ {formatCupAmount(plan.precio_anual * usdToCupRate)}
+                          </p>
+                        )}
+                      </Link>
+                    </>
                   )}
                 </div>
 
@@ -143,7 +201,9 @@ export default async function PlansPage() {
                           </p>
 
                           {feature.type !== "limit" &&
-                            (enabled || feature.key === "sales_agent") && (
+                            (enabled ||
+                              feature.key === "rouai_sales" ||
+                              feature.key === "rouai_guide") && (
                               <p
                                 className={[
                                   "mt-0.5 text-xs leading-relaxed",
@@ -163,15 +223,33 @@ export default async function PlansPage() {
                 </div>
 
                 {/* CTA */}
-                <Button>
+                {plan.id === "trial" ? (
                   <Link
-                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
-                    className="mt-6 w-full rounded-full"
+                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=trial&billing_period=trial`}
+                    className={cn(
+                      buttonVariants({
+                        variant: isPro ? "secondary" : "outline",
+                      }),
+                      "mt-8 min-h-11 w-full rounded-full",
+                    )}
                   >
-                    {plan.id === "trial" ? "Probar gratis" : "Crear mi RouMenu"}
+                    Probar gratis
                     <ArrowRight size={14} className="ml-1" />
                   </Link>
-                </Button>
+                ) : (
+                  <Link
+                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
+                    className={cn(
+                      buttonVariants({
+                        variant: isPro ? "secondary" : "outline",
+                      }),
+                      "mt-8 min-h-11 w-full rounded-full px-3",
+                    )}
+                  >
+                    Elegir plan mensual
+                    <ArrowRight size={14} />
+                  </Link>
+                )}
               </div>
             );
           })}

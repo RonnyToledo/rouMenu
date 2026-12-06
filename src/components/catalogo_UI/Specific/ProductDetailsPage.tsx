@@ -409,6 +409,7 @@ export default function ProductDetailsPage({
             <div className="flex shrink-0 items-center">
               <Link
                 href={`/t/${store.slug}/producto/${product.product_id}/coment`}
+                prefetch={false}
                 aria-label="Ver comentarios y calificaciones"
                 className="flex items-center gap-1.5 hover:opacity-70 transition-opacity"
               >

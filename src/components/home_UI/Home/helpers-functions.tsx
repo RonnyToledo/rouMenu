@@ -5,6 +5,19 @@ export function formatPrice(price: number) {
   return price > 0 ? `$${price.toLocaleString("es-CU")}` : "Gratis";
 }
 
+export function formatUsdAmount(amount: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+export function formatCupAmount(amount: number) {
+  return `${Math.round(amount).toLocaleString("es-CU")} CUP`;
+}
+
 export function getPlanPeriod(days: number) {
   if (days >= 365) return "año";
   if (days >= 30) return "mes";
@@ -19,7 +32,10 @@ export function getPlanPriceLabel(plan: HomePlan) {
   return (
     <>
       {formatPrice(plan.precio_mensual)}
-      <span className="ml-1 text-[10px] text-slate-400">
+      <span className="ml-1 text-xs text-slate-500">
+        USD
+      </span>
+      <span className="ml-1 text-xs text-slate-500">
         /{getPlanPeriod(plan.duracion_dias)}
       </span>
     </>
@@ -29,22 +45,23 @@ export function isPlanFeatureEnabled(plan: HomePlan, key: string): boolean {
   if (key === "max_productos") {
     return plan.max_productos > 0 || plan.max_productos === -1;
   }
-  if (key === "sales_agent") {
-    return plan.id === "pro" || plan.id === "anual";
-  }
-
-  return Boolean(plan[key as keyof HomePlan]);
+  return Boolean(plan.features[key]);
 }
 
 export function getPlanFeatureDescription(plan: HomePlan, key: string) {
-  if (key === "sales_agent") {
-    if (plan.id === "anual") {
-      return "Agente avanzado: recomienda y compara productos en chats de varios turnos.";
-    }
-    if (plan.id === "pro") {
-      return "Agente informativo: responde preguntas del catálogo y ofrece recomendaciones sencillas.";
-    }
-    return "No incluido en este plan. Disponible en Pro y Anual.";
+  if (key === "rouai_sales") {
+    const salesTier = {
+      starter: "Básico",
+      growth: "Estándar",
+      pro: "Alto",
+      business: "Superior",
+    }[plan.id];
+    return salesTier ? `RouAI Sales: nivel ${salesTier.toLowerCase()}.` : null;
+  }
+  if (key === "rouai_guide") {
+    return plan.id === "pro" || plan.id === "business"
+      ? "RouAI Guide avanzado para asistir al propietario y al equipo."
+      : "RouAI Guide informativo para asistir al propietario y al equipo.";
   }
 
   return null;

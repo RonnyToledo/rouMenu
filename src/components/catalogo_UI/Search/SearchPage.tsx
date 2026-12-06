@@ -363,6 +363,7 @@ export default function SearchPage() {
               >
                 <Link
                   href={`/t/${store.slug}/producto/${product.product_id}`}
+                  prefetch={false}
                   onClick={handleProductClick}
                   className="flex gap-3 p-2.5 rounded-2xl border border-border bg-background hover:bg-secondary transition-colors group"
                 >

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import {
   AppState,
@@ -544,7 +545,7 @@ export async function getStoreShell(
   return normalizeStorePayload(data);
 }
 
-export async function getProductDetail(
+async function getProductDetailUncached(
   shop: string,
   productId: string,
 ): Promise<Product | null> {
@@ -621,3 +622,5 @@ export async function getProductDetail(
     variants: product.variants.map(applyColor),
   };
 }
+
+export const getProductDetail = cache(getProductDetailUncached);

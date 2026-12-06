@@ -183,7 +183,10 @@ export default function ComparePage() {
                 className="p-4 flex justify-center border-r last:border-r-0 border-border"
               >
                 {prod ? (
-                  <Link href={`/t/${store.slug}/producto/${prod.product_id}`}>
+                  <Link
+                    href={`/t/${store.slug}/producto/${prod.product_id}`}
+                    prefetch={false}
+                  >
                     <Image
                       width={160}
                       height={160}

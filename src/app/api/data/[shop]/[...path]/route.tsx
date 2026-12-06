@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getEditorStore, privateJson } from "../store-data";
+import { getOwnerStore, privateJson } from "../store-data";
 
 // Qué campo identifica a cada item según el array en el que está.
 const ARRAY_KEYS: Record<string, string> = {
@@ -73,7 +73,7 @@ export async function GET(
 ) {
   const { shop, path } = await params;
 
-  const result = await getEditorStore(request, shop);
+  const result = await getOwnerStore(request, shop);
   if (!result.ok) return result.response;
 
   const segments = path.map(safeDecode).filter(Boolean);

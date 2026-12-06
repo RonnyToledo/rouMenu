@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/core/supabase";
 import { Post } from "@/types/blog";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 interface GetPostsOptions {
   page?: number; // Página actual (empieza en 1)
@@ -33,6 +34,7 @@ export const BlogService = {
   async getPostsBySite(
     siteUUID: string,
     { page = 1, limit = 20 }: GetPostsOptions = {},
+    client: SupabaseClient = supabase,
   ): Promise<GetPostsResult> {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
@@ -41,7 +43,7 @@ export const BlogService = {
       data: posts,
       error,
       count,
-    } = await supabase
+    } = await client
       .from("blogs")
       .select("*, stores(name, category_type, editor_id)", { count: "exact" })
       .eq("ui_store", siteUUID)

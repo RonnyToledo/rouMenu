@@ -161,6 +161,7 @@ export default React.memo(function ProductGrid({
       {/* ── Image block ── */}
       <Link
         href={productUrl}
+        prefetch={false}
         className={cn("relative block overflow-hidden rounded-lg shrink-0")}
       >
         <AppImage
@@ -239,7 +240,7 @@ export default React.memo(function ProductGrid({
         )}
 
         {/* Title */}
-        <Link href={productUrl}>
+        <Link href={productUrl} prefetch={false}>
           <h4
             className={cn(
               "line-clamp-2 font-serif text-[15px] font-normal leading-snug tracking-tight text-foreground md:text-base",
@@ -380,6 +381,7 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
   return (
     <Link
       href={productUrl}
+      prefetch={false}
       className={cn(
         "group relative block rounded-2xl overflow-hidden border border-border hover:border-primary/40 transition duration-200 h-full aspect-14/9 hover:shadow-lg",
       )}

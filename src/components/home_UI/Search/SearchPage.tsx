@@ -595,6 +595,7 @@ function ResultRow({
   return (
     <Link
       href={href}
+      prefetch={false}
       target="_blank"
       rel="noopener noreferrer"
       onClick={onOpen}

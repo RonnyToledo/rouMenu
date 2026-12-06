@@ -573,6 +573,7 @@ function TopProductsSection({
           <Link
             key={p.productId ?? i}
             href={`/t/${p.store_sitioweb ?? p.sitioweb}/producto/${p.productId}`}
+            prefetch={false}
             className="group overflow-hidden rounded-xl border border-[#E7E0D6] bg-white shadow-sm transition-shadow hover:shadow-md"
           >
             <div className="relative aspect-square overflow-hidden bg-[#F6F2EC]">

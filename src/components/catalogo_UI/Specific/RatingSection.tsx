@@ -143,6 +143,7 @@ export default function RatingSection({
                 >
                   <Link
                     href={`/t/${store.slug}/producto/${product?.product_id}/coment`}
+                    prefetch={false}
                     className="text-primary"
                   >
                     Ver todos los comentarios →

@@ -8,6 +8,7 @@ import type { MapPoint } from "@/types/HomeContentInterface";
 import { getHomeProductHighlights } from "@/services/home-products";
 import { HomeProducts } from "@/components/home_UI/Home/HomeProducts";
 import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
+import { fetchPublicPlanCatalog } from "@/lib/subscriptions/public-plan-catalog";
 
 // Antes: toda esta data venía de un único RPC (get_home_content) en
 // layout.tsx y quedaba disponible globalmente vía AppContext. Ahora
@@ -41,10 +42,7 @@ export default async function CatalogExplorer() {
         .select("region,name,municipio,tipo,urlPoster,active,plan_vence"),
 
       // Planes reales, no precios "próximamente"
-      supabase
-        .from("plan_config")
-        .select("*")
-        .order("precio_mensual", { ascending: true }),
+      fetchPublicPlanCatalog(supabase),
 
       // Total de catálogos activos, para el eyebrow del hero
       supabase
@@ -73,7 +71,7 @@ export default async function CatalogExplorer() {
     .map((s) => normalizePublicStoreListItem(s as Record<string, unknown>))
     .filter((s): s is NonNullable<typeof s> => s !== null)
     .map((s) => ({ ...s, name: s.name ?? "Negocio" }));
-  const plans: HomePlan[] = plansRes.data ?? [];
+  const plans: HomePlan[] = plansRes.data?.plans ?? [];
   const totalCatalogs = countRes.count ?? 0;
   const totalTypes = [
     ...new Set(typesRes.data?.map((d) => d.tipo).filter(Boolean)),
@@ -107,6 +105,7 @@ export default async function CatalogExplorer() {
       totalCatalogs={totalCatalogs}
       mapPoints={mapPoints}
       totalTypes={totalTypes}
+      usdToCupRate={plansRes.data?.usdToCupRate ?? null}
       highlights={highlights}
       productsSlot={<HomeProducts highlights={highlights} />}
     />

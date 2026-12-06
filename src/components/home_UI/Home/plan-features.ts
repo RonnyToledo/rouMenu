@@ -22,7 +22,7 @@ export const planFeatures = [
     type: "limit",
   },
   {
-    key: "carrito",
+    key: "cart",
     label: "Carrito y pedidos",
     type: "feature",
     description:
@@ -30,7 +30,7 @@ export const planFeatures = [
     icon: ShoppingBag,
   },
   {
-    key: "marketing",
+    key: "promotions",
     label: "Promociones y descuentos",
     type: "feature",
     description:
@@ -38,15 +38,21 @@ export const planFeatures = [
     icon: Tag,
   },
   {
-    key: "stocks",
-    label: "Stock en tiempo real",
+    key: "inventory",
+    label: "Inventario real",
     type: "feature",
-    description:
-      "Controla la disponibilidad de tus productos y evita vender artículos agotados.",
+    description: "Controla existencias y disponibilidad de los productos.",
     icon: Package,
   },
   {
-    key: "domicilio",
+    key: "stock_alerts",
+    label: "Alertas de stock",
+    type: "feature",
+    description: "Recibe avisos cuando los productos necesitan reposición.",
+    icon: Package,
+  },
+  {
+    key: "delivery",
     label: "Entrega a domicilio",
     type: "feature",
     description:
@@ -54,15 +60,29 @@ export const planFeatures = [
     icon: MapPin,
   },
   {
-    key: "analitycs",
-    label: "Estadísticas",
+    key: "analytics_basic",
+    label: "Estadísticas básicas",
     type: "feature",
-    description:
-      "Consulta las visitas y el comportamiento de los clientes en tu catálogo.",
+    description: "Consulta métricas básicas de actividad de tu catálogo.",
     icon: BarChart3,
   },
   {
-    key: "theme",
+    key: "analytics_advanced",
+    label: "Estadísticas avanzadas",
+    type: "feature",
+    description:
+      "Analiza métricas ampliadas y el comportamiento de los clientes.",
+    icon: BarChart3,
+  },
+  {
+    key: "theme_basic",
+    label: "Personalización básica",
+    type: "feature",
+    description: "Adapta la apariencia básica de tu catálogo.",
+    icon: Palette,
+  },
+  {
+    key: "theme_advanced",
     label: "Personalización avanzada",
     type: "feature",
     description:
@@ -70,15 +90,22 @@ export const planFeatures = [
     icon: Palette,
   },
   {
-    key: "sales_agent",
-    label: "Agente de ventas",
+    key: "rouai_sales",
+    label: "RouAI Sales",
     type: "feature",
     description:
       "Responde solo sobre el catálogo y la información publicada de tu tienda.",
     icon: Sparkles,
   },
   {
-    key: "soporte_prioritario",
+    key: "rouai_guide",
+    label: "RouAI Guide",
+    type: "feature",
+    description: "Asiste al propietario y al equipo desde RouAdmin.",
+    icon: Sparkles,
+  },
+  {
+    key: "priority_support",
     label: "Soporte prioritario",
     type: "feature",
     description: "Recibe atención priorizada cuando necesites ayuda.",

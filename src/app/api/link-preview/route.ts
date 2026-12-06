@@ -127,7 +127,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { buffer, response } = await fetchPublicResource(url, {
+    const { buffer, response, finalUrl } = await fetchPublicResource(url, {
       maxBytes: 2 * 1024 * 1024,
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; RouMenu/1.0)",
@@ -143,7 +143,7 @@ export async function GET(request: NextRequest) {
     const html = buffer.toString("utf-8");
 
     const ogData: OGData = {
-      url: response.url ?? url,
+      url: finalUrl.toString(),
       title:
         extractMetaContent(html, "og:title") ||
         extractMetaContent(html, "twitter:title") ||
@@ -154,12 +154,12 @@ export async function GET(request: NextRequest) {
         extractMetaContent(html, "description"),
       image: resolveUrl(
         extractMetaContent(html, "og:image") || extractMetaContent(html, "twitter:image"),
-        url,
+        finalUrl.toString(),
       ),
       siteName:
         extractMetaContent(html, "og:site_name") ||
-        new URL(url).hostname.replace("www.", ""),
-      favicon: extractFavicon(html, url),
+        finalUrl.hostname.replace("www.", ""),
+      favicon: extractFavicon(html, finalUrl.toString()),
     };
 
     return NextResponse.json(ogData, {

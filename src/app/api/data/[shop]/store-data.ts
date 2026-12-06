@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { AppState, EditInterface } from "@/types/InitialStatus";
-import { getStoreShell } from "@/lib/store/storeData";
+import { authenticateStoreOwner } from "@/lib/auth/store-owner-api";
 
-type EditorStoreResult =
+type OwnerStoreResult =
   | { ok: true; data: AppState }
   | { ok: false; response: NextResponse };
 
@@ -13,53 +13,14 @@ export function privateJson(body: unknown, status = 200) {
   });
 }
 
-export async function getEditorStore(
+export async function getOwnerStore(
   request: NextRequest,
   shop: string,
-): Promise<EditorStoreResult> {
-  const headerKey =
-    request.headers.get("x-editor-key") ??
-    (() => {
-      const auth = request.headers.get("authorization");
-      if (!auth) return null;
-      const parts = auth.split(" ");
-      return parts.length === 2 && parts[0].toLowerCase() === "bearer"
-        ? parts[1]
-        : auth;
-    })();
+): Promise<OwnerStoreResult> {
+  const owner = await authenticateStoreOwner(request, shop);
+  if (!owner.ok) return owner;
 
-  if (!headerKey) {
-    return {
-      ok: false,
-      response: privateJson({ error: "Editor key required" }, 401),
-    };
-  }
-
-  const store = await getStoreShell(shop);
-  if (!store) {
-    return {
-      ok: false,
-      response: privateJson({ error: "Store not found" }, 404),
-    };
-  }
-
-  const editorValue = `${store.Editor ?? ""}`;
-  if (!editorValue) {
-    return {
-      ok: false,
-      response: privateJson({ error: "Store has no editor configured" }, 403),
-    };
-  }
-
-  if (headerKey !== editorValue) {
-    return {
-      ok: false,
-      response: privateJson(
-        { error: "Unauthorized - editor key mismatch" },
-        401,
-      ),
-    };
-  }
+  const { store } = owner;
 
   if (!store.slug) {
     return {

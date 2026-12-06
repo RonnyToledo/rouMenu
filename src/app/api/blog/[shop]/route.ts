@@ -1,28 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/core/supabase";
+import { authenticateStoreOwner } from "@/lib/auth/store-owner-api";
 import { BlogService } from "./service";
 
 // GET /api/blog/[shop]?page=1&limit=20
+function privateJson(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ shop: string }> },
 ) {
   const { shop } = await params;
 
-  const headerKey =
-    request.headers.get("x-editor-key") ??
-    (() => {
-      const auth = request.headers.get("authorization");
-      if (!auth) return null;
-      const parts = auth.split(" ");
-      return parts.length === 2 && parts[0].toLowerCase() === "bearer"
-        ? parts[1]
-        : auth;
-    })();
-
-  if (!headerKey) {
-    return NextResponse.json({ error: "Editor key required" }, { status: 401 });
-  }
+  const owner = await authenticateStoreOwner(request, shop);
+  if (!owner.ok) return owner.response;
 
   // --- Query params ---
   const searchParams = request.nextUrl.searchParams;
@@ -40,45 +35,31 @@ export async function GET(
     );
   }
 
-  // 1. Buscar el UUID del sitio
-  const { data: uuid, error: siteError } = await supabase
-    .from("stores")
-    .select("id_uuid")
-    .eq("slug", shop)
-    .eq("editor_id", headerKey)
-    .single();
-
-  if (siteError || !uuid?.id_uuid) {
-    return NextResponse.json(
-      { error: "Tienda no encontrada , XD" },
-      { status: 404 },
-    );
-  }
-
-  // 2. Obtener posts paginados
+  // Obtener posts paginados bajo el JWT del owner.
   const {
     posts,
     total,
     totalPages,
     error: postsError,
-  } = await BlogService.getPostsBySite(uuid.id_uuid, { page, limit });
+  } = await BlogService.getPostsBySite(
+    owner.store.store_id,
+    { page, limit },
+    owner.client,
+  );
 
   if (postsError) {
-    return NextResponse.json(
-      { error: "Error al cargar los posts" },
-      { status: 500 },
-    );
+    return privateJson({ error: "Error al cargar los posts" }, 500);
   }
 
   // 3. Validar que la página pedida exista
   if (page > totalPages && totalPages > 0) {
-    return NextResponse.json(
+    return privateJson(
       { error: `La página ${page} no existe. Total de páginas: ${totalPages}` },
-      { status: 404 },
+      404,
     );
   }
 
-  return NextResponse.json({
+  return privateJson({
     posts: posts ?? [],
     pagination: {
       page,

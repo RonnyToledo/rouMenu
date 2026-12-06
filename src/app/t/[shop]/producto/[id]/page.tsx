@@ -5,6 +5,12 @@ import { notFound } from "next/navigation";
 import { buildShopMetadata } from "@/lib/seo/shopMeta";
 import { Metadata } from "next";
 
+export const revalidate = 300;
+
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({
   params,
 }: {

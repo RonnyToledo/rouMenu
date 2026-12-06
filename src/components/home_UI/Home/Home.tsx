@@ -28,7 +28,8 @@ import {
   XCircle,
   Clock,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "cn";
 import { CubaMap } from "@/components/home_UI/Home/CubaMap";
 import type { MapPoint } from "@/types/HomeContentInterface";
 import { logoApp, BannerApp } from "@/lib/core/image";
@@ -42,8 +43,9 @@ import { FaWhatsapp, FaFacebookF, FaInstagram } from "react-icons/fa";
 import { IoHomeSharp } from "react-icons/io5";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 import {
+  formatCupAmount,
+  formatUsdAmount,
   getPlanFeatureDescription,
-  getPlanPriceLabel,
   isPlanFeatureEnabled,
 } from "./helpers-functions";
 import { planFeatures } from "./plan-features";
@@ -78,18 +80,23 @@ export type HomePlan = {
   id: string;
   nombre: string;
   precio_mensual: number;
+  precio_anual: number;
+  descuento_anual: number;
   max_productos: number;
   duracion_dias: number;
   descripcion: string | null;
-
-  marketing?: boolean;
-  stocks?: boolean;
-  domicilio?: boolean;
-  carrito?: boolean;
-  soporte_prioritario?: boolean;
-
-  analitycs?: boolean;
-  theme?: boolean;
+  prices: Partial<
+    Record<
+      "monthly" | "yearly" | "trial",
+      {
+        amount: number;
+        currency_code: string;
+        duration_days: number;
+        discount_percent: number;
+      }
+    >
+  >;
+  features: Record<string, boolean>;
 };
 
 interface HomeProps {
@@ -98,6 +105,7 @@ interface HomeProps {
   totalCatalogs: number;
   mapPoints: MapPoint[];
   totalTypes: string[];
+  usdToCupRate: number | null;
   /**
    * Destacados reales de productos (lo que ya pinta <HomeProducts /> en el
    * server component). Se reutilizan en el mock del teléfono del hero para no
@@ -426,6 +434,7 @@ export default function Home({
   totalCatalogs,
   mapPoints,
   totalTypes,
+  usdToCupRate,
   highlights,
   productsSlot,
 }: HomeProps) {
@@ -435,9 +444,9 @@ export default function Home({
     getLocationOrigin,
     getServerLocationOrigin,
   );
-  const freePlan = plans.find((plan) => plan.precio_mensual === 0);
+  const freePlan = plans.find((plan) => plan.id === "trial");
   const displayPlans = plans
-    .filter((plan) => plan.precio_mensual > 0)
+    .filter((plan) => plan.id !== "trial")
     .sort((a, b) => Number(b.id === "pro") - Number(a.id === "pro"));
   const activeRegions = mapPoints.filter(
     (point) => (point.datos?.length ?? 0) > 0,
@@ -522,7 +531,10 @@ export default function Home({
 
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
             <Button className="min-h-11 rounded-full bg-slate-900 px-6 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">
-              <Link href="#planes">
+              <Link
+                href="#planes"
+                className="flex items-center justify-center gap-1 text-sm font-semibold"
+              >
                 Crear mi RouMenu <ArrowRight size={16} className="ml-1" />
               </Link>
             </Button>
@@ -683,7 +695,10 @@ export default function Home({
               Comparte tu negocio con un catálogo digital en pocos minutos.
             </p>
             <Button className="inline-flex items-center gap-2">
-              <Link href="#planes">
+              <Link
+                href="#planes"
+                className="flex items-center justify-center gap-1 text-sm font-semibold"
+              >
                 Crear mi RouMenu <ArrowRight size={16} className="size-4" />
               </Link>
             </Button>
@@ -763,7 +778,7 @@ export default function Home({
                     title={c.name ?? "Negocio"}
                     className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <div className="relative aspect-[4/3] overflow-hidden bg-slate-200">
+                    <div className="relative aspect-4/3 overflow-hidden bg-slate-200">
                       <AppImage
                         src={c.banner || c.urlPoster || BannerApp}
                         alt={c.name ?? "Negocio"}
@@ -981,7 +996,7 @@ export default function Home({
           </div>
         </div>
       </section>
-      {/* PRECIOS — reales desde plan_config */}
+      {/* PRECIOS — catálogo comercial normalizado */}
       <section id="planes" className="scroll-mt-24 px-4 py-16">
         <div className="mx-auto max-w-6xl">
           <div className="mx-auto max-w-2xl text-center">
@@ -1041,19 +1056,61 @@ export default function Home({
                       isPro ? "border-slate-700" : "border-slate-200",
                     ].join(" ")}
                   >
-                    <span className="font-serif text-3xl">
-                      {getPlanPriceLabel(plan)}
-                    </span>
-
-                    {plan.duracion_dias === 7 && (
+                    <div>
                       <p
-                        className={`mt-1 text-xs ${
-                          isPro ? "text-slate-400" : "text-slate-600"
-                        }`}
+                        className={[
+                          "text-xs font-semibold",
+                          isPro ? "text-slate-300" : "text-slate-500",
+                        ].join(" ")}
                       >
-                        Prueba durante 7 días
+                        Mensual
                       </p>
-                    )}
+                      <p className="mt-1 flex items-baseline gap-1.5">
+                        <span className="font-serif text-3xl font-semibold tracking-tight">
+                          {formatUsdAmount(plan.precio_mensual)}
+                        </span>
+                        <span className="text-xs opacity-70">USD / mes</span>
+                      </p>
+                      {usdToCupRate && (
+                        <p className="mt-1 text-xs opacity-70">
+                          ≈ {formatCupAmount(plan.precio_mensual * usdToCupRate)}
+                        </p>
+                      )}
+                    </div>
+                    <Link
+                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
+                      aria-label={`Elegir ${plan.nombre} anual por ${formatUsdAmount(plan.precio_anual)} USD, pago único`}
+                      className={[
+                        "mt-4 block rounded-lg px-2 py-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                        isPro
+                          ? "hover:bg-white/5 focus-visible:outline-white"
+                          : "hover:bg-slate-50 focus-visible:outline-slate-900",
+                      ].join(" ")}
+                    >
+                      <p className="text-sm font-semibold">
+                        Anual: {formatUsdAmount(plan.precio_anual)}
+                        <span className="ml-1 text-xs font-normal opacity-70">
+                          USD / año · pago único
+                        </span>
+                      </p>
+                      {plan.descuento_anual > 0 && (
+                        <p
+                          className={[
+                            "mt-1 flex items-center gap-1 text-xs font-medium",
+                            isPro ? "text-emerald-300" : "text-emerald-700",
+                          ].join(" ")}
+                        >
+                          Ahorra {Math.round(plan.descuento_anual)} % frente al
+                          pago mensual
+                          <ArrowUpRight size={13} aria-hidden="true" />
+                        </p>
+                      )}
+                      {usdToCupRate && (
+                        <p className="mt-1 text-xs opacity-70">
+                          ≈ {formatCupAmount(plan.precio_anual * usdToCupRate)}
+                        </p>
+                      )}
+                    </Link>
                   </div>
 
                   {/* DESCRIPCIÓN */}
@@ -1111,7 +1168,9 @@ export default function Home({
                             </p>
 
                             {feature.type !== "limit" &&
-                              (enabled || feature.key === "sales_agent") && (
+                              (enabled ||
+                                feature.key === "rouai_sales" ||
+                                feature.key === "rouai_guide") && (
                                 <p
                                   className={[
                                     "mt-0.5 text-xs leading-relaxed",
@@ -1131,34 +1190,32 @@ export default function Home({
                   </div>
 
                   {/* CTA */}
-                  <Button
-                    variant={isPro ? "secondary" : "outline"}
-                    className="mt-8 min-h-11 w-full rounded-full"
+                  <Link
+                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
+                    className={cn(
+                      buttonVariants({ variant: isPro ? "secondary" : "outline" }),
+                      "mt-8 min-h-11 w-full rounded-full px-3",
+                    )}
                   >
-                    <Link
-                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}`}
-                    >
-                      Crear mi RouMenu
-                      <ArrowRight size={14} className="ml-1" />
-                    </Link>
-                  </Button>
+                    Elegir plan mensual
+                    <ArrowRight size={14} />
+                  </Link>
                 </div>
               );
             })}
           </div>
           {freePlan && (
             <div className="mt-4 flex justify-end">
-              <Button
-                variant="ghost"
-                className="min-h-11 rounded-full px-4 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              <Link
+                href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(freePlan.id)}&billing_period=trial`}
+                className={cn(
+                  buttonVariants({ variant: "ghost" }),
+                  "min-h-11 rounded-full px-4 text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                )}
               >
-                <Link
-                  href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(freePlan.id)}`}
-                >
-                  Probar gratis
-                  <ArrowRight size={14} className="ml-1" />
-                </Link>
-              </Button>
+                Probar gratis
+                <ArrowRight size={14} className="ml-1" />
+              </Link>
             </div>
           )}
         </div>
@@ -1237,7 +1294,10 @@ export default function Home({
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button className="min-h-11 rounded-full bg-white px-6 text-slate-900 hover:bg-slate-100">
-              <Link href="#planes">
+              <Link
+                href="#planes"
+                className="flex items-center justify-center gap-1 text-sm font-semibold"
+              >
                 Crear mi RouMenu <ArrowRight size={16} className="ml-1" />
               </Link>
             </Button>
