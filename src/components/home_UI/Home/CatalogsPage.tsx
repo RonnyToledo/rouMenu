@@ -225,9 +225,9 @@ function SpotlightSection({ spotlight }: { spotlight: SpotlightItem[] }) {
             <span className="rounded bg-[#C84B31] px-2 py-1 text-[10px] font-bold uppercase text-white">
               {item.tipo}
             </span>
-            {item.plan === "pro" && (
+            {(item.plan === "pro" || item.plan === "business") && (
               <span className="rounded bg-[#E8A838] px-2 py-1 text-[10px] font-bold uppercase text-[#4A3200]">
-                ⭐ Pro
+                {item.plan === "business" ? "Business" : "⭐ Pro"}
               </span>
             )}
           </div>

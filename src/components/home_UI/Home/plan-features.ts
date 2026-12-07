@@ -14,10 +14,7 @@ export const planFeatures = [
   {
     key: "max_productos",
     label: "Productos",
-    getDescription: (plan: HomePlan) =>
-      plan.max_productos === -1
-        ? "Productos ilimitados"
-        : `Hasta ${plan.max_productos} productos`,
+    getDescription: (plan: HomePlan) => `Hasta ${plan.max_productos} productos`,
     icon: Package,
     type: "limit",
   },

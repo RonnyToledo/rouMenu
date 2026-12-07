@@ -27,6 +27,8 @@ export const metadata = createPageMetadata({
   ],
 });
 
+export const revalidate = 60;
+
 export default async function PlansPage() {
   const { data: catalog, error } = await fetchPublicPlanCatalog(supabase);
 
@@ -43,6 +45,11 @@ export default async function PlansPage() {
         description="Compara los precios y herramientas configurados para cada plan. Los importes se expresan en USD. El pago anual es único; la selección se registra para revisión y no procesa un cobro online."
       />
       <main className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <p className="mb-5 text-xs text-slate-500">
+          {usdToCupRate
+            ? `Tasa configurada: 1 USD = ${usdToCupRate.toLocaleString("es-CU")} CUP`
+            : "Los precios se muestran en USD hasta que se configure la tasa de conversión a CUP."}
+        </p>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const isPro = plan.id === "pro";
@@ -86,7 +93,7 @@ export default async function PlansPage() {
                     <>
                       <span className="font-serif text-3xl">Gratis</span>
                       <p className="mt-1 text-xs text-slate-600">
-                        Prueba durante 7 días
+                        Prueba durante 7 días, a solicitar en RouAdmin
                       </p>
                     </>
                   ) : (

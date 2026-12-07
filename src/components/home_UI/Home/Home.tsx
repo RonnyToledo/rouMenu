@@ -97,6 +97,28 @@ export type HomePlan = {
     >
   >;
   features: Record<string, boolean>;
+  marketing?: boolean;
+  stocks?: boolean;
+  domicilio?: boolean;
+  carrito?: boolean;
+  soporte_prioritario?: boolean;
+
+  analitycs?: boolean;
+  theme?: boolean;
+  precio_anual?: number | null;
+  precio_mensual_cup?: number | null;
+  precio_anual_cup?: number | null;
+  usd_to_cup_rate?: number | null;
+  currency_code?: string;
+  sales_agent?: boolean;
+  rouai_guide?: boolean;
+  rouai_sales_level?: string | null;
+  rouai_guide_level?: string | null;
+  analytics_advanced?: boolean;
+  theme_basic?: boolean;
+  theme_advanced?: boolean;
+  plan_type?: string;
+  sort_order?: number;
 };
 
 interface HomeProps {
@@ -1056,61 +1078,80 @@ export default function Home({
                       isPro ? "border-slate-700" : "border-slate-200",
                     ].join(" ")}
                   >
-                    <div>
-                      <p
-                        className={[
-                          "text-xs font-semibold",
-                          isPro ? "text-slate-300" : "text-slate-500",
-                        ].join(" ")}
-                      >
-                        Mensual
-                      </p>
-                      <p className="mt-1 flex items-baseline gap-1.5">
-                        <span className="font-serif text-3xl font-semibold tracking-tight">
-                          {formatUsdAmount(plan.precio_mensual)}
-                        </span>
-                        <span className="text-xs opacity-70">USD / mes</span>
-                      </p>
-                      {usdToCupRate && (
-                        <p className="mt-1 text-xs opacity-70">
-                          ≈ {formatCupAmount(plan.precio_mensual * usdToCupRate)}
+                    {plan.id === "trial" ? (
+                      <>
+                        <span className="font-serif text-3xl">Gratis</span>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Prueba durante 7 días
                         </p>
-                      )}
-                    </div>
-                    <Link
-                      href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
-                      aria-label={`Elegir ${plan.nombre} anual por ${formatUsdAmount(plan.precio_anual)} USD, pago único`}
-                      className={[
-                        "mt-4 block rounded-lg px-2 py-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-                        isPro
-                          ? "hover:bg-white/5 focus-visible:outline-white"
-                          : "hover:bg-slate-50 focus-visible:outline-slate-900",
-                      ].join(" ")}
-                    >
-                      <p className="text-sm font-semibold">
-                        Anual: {formatUsdAmount(plan.precio_anual)}
-                        <span className="ml-1 text-xs font-normal opacity-70">
-                          USD / año · pago único
-                        </span>
-                      </p>
-                      {plan.descuento_anual > 0 && (
-                        <p
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <p
+                            className={[
+                              "text-xs font-semibold",
+                              isPro ? "text-slate-300" : "text-slate-500",
+                            ].join(" ")}
+                          >
+                            Mensual
+                          </p>
+                          <p className="mt-1 flex items-baseline gap-1.5">
+                            <span className="font-serif text-3xl font-semibold tracking-tight">
+                              {formatUsdAmount(plan.precio_mensual)}
+                            </span>
+                            <span className="text-xs opacity-70">
+                              USD / mes
+                            </span>
+                          </p>
+                          {usdToCupRate && (
+                            <p className="mt-1 text-xs opacity-70">
+                              ≈{" "}
+                              {formatCupAmount(
+                                plan.precio_mensual * usdToCupRate,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                        <Link
+                          href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
+                          aria-label={`Elegir ${plan.nombre} anual por ${formatUsdAmount(plan.precio_anual)} USD, pago único`}
                           className={[
-                            "mt-1 flex items-center gap-1 text-xs font-medium",
-                            isPro ? "text-emerald-300" : "text-emerald-700",
+                            "mt-4 block rounded-lg px-2 py-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                            isPro
+                              ? "hover:bg-white/5 focus-visible:outline-white"
+                              : "hover:bg-slate-50 focus-visible:outline-slate-900",
                           ].join(" ")}
                         >
-                          Ahorra {Math.round(plan.descuento_anual)} % frente al
-                          pago mensual
-                          <ArrowUpRight size={13} aria-hidden="true" />
-                        </p>
-                      )}
-                      {usdToCupRate && (
-                        <p className="mt-1 text-xs opacity-70">
-                          ≈ {formatCupAmount(plan.precio_anual * usdToCupRate)}
-                        </p>
-                      )}
-                    </Link>
+                          <p className="text-sm font-semibold">
+                            Anual: {formatUsdAmount(plan.precio_anual)}
+                            <span className="ml-1 text-xs font-normal opacity-70">
+                              USD / año · pago único
+                            </span>
+                          </p>
+                          {plan.descuento_anual > 0 && (
+                            <p
+                              className={[
+                                "mt-1 flex items-center gap-1 text-xs font-medium",
+                                isPro ? "text-emerald-300" : "text-emerald-700",
+                              ].join(" ")}
+                            >
+                              Ahorra {Math.round(plan.descuento_anual)} % frente
+                              al pago mensual
+                              <ArrowUpRight size={13} aria-hidden="true" />
+                            </p>
+                          )}
+                          {usdToCupRate && (
+                            <p className="mt-1 text-xs opacity-70">
+                              ≈{" "}
+                              {formatCupAmount(
+                                plan.precio_anual * usdToCupRate,
+                              )}
+                            </p>
+                          )}
+                        </Link>
+                      </>
+                    )}
                   </div>
 
                   {/* DESCRIPCIÓN */}
@@ -1197,7 +1238,7 @@ export default function Home({
                       "mt-8 min-h-11 w-full rounded-full px-3",
                     )}
                   >
-                    Elegir plan mensual
+                    Crear mi RouMenu
                     <ArrowRight size={14} />
                   </Link>
                 </div>

@@ -15,7 +15,7 @@ import { SITE_URL } from "@/lib/seo/siteMeta";
 
 export const runtime = "nodejs";
 
-const MARKETING_PLANS = new Set(["basico", "pro", "anual"]);
+const MARKETING_PLANS = new Set(["growth", "pro", "business"]);
 const RESEND_COOLDOWN_MS = 5 * 60 * 1000;
 
 function response(message: string, status = 200) {

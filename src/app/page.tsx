@@ -14,6 +14,8 @@ import { fetchPublicPlanCatalog } from "@/lib/subscriptions/public-plan-catalog"
 // layout.tsx y quedaba disponible globalmente vía AppContext. Ahora
 // el Home pide exactamente lo que va a pintar, en este mismo Server
 // Component, y se lo pasa a <Home /> como props.
+export const revalidate = 60;
+
 export default async function CatalogExplorer() {
   const supabase = createClient();
   const now = new Date().toISOString();

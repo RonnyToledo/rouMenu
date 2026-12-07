@@ -609,6 +609,9 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
             ...variant,
             currencyDisabled: disabled,
             ...(mustDropFromCart ? { Cant: 0 } : {}),
+            ...(variant.basePrice != null
+              ? { basePrice: convertPrice(variant.basePrice) ?? 0 }
+              : {}),
             price: convertPrice(variant.price || 0) ?? 0,
             old_price: convertPrice(variant.old_price || 0) ?? 0,
             purchase_price:
@@ -645,6 +648,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
         return {
           ...p,
           default_moneda: newDefault.id,
+          default_currency_id: newDefault.id,
           variants: (p.variants || []).map(
             (variant) =>
               convertVariant(

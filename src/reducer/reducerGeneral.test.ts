@@ -50,7 +50,7 @@ const makeState = () => ({
 
 test("HydrateCart descarta productos sin stock válido o expirados", () => {
   const state = makeState();
-  const next = reducerStore(state as any, {
+  const next = reducerStore(state as Parameters<typeof reducerStore>[0], {
     type: "HydrateCart",
     payload: [
       {
@@ -255,4 +255,47 @@ test("AddCart no limita cantidades cuando la tienda no usa stock real", () => {
   });
 
   assert.equal(next.products[0].selected_variant.Cant, 3);
+});
+
+test("ChangeCurrent convierte precio base y actualiza la moneda del producto", () => {
+  const variant = {
+    id: "v1",
+    label: "Base",
+    default_variant: true,
+    default: true,
+    stock: 5,
+    price: 100,
+    basePrice: 100,
+    old_price: 120,
+    embalaje: 0,
+    Cant: 1,
+  };
+  const state = {
+    ...makeState(),
+    monedas: [
+      { id: 1, nombre: "USD", valor: 1, defecto: true },
+      { id: 2, nombre: "CUP", valor: 2, defecto: false },
+    ],
+    products: [
+      {
+        ...makeState().products[0],
+        default_currency_id: 1,
+        default_moneda: 1,
+        variants: [variant],
+        selected_variant: variant,
+      },
+    ],
+  };
+
+  const next = reducerStore(state as any, {
+    type: "ChangeCurrent",
+    payload: 2,
+  });
+
+  assert.equal(next.products[0].default_currency_id, 2);
+  assert.equal(next.products[0].default_moneda, 2);
+  assert.equal(next.products[0].selected_variant.price, 50);
+  assert.equal(next.products[0].selected_variant.basePrice, 50);
+  assert.equal(next.products[0].selected_variant.old_price, 60);
+  assert.equal(next.monedas.find((currency) => currency.defecto)?.id, 2);
 });

@@ -6,6 +6,7 @@ import {
   getPublicSalesProducts,
   getSalesAgentTier,
   type SalesAgentProduct,
+  type SalesAgentTier,
 } from "@/lib/agent/sales-agent";
 import type { AppState } from "@/types/InitialStatus";
 
@@ -256,7 +257,7 @@ function buildSystemInstruction({
   store: AppState;
   products: SalesAgentProduct[];
   detailedProducts?: SalesAgentProduct[];
-  tier: "pro" | "anual";
+  tier: SalesAgentTier;
   isLoggedIn: boolean;
   isPremiumMember: boolean;
 }) {
@@ -289,10 +290,12 @@ function buildSystemInstruction({
       .map(({ nombre, defecto }) => ({ name: nombre, isDefault: defecto })),
     categories,
   };
-  const tierInstructions =
-    tier === "anual"
-      ? "Tienes funciones avanzadas: descubre necesidades con preguntas breves, recomienda y compara productos del catálogo, y acompaña al cliente en varios turnos."
-      : "Eres informativo: responde preguntas directas sobre la tienda y su catálogo y ofrece recomendaciones sencillas.";
+  const tierInstructions: Record<SalesAgentTier, string> = {
+    basic: "Nivel básico: responde preguntas directas sobre la tienda y el catálogo; ofrece recomendaciones sencillas basadas en los productos y datos disponibles.",
+    standard: "Nivel estándar: identifica necesidades con preguntas breves y recomienda productos relevantes; puedes hacer comparaciones sencillas sin salir del catálogo.",
+    high: "Nivel avanzado: descubre necesidades, compara alternativas y acompaña al cliente en varios turnos usando únicamente los datos del catálogo.",
+    superior: "Nivel superior: ofrece recomendaciones y comparaciones más completas, adapta la conversación a necesidades del cliente y acompaña procesos de decisión de varios turnos, siempre dentro del catálogo.",
+  }[tier];
   const customerInstructions = isLoggedIn
     ? `El cliente inició sesión${isPremiumMember ? " y tiene membresía Premium activa en esta tienda" : ""}. Puedes adaptar las recomendaciones; no tienes acceso a su perfil, compras ni pedidos.`
     : "El cliente es anónimo. No pidas datos personales, de cuenta ni de pago.";
@@ -512,7 +515,7 @@ export async function POST(
               })),
               generationConfig: {
                 temperature: 0.4,
-                maxOutputTokens: tier === "anual" ? 800 : 500,
+                maxOutputTokens: tier === "high" || tier === "superior" ? 800 : 500,
                 responseMimeType: "application/json",
                 responseSchema,
               },
