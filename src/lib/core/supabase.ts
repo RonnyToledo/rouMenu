@@ -1,5 +1,5 @@
 // src/lib/supabase.ts
-import { createClient as createSupabaseClient, SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
 import { monitoringFetch } from "@/lib/monitoring/capture";
 
