@@ -4,7 +4,7 @@ import PlacesExplorer, {
   type PlaceMunicipio,
   type PlaceProduct,
 } from "@/components/home_UI/Lugares/PlacesExplorer";
-import { createClient } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import type { MapPoint } from "@/types/HomeContentInterface";
 import { createPageMetadata } from "@/lib/seo/siteMeta";
 import { uniqueStoreIds } from "@/lib/store/public-data";
@@ -36,7 +36,7 @@ export default async function LugaresPage({ searchParams }: PageProps) {
     ? Math.min(120, Math.max(24, Math.floor(rawLimit)))
     : 24;
 
-  const supabase = createClient();
+  const supabase = createPublicSupabaseClient();
   const now = new Date().toISOString();
   const nowMs = Date.now();
 
