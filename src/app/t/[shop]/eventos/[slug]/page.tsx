@@ -56,6 +56,7 @@ export default async function Page({ params }: PageProps) {
       event={resolved.event}
       basePath={`/t/${shop}/eventos`}
       now={now}
+      timeZone={resolved.store.timezone_name || "America/Havana"}
     />
   );
 }
