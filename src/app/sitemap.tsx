@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { SITE_URL } from "@/lib/seo/siteMeta";
 import { isPublicStoreActive } from "@/lib/store/public-stores";
+
+const supabase = createPublicSupabaseClient();
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type StoreRow = {
