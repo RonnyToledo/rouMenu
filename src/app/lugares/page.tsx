@@ -38,14 +38,18 @@ export default async function LugaresPage({ searchParams }: PageProps) {
 
   const supabase = createPublicSupabaseClient();
   const now = new Date().toISOString();
-  const nowMs = Date.now();
+  const nowMs = Date.parse(now);
 
   // Filtro común de visibilidad pública.
   // Se utilizan exclusivamente columnas del esquema stores actual.
-  const publicStoreFilter = (query: any) =>
-    query
-      .eq("active", true)
-      .or(`plan_expires_at.is.null,plan_expires_at.gt.${now}`);
+  type PublicStoreQuery = {
+    eq: (column: string, value: boolean) => PublicStoreQuery;
+    or: (filters: string) => PublicStoreQuery;
+  };
+  const publicStoreFilter = <T extends PublicStoreQuery>(query: T): T =>
+    query.eq("active", true).or(
+      `plan_expires_at.is.null,plan_expires_at.gt.${now}`,
+    ) as T;
 
   const [
     municipiosRes,
