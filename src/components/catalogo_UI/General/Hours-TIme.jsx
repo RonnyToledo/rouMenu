@@ -14,7 +14,7 @@ const subscribeToMount = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
-function useScheduleStatus(horario) {
+function useScheduleStatus(horario, timeZone = "America/Havana") {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -22,18 +22,26 @@ function useScheduleStatus(horario) {
     return () => clearInterval(interval);
   }, []);
 
-  const abierto = useMemo(() => isOpenNow(horario, now), [horario, now]);
-  const cierre = useMemo(() => estadoCierre(horario, now), [horario, now]);
-  const apertura = useMemo(() => estadoApertura(horario, now), [horario, now]);
+  const abierto = useMemo(() => isOpenNow(horario, now, timeZone), [horario, now, timeZone]);
+  const cierre = useMemo(() => estadoCierre(horario, now, timeZone), [horario, now, timeZone]);
+  const apertura = useMemo(() => estadoApertura(horario, now, timeZone), [horario, now, timeZone]);
   const minsCierre = useMemo(
-    () => minutosParaCierre(horario, now),
-    [horario, now],
+    () => minutosParaCierre(horario, now, timeZone),
+    [horario, now, timeZone],
   );
   return { abierto, cierre, apertura, minsCierre };
 }
 
-export function StoreState({ schedule }) {
-  const { abierto } = useScheduleStatus(schedule);
+export function StoreState({ schedule, timeZone = "America/Havana" }) {
+  const { abierto } = useScheduleStatus(schedule, timeZone);
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+
+  if (!mounted) return null;
+
   return (
     <div className="flex items-center gap-1.5">
       <span
@@ -70,8 +78,8 @@ function Detail({ children }) {
   );
 }
 
-export function NextChange({ schedule }) {
-  const { abierto, cierre, apertura, minsCierre } = useScheduleStatus(schedule);
+export function NextChange({ schedule, timeZone = "America/Havana" }) {
+  const { abierto, cierre, apertura, minsCierre } = useScheduleStatus(schedule, timeZone);
   const mounted = useSyncExternalStore(
     subscribeToMount,
     getClientSnapshot,
