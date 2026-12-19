@@ -1,5 +1,5 @@
 import { PageHero, CTASection } from "@/components/home_UI/General/public-site";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { notFound } from "next/navigation";
 import { PricingSection } from "@/components/home_UI/Home/PricingSection";
 import {
@@ -12,6 +12,8 @@ import {
 import { createPageMetadata } from "@/lib/seo/siteMeta";
 import { fetchPublicPlanCatalog } from "@/lib/subscriptions/public-plan-catalog";
 import { FEATURED_STORES } from "@/lib/subscriptions/featured-stores";
+
+const supabase = createPublicSupabaseClient();
 
 // Ubicación sugerida: la misma de tu página actual de /planes (page.tsx)
 
