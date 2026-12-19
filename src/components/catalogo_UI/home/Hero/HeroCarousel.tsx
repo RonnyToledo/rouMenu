@@ -24,17 +24,17 @@ function isCurrent(event: StoreEvent, now: number) {
   return end >= now;
 }
 
-// Zona fija para que servidor y cliente pinten la misma fecha (evita errores de hidratación).
-const dateFormat = new Intl.DateTimeFormat("es-CU", {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: "America/Havana",
-});
-
-export const formatEventDate = (iso: string) =>
-  dateFormat.format(new Date(iso));
+export const formatEventDate = (
+  iso: string,
+  timeZone = "America/Havana",
+) =>
+  new Intl.DateTimeFormat("es-CU", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
 
 export interface CarouselControls {
   index: number;
