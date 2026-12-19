@@ -41,11 +41,13 @@ export function EventsExplorer({
   storeName,
   basePath,
   now,
+  timeZone = "America/Havana",
 }: {
   events: StoreEvent[];
   storeName: string;
   basePath: string;
   now: number;
+  timeZone?: string;
 }) {
   const [filter, setFilter] = useState<FilterId>("upcoming");
 
@@ -121,7 +123,7 @@ export function EventsExplorer({
           {visible.map((event) => {
             const state = getEventTemporalState(event, now);
             const meta = eventStateMeta(state);
-            const day = formatEventDay(event);
+            const day = formatEventDay(event, timeZone);
             const excerpt = stripHtml(event.description);
 
             return (
@@ -157,7 +159,7 @@ export function EventsExplorer({
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarDays className="size-3.5" />
-                      {formatEventDateRange(event)}
+                      {formatEventDateRange(event, timeZone)}
                     </span>
                   </div>
 
