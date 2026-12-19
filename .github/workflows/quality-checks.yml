@@ -29,3 +29,25 @@ jobs:
           src/app/api/marketing/subscribe/route.ts
           'src/app/lugares/[location]/page.tsx'
           src/types/HomeContentInterface.ts
+          'src/app/api/blog/[shop]/service.ts'
+          src/app/api/subscribe-push/route.ts
+          src/app/sitemap.tsx
+          'src/app/t/[shop]/category/[uid]/layout.tsx'
+          'src/app/t/[shop]/eventos/[slug]/page.tsx'
+          'src/app/t/[shop]/eventos/page.tsx'
+          'src/app/t/[shop]/layout.tsx'
+          src/components/events/EventDetail.tsx
+          src/components/events/EventsExplorer.tsx
+          src/lib/core/supabase-server.ts
+          src/lib/core/supabase.ts
+          src/lib/events/event-format.ts
+          src/lib/seo/productMeta.ts
+          src/lib/seo/shopMeta.ts
+          src/lib/store/event-data.ts
+          src/lib/store/storeData.ts
+          src/lib/time/index.ts
+          src/services/actions.ts
+          src/services/blogService.tsx
+          src/services/home-products.tsx
+          src/services/querys.ts
+          src/types/InitialStatus.ts
