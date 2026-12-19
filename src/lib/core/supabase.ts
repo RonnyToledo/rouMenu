@@ -1,5 +1,5 @@
 // src/lib/supabase.ts
-import { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, SupabaseClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
 import { monitoringFetch } from "@/lib/monitoring/capture";
 
@@ -23,8 +23,23 @@ declare global {
  * Cliente de Supabase para el browser con manejo correcto de cookies
  */
 function createClient(): SupabaseClient {
+  const fetch = monitoringFetch();
+
+  if (typeof window === "undefined") {
+    // En servidor, este cliente solo sirve para lecturas públicas sin sesión.
+    // La autenticación por cookies debe usar createServerSupabaseClient().
+    return createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { fetch },
+      auth: {
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        persistSession: false,
+      },
+    });
+  }
+
   return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    global: { fetch: monitoringFetch() },
+    global: { fetch },
   });
 }
 
