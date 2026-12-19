@@ -3,7 +3,7 @@ import Home, {
   type HomeCatalogPreview,
   type HomePlan,
 } from "@/components/home_UI/Home/Home";
-import { createClient } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import type { MapPoint } from "@/types/HomeContentInterface";
 import { getHomeProductHighlights } from "@/services/home-products";
 import {
@@ -22,7 +22,7 @@ import type { PlatformReview } from "@/components/home_UI/Home/PlatformReviewsSe
 export const revalidate = 60;
 
 export default async function CatalogExplorer() {
-  const supabase = createClient();
+  const supabase = createPublicSupabaseClient();
   const now = new Date().toISOString();
 
   const [
