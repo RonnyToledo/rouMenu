@@ -341,6 +341,7 @@ export interface AppState {
   store_id: string;
   slug: string;
   name: string | null;
+  timezone_name: string;
 
   /* Información general */
   description: string | null;
@@ -432,6 +433,7 @@ export const initialState: AppState = {
   store_id: "",
   slug: "",
   name: "",
+  timezone_name: "America/Havana",
 
   description: "",
   category_type: "",
