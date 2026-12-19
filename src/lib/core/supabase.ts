@@ -2,6 +2,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
 import { monitoringFetch } from "@/lib/monitoring/capture";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -19,33 +20,35 @@ declare global {
   var __supabase_singleton__: SupabaseClient | undefined;
 }
 
+const isBrowser = typeof window !== "undefined";
+
 /**
- * Cliente de Supabase para el browser con manejo correcto de cookies
+ * Única instancia de Auth en el navegador.
+ * Nunca crear un segundo GoTrueClient por cada componente: todos comparten
+ * cookies/storage y un refresh token rotativo.
  */
-function createClient(): SupabaseClient {
+function createBrowserClientInstance(): SupabaseClient {
   return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { fetch: monitoringFetch() },
   });
 }
 
 /**
- * Singleton para uso en cliente (browser)
+ * En browser devuelve siempre el singleton. En servidor devuelve un cliente
+ * público sin persistencia ni auto-refresh; las rutas autenticadas deben usar
+ * createServerSupabaseClient() para leer cookies de la petición.
  */
-const isBrowser = typeof window !== "undefined";
+function createClient(): SupabaseClient {
+  if (!isBrowser) return createPublicSupabaseClient();
 
-export const supabase: SupabaseClient = (() => {
-  if (!isBrowser) {
-    // En SSR, retornar un cliente básico (no debería usarse para auth)
-    return createClient();
-  }
-
-  // En browser: usar singleton
   if (!globalThis.__supabase_singleton__) {
-    globalThis.__supabase_singleton__ = createClient();
+    globalThis.__supabase_singleton__ = createBrowserClientInstance();
   }
 
   return globalThis.__supabase_singleton__;
-})();
+}
+
+export const supabase: SupabaseClient = createClient();
 
 /**
  * Función para crear un nuevo cliente (útil en algunos casos)
