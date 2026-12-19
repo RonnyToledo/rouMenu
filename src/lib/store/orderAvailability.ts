@@ -9,12 +9,11 @@ export function isAcceptingOrdersNow(
   if (store.accept_orders_when_closed !== false) return true;
 
   const tz = store.timezone_name || DEFAULT_STORE_TIME_ZONE;
-  const serverInstant = store.server_now ? new Date(store.server_now) : null;
-  const referenceInstant =
-    now ??
-    (serverInstant && !Number.isNaN(serverInstant.getTime())
-      ? serverInstant
-      : new Date());
+  const serverNowMs = Date.parse(store.server_now ?? "");
+  const serverOffsetMs = Number.isFinite(serverNowMs)
+    ? serverNowMs - Date.now()
+    : 0;
+  const referenceInstant = now ?? new Date(Date.now() + serverOffsetMs);
 
   return isOpenNow((store.horario ?? []) as ScheduleEntry[], referenceInstant, tz);
 }
