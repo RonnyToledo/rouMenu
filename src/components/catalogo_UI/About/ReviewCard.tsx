@@ -44,12 +44,26 @@ const MAX_REVIEW_LENGTH = 500;
 type RepliesTable = "replies" | "replies_coment";
 type ReviewTable = "store_comments" | "product_comments";
 
-function formatDate(dateString: string): string {
+function formatDate(
+  dateString: string,
+  timeZone = "America/Havana",
+): string {
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return "";
-  const diffInDays = Math.floor(
-    (Date.now() - date.getTime()) / (1000 * 60 * 60 * 24),
-  );
+
+  const dateKey = (value: Date) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).formatToParts(value);
+    const part = (type: string) =>
+      parts.find((item) => item.type === type)?.value ?? "0";
+    return Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")));
+  };
+
+  const diffInDays = Math.floor((dateKey(new Date()) - dateKey(date)) / 86_400_000);
   if (diffInDays <= 0) return "Hoy";
   if (diffInDays === 1) return "Ayer";
   if (diffInDays < 7) return `Hace ${diffInDays} días`;
@@ -61,6 +75,7 @@ function formatDate(dateString: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone,
   });
 }
 
@@ -112,7 +127,10 @@ function AuthorRow({ user, user_id, created_at }: Author) {
   const avatarSrc =
     displayImage ||
     `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName || "Usuario")}`;
-  const date = useMemo(() => formatDate(created_at), [created_at]);
+  const date = useMemo(
+    () => formatDate(created_at, store.timezone_name || "America/Havana"),
+    [created_at, store.timezone_name],
+  );
 
   return (
     <div className="flex w-full min-w-0 items-start justify-between gap-3">
