@@ -39,6 +39,8 @@ jobs:
           'src/app/t/[shop]/layout.tsx'
           src/components/events/EventDetail.tsx
           src/components/events/EventsExplorer.tsx
+          src/components/catalogo_UI/General/Hours-TIme.jsx
+          src/components/catalogo_UI/General/Header.tsx
           src/lib/core/supabase-server.ts
           src/lib/core/supabase.ts
           src/lib/events/event-format.ts
