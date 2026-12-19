@@ -197,6 +197,16 @@ export function parseStoreWallDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE
   const isoLocal = `${m[1]}T${m[2]}:${m[3] ?? "00"}`;
   const d = tzDate(isoLocal, tz);
   if (Number.isNaN(d.getTime())) return null;
+
+  // Reject invalid dates and local wall times inside a DST spring-forward gap.
+  const roundTrip = tempoFormat({
+    date: d,
+    format: "YYYY-MM-DDTHH:mm:ss",
+    tz,
+    locale: "en-US",
+  });
+  if (roundTrip !== isoLocal) return null;
+
   return d;
 }
 
