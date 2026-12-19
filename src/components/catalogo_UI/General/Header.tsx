@@ -183,8 +183,8 @@ const HomeInfo = () => {
         ) : null}
       </div>
       <div className="flex min-h-3.5 max-w-full items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-muted-foreground">
-        <StoreState schedule={store.horario} />
-        <NextChange schedule={store.horario} />
+        <StoreState schedule={store.horario} timeZone={store.timezone_name} serverNow={store.server_now} />
+        <NextChange schedule={store.horario} timeZone={store.timezone_name} serverNow={store.server_now} />
       </div>
     </div>
   );
