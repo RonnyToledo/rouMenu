@@ -186,15 +186,21 @@ function ModeMockup({
         </div>
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-2 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
           <span>
-            <b className="block text-lg text-slate-900">{stats?.stores ?? "—"}</b>
+            <b className="block text-lg text-slate-900">
+              {stats?.stores ?? "—"}
+            </b>
             negocios
           </span>
           <span>
-            <b className="block text-lg text-slate-900">{stats?.products ?? "—"}</b>
+            <b className="block text-lg text-slate-900">
+              {stats?.products ?? "—"}
+            </b>
             productos
           </span>
           <span>
-            <b className="block text-lg text-slate-900">{stats?.regions ?? "—"}</b>
+            <b className="block text-lg text-slate-900">
+              {stats?.regions ?? "—"}
+            </b>
             regiones
           </span>
         </div>
@@ -231,30 +237,32 @@ function ModeMockup({
           <p className="rounded-xl bg-white px-3 py-4 text-sm text-slate-600">
             No hay productos de muestra disponibles.
           </p>
-        ) : products.map((p) => (
-          <div
-            key={p.id}
-            className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-3"
-          >
-            <div className="min-w-0">
-              <p className="truncate max-w-20 text-sm font-semibold text-slate-900">
-                {p.title}
-              </p>
-              <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500">
-                {p.store}
-                {p.verified && (
-                  <RiVerifiedBadgeFill
-                    aria-label="Negocio verificado"
-                    className="shrink-0 text-blue-500"
-                  />
-                )}
-              </p>
+        ) : (
+          products.map((p) => (
+            <div
+              key={p.id}
+              className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate max-w-20 text-sm font-semibold text-slate-900">
+                  {p.title}
+                </p>
+                <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500">
+                  {p.store}
+                  {p.verified && (
+                    <RiVerifiedBadgeFill
+                      aria-label="Negocio verificado"
+                      className="shrink-0 text-blue-500"
+                    />
+                  )}
+                </p>
+              </div>
+              <span className="shrink-0 text-xs font-medium text-slate-600">
+                {p.price ?? p.municipio}
+              </span>
             </div>
-            <span className="shrink-0 text-xs font-medium text-slate-600">
-              {p.price ?? p.municipio}
-            </span>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );
@@ -266,10 +274,8 @@ export default async function HowPage() {
     getFeaturedStore(),
     getSampleProducts(3),
   ]);
-  const stats =
-    statsResult.status === "fulfilled" ? statsResult.value : null;
-  const store =
-    storeResult.status === "fulfilled" ? storeResult.value : null;
+  const stats = statsResult.status === "fulfilled" ? statsResult.value : null;
+  const store = storeResult.status === "fulfilled" ? storeResult.value : null;
   const products =
     productsResult.status === "fulfilled" ? productsResult.value : [];
   const hasLiveDataError =

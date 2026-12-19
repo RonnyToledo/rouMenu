@@ -15,7 +15,7 @@ import { reducerStore, AppAction } from "@/reducer/reducerGeneral";
 import { AppState, initialState, Product } from "../types/InitialStatus";
 import SitioRealtime from "@/components/catalogo_UI/General/RealTime";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { loadCartFromIDB } from "@/lib/cart/indexedDBCart";
@@ -138,8 +138,7 @@ export default function MyProvider({
       );
 
       if (!codeFound) {
-        sileo.error({
-          title: "Error",
+        toast.error("Error", {
           description: "Error con el código de afiliado",
         });
         return;
@@ -152,9 +151,7 @@ export default function MyProvider({
 
       dispatchStore({ type: "SetAfiliate", payload: afiliate });
 
-      sileo.success({
-        title: "Código de afiliado aplicado con éxito",
-      });
+      toast.success("Código de afiliado aplicado con éxito");
 
       PostViewCode(codeFound.id);
     }, 2000);

@@ -1,9 +1,6 @@
 // lib/getStoreComments.ts
 import { supabase } from "../core/supabase";
-import {
-  getPublicProfile,
-  loadPublicProfiles,
-} from "./publicProfiles";
+import { getPublicProfile, loadPublicProfiles } from "./publicProfiles";
 
 export interface StoreComment {
   id: number;
@@ -16,6 +13,8 @@ export interface StoreComment {
     image: string | null;
   } | null;
 }
+
+/** Devuelve únicamente reseñas aprobadas; nunca opiniones pendientes. */
 export async function getStoreComments(
   storeUUID: string,
 ): Promise<StoreComment[]> {
@@ -23,22 +22,27 @@ export async function getStoreComments(
     .from("store_comments")
     .select("id,comment,rating,created_at,user_id")
     .eq("store_id", storeUUID)
-    .gt("rating", 0) // solo comentarios con rating
+    .eq("status", "published")
+    .gte("rating", 1)
+    .lte("rating", 5)
     .order("created_at", { ascending: false })
     .limit(10);
+
   if (error) {
-    console.error("Error fetching store comments:", error);
+    console.error("Error fetching published store comments:", error.message);
     return [];
   }
-  if (!data) return [];
+  if (!data?.length) return [];
+
   const profiles = await loadPublicProfiles(
     data.map((comment) => comment.user_id),
   );
+
   return data.map((comment) => ({
     id: comment.id,
     cmt: comment.comment,
-    star: comment.rating,
-    created_at: comment.created_at,
+    star: comment.rating ?? 0,
+    created_at: comment.created_at ?? "",
     user: getPublicProfile(comment.user_id, profiles),
-  })) as StoreComment[];
+  }));
 }

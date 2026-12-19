@@ -1,5 +1,6 @@
 "use client";
-import React, { useState, useContext, useCallback, useEffect } from "react";
+
+import React, { useCallback, useContext, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { initialState, Rating, RatingInterface } from "../About/RatingModal";
@@ -17,52 +18,46 @@ export default function PreviewRatingGeneral({
   ratingSelect?: number;
 }) {
   const { user } = useAuth();
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
   const [rating, setRating] = useState<RatingInterface>(() => ({
     ...initialState,
-    selectedRating: ratingSelect || 5,
-    nombre: user?.user_metadata.full_name || "",
+    selectedRating: ratingSelect ?? 0,
   }));
 
-  useEffect(() => {
-    if (ratingSelect !== undefined) {
-      setRating((prev) => ({ ...prev, selectedRating: ratingSelect }));
+  const handleSubmit = useCallback(async () => {
+    if (!user?.id) {
+      throw new Error("Debes iniciar sesión para dejar una reseña.");
     }
-  }, [ratingSelect]);
-
-  useEffect(() => {
-    if (user?.user_metadata.full_name && !rating.nombre) {
-      setRating((prev) => ({ ...prev, nombre: user.user_metadata.full_name }));
+    if (!store.slug) {
+      throw new Error("No se pudo identificar la tienda.");
     }
-  }, [user?.user_metadata.full_name, rating.nombre]);
+    if (rating.selectedRating < 1 || rating.selectedRating > 5) {
+      throw new Error("Selecciona una puntuación de una a cinco estrellas.");
+    }
 
-  const handleSubmit = async () => {
     try {
-      if (!user?.id) throw new Error("No existe el usuario");
-      if (!rating.nombre) throw new Error("No existe el campo de nombre");
-
-      const res = await axios.post(
-        `/api/tienda/${store.slug || ""}/coment`,
+      await axios.post(
+        `/api/tienda/${encodeURIComponent(store.slug)}/coment`,
         {
-          comentario: { cmt: rating.description, star: rating.selectedRating },
-          uid: store.store_id,
-          uuid: user?.id,
+          rating: rating.selectedRating,
+          comment: rating.description.trim(),
         },
         { headers: { "Content-Type": "application/json" } },
       );
 
-      if (res.status === 200 || res.status === 201) {
-        toast.success("Tarea Ejecutada", {
-          description: "Comentario realizado",
-        });
-        dispatchStore({ type: "AddComent", payload: { star: res.data.star } });
-      }
+      toast.success("Reseña enviada", {
+        description:
+          "La opinión quedó pendiente de aprobación. Se publicará cuando el negocio la revise.",
+      });
+      setRating({ ...initialState, selectedRating: rating.selectedRating });
     } catch (error) {
-      console.error("Error al enviar el comentario:", error);
-      toast("Error", { description: "No se pudo enviar el comentario." });
+      console.error("Error al enviar la reseña de tienda:", error);
+      toast.error("No se pudo enviar la reseña", {
+        description: "Comprueba tu conexión e inténtalo nuevamente.",
+      });
       throw error;
     }
-  };
+  }, [rating.description, rating.selectedRating, store.slug, user?.id]);
 
   const closeReview = useCallback(() => onClose(), [onClose]);
 
@@ -72,9 +67,8 @@ export default function PreviewRatingGeneral({
       setRating={setRating}
       isOpen={reviewOpen}
       onClose={closeReview}
-      userName="Usuario"
-      user={user ? user?.user_metadata.full_name : null}
-      imageUser={user?.user_metadata.avatar_url || logoUser}
+      userName={user?.user_metadata?.full_name || "Tu perfil"}
+      imageUser={user?.user_metadata?.avatar_url || logoUser}
       handleSubmit={handleSubmit}
       canSubmit={!!user?.id}
       continueLabel="Continuar sin reseña"

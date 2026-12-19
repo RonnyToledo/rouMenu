@@ -300,11 +300,29 @@ export interface Sends {
 ───────────────────────────────────────────── */
 
 export interface EditInterface {
-  catalogLayout: string;
+  catalog_layout: string;
   category_hidden: boolean;
-  colorAutomatic: boolean;
+  color_automatic: boolean;
   minimalista: boolean;
   view_news: boolean;
+}
+export type StoreEvent = {
+  id: string;
+  store_id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  cover_image: string | null;
+  location: string | null;
+  event_url: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  status: "published";
+  created_at: string;
+  updated_at: string;
+};
+export interface OrderConfig {
+  mode: "quick" | "detailed";
 }
 
 /**
@@ -358,6 +376,7 @@ export interface AppState {
 
   /* Comentarios */
   comentarios: StoreComments;
+  events: StoreEvent[];
 
   /* Horarios */
   horario: ScheduleEntry[];
@@ -385,7 +404,7 @@ export interface AppState {
 
   /* Monedas */
   api_monedas: string | null;
-
+  order_config: OrderConfig;
   /* Fechas */
   created_at: string | null;
   updated_at: string | null;
@@ -427,7 +446,7 @@ export const initialState: AppState = {
     country: "",
     country_name: "",
   },
-
+  events: [],
   region_code: "",
   municipality: "",
   address: "",
@@ -437,11 +456,13 @@ export const initialState: AppState = {
   email: "",
   social_links: [],
   contacts: [],
-
+  order_config: {
+    mode: "detailed",
+  },
   edit: {
-    catalogLayout: "classic",
+    catalog_layout: "classic",
     category_hidden: true,
-    colorAutomatic: true,
+    color_automatic: true,
     minimalista: false,
     view_news: false,
   },

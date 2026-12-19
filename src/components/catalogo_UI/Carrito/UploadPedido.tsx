@@ -91,6 +91,7 @@ export async function UploadPedido(dato: UploadCompraInterface) {
     descripcion: dato.desc.descripcion,
     phonenumber: dato.desc.phonenumber,
     people: dato.desc.people,
+    order_mode: dato.order_mode ?? "detailed",
     code: {
       name: dato.desc.code.name,
       discount: dato.desc.code.discount,

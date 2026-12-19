@@ -21,8 +21,8 @@ const SCROLL_SPY_OFFSET = 170;
 const UNCATEGORIZED_ID = "sin-categoria";
 
 /** Modo de layout del catálogo, elegido por el owner desde RouAdmin
- *  (store.edit.catalogLayout). Default: "classic". */
-type CatalogLayoutMode = "classic" | "masonry";
+ *  (store.edit.catalog_layout). Default: "classic". */
+type catalog_layoutMode = "classic" | "masonry";
 
 /* Un item del grid aplanado (solo para el modo "masonry"): o es un anchor
    invisible (marca el inicio de una categoría, para scroll-spy /
@@ -72,8 +72,8 @@ export default function Products() {
     return () => clearTimeout(t);
   }, [query, categoryFilter, onlyAvailable, pathname, router, searchParams]);
 
-  const layoutMode: CatalogLayoutMode =
-    store?.edit?.catalogLayout === "masonry" ? "masonry" : "classic";
+  const layoutMode: catalog_layoutMode =
+    store?.edit?.catalog_layout === "masonry" ? "masonry" : "classic";
 
   const sortedCategories = useMemo(() => {
     if (!categories || !products) return [];

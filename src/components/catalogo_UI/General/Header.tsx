@@ -3,10 +3,8 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, Info } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
 import { useApp } from "@/context/AppContext";
-import { BannerApp, logoApp } from "@/lib/core/image";
 import { useParams, usePathname } from "next/navigation";
 import { NextChange, StoreState } from "./Hours-TIme";
 import { useHeaderMetrics } from "@/hooks/useNavMetrics";
@@ -15,6 +13,10 @@ import {
   useScrollHide,
 } from "@/hooks/useHeaderBehavior";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
+import { ChevronLeft, MoreHorizontal } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { BannerApp, logoApp, logoUser } from "@/lib/core/image";
+import { useDrawer } from "./DrawerComponent";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -35,7 +37,7 @@ export default function Header() {
   const { store, dispatchStore } = useContext(MyContext);
   const pathname = usePathname();
   const params = useParams();
-
+  const { open: openDrawer } = useDrawer();
   const base = `/t/${store?.slug}`;
   const isCatalogHome = pathname === base || pathname === `${base}/`;
 
@@ -52,7 +54,7 @@ export default function Header() {
   return (
     <header
       ref={headerRef}
-      className="nav-motion sticky top-0 z-50 w-full bg-linear-to-b from-background from-40% to-transparent px-2 pb-1 pt-[max(0.375rem,env(safe-area-inset-top))] transition-transform duration-300"
+      className="nav-motion sticky top-0 z-50 w-full bg-linear-to-b from-background from-40% to-transparent px-2 pb-1 pt-[max(0.375rem,env(safe-area-inset-top))] transition-transform duration-300 ease-snap motion-reduce:transition-none"
       style={{ transform: hidden ? "translateY(-100%)" : "translateY(0)" }}
     >
       <div className="relative mx-auto flex h-13 max-w-7xl items-center gap-1 overflow-hidden rounded-full border border-border/70 bg-card/80 px-1.5 shadow-[0_6px_24px_-12px_rgb(0_0_0/0.3)] backdrop-blur-xl backdrop-saturate-150">
@@ -103,13 +105,30 @@ export default function Header() {
                 name={user.user_metadata?.full_name || user.user_metadata?.name}
               />
             )}
-            <Link
-              href={`${base}/about`}
-              aria-label="Información de la tienda"
+            <button
+              type="button"
+              onClick={openDrawer}
+              aria-label="Menú desplegable"
               className={roundAction}
             >
-              <Info className="size-5" aria-hidden="true" />
-            </Link>
+              {user ? (
+                <Avatar className="size-8 border border-border">
+                  <AvatarImage
+                    src={
+                      user.user_metadata?.picture ||
+                      user.user_metadata?.avatar_url ||
+                      logoUser
+                    }
+                    alt={user.user_metadata?.full_name || "Usuario"}
+                  />
+                  <AvatarFallback className="text-[9px]">
+                    {(user.user_metadata?.full_name?.[0] ?? "U").toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              ) : (
+                <MoreHorizontal className="size-5" aria-hidden="true" />
+              )}
+            </button>
           </>
         )}
       </div>

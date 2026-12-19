@@ -9,9 +9,15 @@ export interface CompraInterface {
   shipping: number;
   descripcion: string;
   direccion: string;
-  code: { discount: number; name: string };
+  code: {
+    discount: number;
+    name: string;
+  };
   moneda: string;
   people: string;
+
+  // Identifica cómo se generó el pedido.
+  order_mode?: "quick" | "detailed";
 }
 export interface StoredContact {
   nombre: string;
@@ -20,12 +26,14 @@ export interface StoredContact {
   direccion?: string;
   descripcion?: string;
 }
+
 export interface UploadCompraInterface {
   UUID_Shop: string;
   events: string;
   date: string;
   desc: CompraInterface;
   descripcion: string;
+  order_mode?: "quick" | "detailed";
   uid: string;
   nombre: string;
   phonenumber: string;

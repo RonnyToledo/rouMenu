@@ -122,7 +122,7 @@ export async function notifyPendingOrder(
   shopKey?: string,
 ): Promise<void> {
   const { data: tienda, error } = await supabase
-    .from("public_stores")
+    .from("stores")
     .select("urlPoster")
     .eq("sitioweb", shopKey)
     .single();

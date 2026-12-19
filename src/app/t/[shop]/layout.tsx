@@ -36,36 +36,39 @@ export default async function RootLayout({
   const { shop } = await params;
 
   const { data: publicStore } = await supabase
-    .from("public_stores")
-    .select("UUID")
+    .from("stores")
+    .select("id_uuid")
     .eq("sitioweb", shop)
     .maybeSingle();
   const { data: comments } = publicStore
     ? await supabase
         .from("store_comments")
-        .select("id,comment,rating,created_at,user_id")
-        .eq("store_id", publicStore.UUID)
+        .select("id,comment,rating,created_at,user_id,author_name_snapshot")
+        .eq("store_id", publicStore.id_uuid)
+        .eq("status", "published")
+        .gte("rating", 1)
+        .lte("rating", 5)
         .order("created_at", { ascending: false })
         .limit(8)
     : { data: [] };
   const profiles = await loadPublicProfiles(
     (comments ?? []).map((comment) => comment.user_id),
   );
-  const commentsWithProfiles = (comments ?? []).map((comment) => ({
-    id: comment.id,
-    cmt: comment.comment,
-    star: comment.rating,
-    created_at: comment.created_at,
-    user_id: comment.user_id,
-    user: getPublicProfile(comment.user_id, profiles) ?? {
-      id: comment.user_id ?? "",
-      name: null,
-      image: null,
-    },
-  }));
-  console.log("PUBLIC STORE:", publicStore);
-  console.log("DIRECT COMMENTS:", comments);
-  console.log("COMMENTS WITH PROFILES:", commentsWithProfiles);
+  const commentsWithProfiles = (comments ?? []).map((comment) => {
+    const profile = getPublicProfile(comment.user_id, profiles);
+    return {
+      id: comment.id,
+      cmt: comment.comment,
+      star: comment.rating,
+      created_at: comment.created_at,
+      user_id: comment.user_id,
+      user: {
+        id: comment.user_id ?? "",
+        name: profile?.name ?? comment.author_name_snapshot ?? null,
+        image: profile?.image ?? null,
+      },
+    };
+  });
   return (
     <React.Suspense
       fallback={
@@ -95,6 +98,7 @@ async function StoreContent({
   }
 
   if (!store.active) return <Unavailable />;
+  console.log(store);
   return (
     <div className="mx-auto w-full max-w-7xl">
       <MyProvider storeSSD={store} color={store.color || ""}>

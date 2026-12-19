@@ -6,7 +6,6 @@ import { MyContext } from "@/context/MyContext";
 import { ReordenateData } from "@/functions/ReordenateDataReviews";
 import {
   PAGE_SIZE,
-  applyOwnerIdentity,
   type Review,
   type ReviewFilter,
   type UserRelation,
@@ -16,22 +15,26 @@ import {
   loadPublicProfiles,
 } from "@/lib/content/publicProfiles";
 
-export type ReviewsSource = {
-  /** Tabla de comentarios */
-  table: "store_comments" | "product_comments";
-  /** Tabla de respuestas (FK id_comment -> table.id) */
-  repliesTable: "replies" | "replies_coment";
-  /** Columna que apunta al dueño del comentario */
-  ownerColumn: "store_id" | "product_id";
-  /** stores.id_uuid o products.product_id */
-  ownerId: string | null | undefined;
-};
+export type ReviewsSource =
+  | {
+      table: "store_comments";
+      repliesTable: "replies";
+      ownerColumn: "store_id";
+      /** stores.id_uuid */
+      ownerId: string | null | undefined;
+    }
+  | {
+      table: "product_comments";
+      repliesTable: "replies_coment";
+      ownerColumn: "product_id";
+      /** products.product_id */
+      ownerId: string | null | undefined;
+    };
 
 export type ReviewStats = {
   total: number;
   average: number;
   positivePercent: number;
-  /** Cantidad de reseñas por estrella (1..5) */
   distribution: Record<number, number>;
 };
 
@@ -42,38 +45,56 @@ const EMPTY_STATS: ReviewStats = {
   distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
 };
 
+const STATS_BATCH_SIZE = 1000;
 type Row = Record<string, unknown>;
+
+type RatingRow = { rating: number | null };
 
 const asText = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
 
-const asId = (value: unknown): string | null =>
-  typeof value === "string" && value ? value : null;
+/** PostgreSQL bigint puede llegar como number o string desde PostgREST. */
+const asId = (value: unknown): string | null => {
+  if (typeof value === "string" && value.length > 0) return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return null;
+};
 
-const emptyUser = (id: string | null): UserRelation => ({
-  id: id ?? "",
-  name: null,
-  image: null,
-});
+function publicUser(
+  userId: string | null,
+  nameSnapshot: unknown,
+  profiles: Map<
+    string,
+    { id: string; name: string | null; image: string | null }
+  >,
+): UserRelation {
+  const profile = getPublicProfile(userId, profiles);
 
-function buildStats(
-  rows: Array<{ rating: number | null }> | null,
-): ReviewStats {
-  const list = rows ?? [];
+  return {
+    id: userId ?? "",
+    name: profile?.name ?? asText(nameSnapshot) ?? "Usuario",
+    image: profile?.image ?? null,
+  };
+}
+
+function buildStats(rows: RatingRow[]): ReviewStats {
   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   let sum = 0;
   let rated = 0;
 
-  for (const { rating } of list) {
-    if (!rating || rating < 1) continue;
-    const bucket = Math.min(5, Math.round(rating));
+  for (const { rating } of rows) {
+    if (rating == null || !Number.isFinite(Number(rating)) || rating < 1) {
+      continue;
+    }
+
+    const bucket = Math.min(5, Math.round(Number(rating)));
     distribution[bucket] += 1;
-    sum += rating;
+    sum += Number(rating);
     rated += 1;
   }
 
   return {
-    total: list.length,
+    total: rows.length,
     average: rated > 0 ? sum / rated : 0,
     positivePercent:
       rated > 0
@@ -87,7 +108,88 @@ function errorMessage(err: unknown): string {
   if (err && typeof err === "object" && "message" in err) {
     return String((err as { message: unknown }).message);
   }
-  return "No se pudieron cargar los comentarios.";
+  return "No se pudieron cargar las opiniones.";
+}
+
+/**
+ * No se limita a los primeros 1.000 registros: Supabase aplica un límite de
+ * respuesta por petición. Se recorren lotes para que las estadísticas sigan
+ * siendo correctas cuando la tienda acumule más opiniones.
+ */
+async function loadPublishedRatings(
+  table: ReviewsSource["table"],
+  ownerColumn: ReviewsSource["ownerColumn"],
+  ownerId: string,
+): Promise<RatingRow[]> {
+  const result: RatingRow[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from(table)
+      .select("rating")
+      .eq(ownerColumn, ownerId)
+      .eq("status", "published")
+      .order("id", { ascending: true })
+      .range(from, from + STATS_BATCH_SIZE - 1);
+
+    if (error) throw error;
+
+    const batch = (data ?? []) as RatingRow[];
+    result.push(...batch);
+
+    if (batch.length < STATS_BATCH_SIZE) break;
+    from += STATS_BATCH_SIZE;
+  }
+
+  return result;
+}
+
+function mapRepliesTree(
+  rows: Row[],
+  ownerId: string,
+  profiles: Map<
+    string,
+    { id: string; name: string | null; image: string | null }
+  >,
+): Review[] {
+  const mapped = rows
+    .filter((row) => asText(row.status) === "published")
+    .map((row) => ({
+      parentId: asId(row.parent_reply_id),
+      review: {
+        id: asId(row.id) ?? "",
+        UIStore: ownerId,
+        cmt: asText(row.cmt) ?? asText(row.comment),
+        star: 0,
+        created_at: String(row.created_at ?? ""),
+        user_id: asId(row.user_id),
+        user: publicUser(asId(row.user_id), row.author_name_snapshot, profiles),
+        reply: true,
+        parent_reply_id: asId(row.parent_reply_id),
+        replies: [] as Review[],
+      } satisfies Review,
+    }))
+    .sort((a, b) => a.review.created_at.localeCompare(b.review.created_at));
+
+  const byId = new Map<string, Review>();
+  for (const { review } of mapped) {
+    if (review.id) byId.set(review.id, review);
+  }
+  const topLevel: Review[] = [];
+
+  for (const item of mapped) {
+    const parent = item.parentId ? byId.get(item.parentId) : undefined;
+
+    if (parent && parent.id !== item.review.id) {
+      parent.replies = [...(parent.replies ?? []), item.review];
+    } else {
+      // Si falta un padre por una consulta incompleta, no se pierde la respuesta.
+      topLevel.push(item.review);
+    }
+  }
+
+  return topLevel;
 }
 
 export function useReviewsFeed({
@@ -97,7 +199,7 @@ export function useReviewsFeed({
   ownerId,
 }: ReviewsSource) {
   const { store } = useContext(MyContext);
-
+  const storeId = asId((store as unknown as Row).id_uuid);
   const [filter, setFilterState] = useState<ReviewFilter>("all");
   const [page, setPage] = useState(1);
   const [rawReviews, setReviews] = useState<Review[]>([]);
@@ -106,9 +208,14 @@ export function useReviewsFeed({
   const [loading, setLoading] = useState<boolean>(Boolean(ownerId));
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-
+  const [storeTeamUserIds, setStoreTeamUserIds] = useState<string[]>([]);
   useEffect(() => {
     if (!ownerId) {
+      setStoreTeamUserIds([]);
+      setReviews([]);
+      setFilteredCount(0);
+      setStats(EMPTY_STATS);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -117,26 +224,42 @@ export function useReviewsFeed({
     let cancelled = false;
 
     async function load() {
+      setStoreTeamUserIds([]);
       setLoading(true);
       setError(null);
 
       try {
-        const from = (page - 1) * PAGE_SIZE;
-        const select: string = `*, ${repliesTable}(*)`;
+        // Se especifica la FK para evitar depender de la inferencia de PostgREST.
+        // La propiedad embebida se normaliza como "replies" en ambas tablas.
+        // Solo se piden columnas públicas: la moderación no sale al cliente.
+        const reviewColumns =
+          "id,comment,rating,created_at,user_id,author_name_snapshot";
+        const replyColumns =
+          "id,cmt,created_at,user_id,author_name_snapshot,parent_reply_id,status";
+        const replyRelation =
+          table === "store_comments"
+            ? `replies:replies!replies_id_comment_fkey(${replyColumns})`
+            : `replies:replies_coment!replies_coment_id_comment_fkey(${replyColumns})`;
 
-        let query = supabase
+        const from = (page - 1) * PAGE_SIZE;
+        let pageQuery = supabase
           .from(table)
-          .select(select, { count: "exact" })
+          .select(`${reviewColumns}, ${replyRelation}`, { count: "exact" })
           .eq(ownerColumn, owner)
+          // Importante: los propietarios pueden leer pendientes por RLS.
+          // Esta página pública debe mostrar exclusivamente opiniones aprobadas.
+          .eq("status", "published")
+          // También filtramos la relación embebida; se vuelve a validar al mapear.
+          .eq("replies.status", "published")
           .order("created_at", { ascending: false })
           .range(from, from + PAGE_SIZE - 1);
 
-        if (filter === "positive") query = query.gte("rating", 4);
-        else if (filter === "negative") query = query.lte("rating", 2);
+        if (filter === "positive") pageQuery = pageQuery.gte("rating", 4);
+        else if (filter === "negative") pageQuery = pageQuery.lte("rating", 2);
 
-        const [pageRes, statsRes] = await Promise.all([
-          query,
-          supabase.from(table).select("rating").eq(ownerColumn, owner),
+        const [pageRes, ratingRows] = await Promise.all([
+          pageQuery,
+          loadPublishedRatings(table, ownerColumn, owner),
         ]);
 
         if (pageRes.error) throw pageRes.error;
@@ -144,49 +267,57 @@ export function useReviewsFeed({
 
         const rows = (pageRes.data ?? []) as unknown as Row[];
         const repliesOf = (row: Row): Row[] =>
-          Array.isArray(row[repliesTable]) ? (row[repliesTable] as Row[]) : [];
-
-        const profiles = await loadPublicProfiles(
-          rows.flatMap((row) => [
-            asId(row.user_id),
-            ...repliesOf(row).map((reply) => asId(reply.user_id)),
-          ]),
+          Array.isArray(row.replies) ? (row.replies as Row[]) : [];
+        const allReplyRows = rows.flatMap(repliesOf);
+        // Identificar autores que pertenecen al equipo de la tienda.
+        // Se incluyen tanto autores de opiniones como autores de respuestas.
+        const authorIds = Array.from(
+          new Set(
+            [...rows, ...allReplyRows]
+              .map((row) => asId(row.user_id))
+              .filter((id): id is string => Boolean(id)),
+          ),
         );
+
+        let teamIds: string[] = [];
+
+        if (storeId && authorIds.length > 0) {
+          const { data, error } = await supabase.rpc(
+            "get_store_team_author_ids",
+            {
+              p_store_id: storeId,
+              p_user_ids: authorIds,
+            },
+          );
+
+          if (error) throw error;
+
+          teamIds = Array.isArray(data)
+            ? data.filter((id): id is string => typeof id === "string")
+            : [];
+        }
+
+        if (cancelled) return;
+
+        setStoreTeamUserIds(teamIds);
+        const profiles = await loadPublicProfiles([
+          ...rows.map((row) => asId(row.user_id)),
+          ...allReplyRows.map((reply) => asId(reply.user_id)),
+        ]);
         if (cancelled) return;
 
         const mapped: Review[] = rows.map((row) => {
           const userId = asId(row.user_id);
-          const replies: Review[] = repliesOf(row)
-            .slice()
-            .sort((a, b) =>
-              String(a.created_at ?? "").localeCompare(
-                String(b.created_at ?? ""),
-              ),
-            )
-            .map((reply) => {
-              const replyUserId = asId(reply.user_id);
-              return {
-                id: String(reply.id ?? ""),
-                UIStore: owner,
-                cmt: asText(reply.cmt) ?? asText(reply.comment),
-                star: 0,
-                created_at: String(reply.created_at ?? ""),
-                user_id: replyUserId,
-                user:
-                  getPublicProfile(replyUserId, profiles) ??
-                  emptyUser(replyUserId),
-                reply: true,
-              };
-            });
+          const replies = mapRepliesTree(repliesOf(row), owner, profiles);
 
           return {
-            id: String(row.id ?? ""),
+            id: asId(row.id) ?? "",
             UIStore: owner,
             cmt: asText(row.comment) ?? asText(row.cmt),
             star: Number(row.rating ?? row.star ?? 0),
             created_at: String(row.created_at ?? ""),
             user_id: userId,
-            user: getPublicProfile(userId, profiles) ?? emptyUser(userId),
+            user: publicUser(userId, row.author_name_snapshot, profiles),
             reply: false,
             replies,
           };
@@ -194,39 +325,39 @@ export function useReviewsFeed({
 
         setReviews(mapped);
         setFilteredCount(pageRes.count ?? 0);
-
-        if (statsRes.error) {
-          console.error("Error al calcular estadísticas:", statsRes.error);
-        } else {
-          setStats(
-            buildStats(
-              (statsRes.data ?? []) as unknown as Array<{
-                rating: number | null;
-              }>,
-            ),
-          );
-        }
+        setStats(buildStats(ratingRows));
       } catch (err) {
         if (cancelled) return;
-        console.error("Error al cargar comentarios:", err);
+        setStoreTeamUserIds([]);
+        console.error("Error al cargar opiniones:", err);
         setReviews([]);
         setFilteredCount(0);
+        setStats(EMPTY_STATS);
         setError(errorMessage(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
 
-    load();
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [ownerId, table, repliesTable, ownerColumn, page, filter, reloadKey]);
+  }, [
+    ownerId,
+    table,
+    repliesTable,
+    ownerColumn,
+    page,
+    filter,
+    reloadKey,
+    storeId,
+  ]);
 
-  // La identidad del owner depende de `store`, pero no debe disparar un refetch
+  // ReordenateData aplica fallbacks de perfil e identidad visual del editor.
   const reviews = useMemo(
-    () => applyOwnerIdentity(ReordenateData(rawReviews, store), store),
-    [rawReviews, store],
+    () => ReordenateData(rawReviews, store, new Set(storeTeamUserIds)),
+    [rawReviews, store, storeTeamUserIds],
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE));

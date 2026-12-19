@@ -285,20 +285,16 @@ export default function StoreSalesAgent({
   const dockSlot = useDockSlot("dock-ai-slot");
   const tier = getSalesAgentTier(store.plan_id, store.plan_expires_at);
   const name = storeName?.trim() || store.name || "esta tienda";
-  const tierLabel = tier ? ({ basic: "Básico", standard: "Estándar", high: "Avanzado", superior: "Superior" } as const)[tier] : "";
-
-  const orbState: OrbState = isSending
-    ? "processing"
-    : error
-      ? "error"
-      : "idle";
-  const statusText = isSending
-    ? "Pensando…"
-    : error
-      ? "No se pudo responder"
-      : historyLoaded
-        ? "En línea"
-        : "Cargando…";
+  const tierLabel = tier
+    ? (
+        {
+          basic: "Básico",
+          standard: "Estándar",
+          high: "Avanzado",
+          superior: "Superior",
+        } as const
+      )[tier]
+    : "";
 
   useEffect(() => {
     return () => {
@@ -371,123 +367,97 @@ export default function StoreSalesAgent({
     );
   }
 
-  // Barra del agente: identidad + acciones + composer. Vive dentro del Dock.
+  // Composer de una sola fila. Dentro del Dock, la propia píldora del Dock es
+  // el borde del campo; fuera de él, conserva el suyo.
   const composer = (
-    <div className="w-full px-0.5">
-      {/* El margen lateral deja sitio a Inicio y Carrito del Dock */}
-      <div
+    <form onSubmit={sendMessage} className="w-full">
+      <label className="sr-only" htmlFor={inputId}>
+        Escribe tu pregunta
+      </label>
+      <InputGroup
         className={cn(
-          "flex min-h-10 items-center gap-2 pb-1.5",
-          dockSlot && "px-11",
+          "rounded-3xl",
+          dockSlot
+            ? "border-0 bg-transparent shadow-none has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-transparent"
+            : "bg-background",
         )}
       >
-        <RouOrb state={orbState} size="md" />
-        <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold leading-tight">
-            RouAI
-            <Badge
-              variant="secondary"
-              className="gap-1 px-1.5 py-0 text-[10px] max-[359px]:hidden"
-            >
-              <Sparkles aria-hidden="true" className="size-2.5" />
-              {tierLabel}
-            </Badge>
-          </p>
-          <p
-            role="status"
-            className={cn(
-              "truncate text-[11px] leading-tight text-muted-foreground",
-              error && !isSending && "text-destructive",
-            )}
-          >
-            {statusText}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="rounded-full"
-          onClick={startNewConversation}
-          disabled={messages.length === 0 && !isSending}
-          aria-label="Nueva conversación"
-          title="Nueva conversación"
+        <InputGroupAddon
+          align="inline-start"
+          className="self-end pb-0.5 pl-0.5"
         >
-          <MessageSquarePlus aria-hidden="true" />
-        </Button>
-        <DropdownMenu>
-          {/* Sin <Button> anidado: válido con Radix y con Base UI */}
-          <DropdownMenuTrigger
-            aria-label="Opciones de RouAI"
-            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <MoreVertical aria-hidden="true" className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="top" className="w-64">
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setConfirmReset(true)}
+          <DropdownMenu>
+            {/* Sin <Button> anidado: válido con Radix y con Base UI */}
+            <DropdownMenuTrigger
+              aria-label="Opciones de RouAI"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Trash2 aria-hidden="true" /> Borrar historial y revocar
-              consentimiento
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      <form onSubmit={sendMessage}>
-        <label className="sr-only" htmlFor={inputId}>
-          Escribe tu pregunta
-        </label>
-        <InputGroup className="rounded-3xl bg-background">
-          <InputGroupTextarea
-            ref={inputRef}
-            id={inputId}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={handleInputKeyDown}
-            placeholder="Pregunta a RouAI…"
-            maxLength={1_200}
-            rows={1}
-            disabled={!historyLoaded}
-            // 16px en móvil: evita el zoom automático de iOS al enfocar
-            className="max-h-24 min-h-10 py-2.5 pl-4 text-base md:text-sm"
-          />
-          <InputGroupAddon align="inline-end" className="self-end pb-1.5">
-            {input.length > 900 && (
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {input.length}/1200
-              </span>
-            )}
-            {isSending ? (
-              <InputGroupButton
-                type="button"
-                variant="default"
-                size="icon-sm"
-                className="rounded-full"
-                onClick={stopGeneration}
-                aria-label="Detener generación"
-                title="Detener generación"
+              <MoreVertical aria-hidden="true" className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" className="w-64">
+              <DropdownMenuItem
+                disabled={messages.length === 0 && !isSending}
+                onClick={startNewConversation}
               >
-                <Square aria-hidden="true" size={12} fill="currentColor" />
-              </InputGroupButton>
-            ) : (
-              <InputGroupButton
-                type="submit"
-                variant="default"
-                size="icon-sm"
-                className="rounded-full"
-                aria-label="Enviar mensaje"
-                title="Enviar mensaje"
-                disabled={!input.trim() || !historyLoaded}
+                <MessageSquarePlus aria-hidden="true" /> Nueva conversación
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setConfirmReset(true)}
               >
-                <ArrowUp aria-hidden="true" size={16} />
-              </InputGroupButton>
-            )}
-          </InputGroupAddon>
-        </InputGroup>
-      </form>
-    </div>
+                <Trash2 aria-hidden="true" /> Borrar historial y revocar
+                consentimiento
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </InputGroupAddon>
+        <InputGroupTextarea
+          ref={inputRef}
+          id={inputId}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleInputKeyDown}
+          placeholder={historyLoaded ? "Pregunta a RouAI…" : "Cargando…"}
+          maxLength={1_200}
+          rows={1}
+          disabled={!historyLoaded}
+          // 16px en móvil: evita el zoom automático de iOS al enfocar
+          className="max-h-24 min-h-10 py-2 pl-2 text-base md:text-sm"
+        />
+        <InputGroupAddon align="inline-end" className="self-end pb-1 pr-1">
+          {input.length > 900 && (
+            <span className="text-[11px] tabular-nums text-muted-foreground">
+              {input.length}/1200
+            </span>
+          )}
+          {isSending ? (
+            <InputGroupButton
+              type="button"
+              variant="default"
+              size="icon-sm"
+              className="rounded-full"
+              onClick={stopGeneration}
+              aria-label="Detener generación"
+              title="Detener generación"
+            >
+              <Square aria-hidden="true" size={12} fill="currentColor" />
+            </InputGroupButton>
+          ) : (
+            <InputGroupButton
+              type="submit"
+              variant="default"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="Enviar mensaje"
+              title="Enviar mensaje"
+              disabled={!input.trim() || !historyLoaded}
+            >
+              <ArrowUp aria-hidden="true" size={16} />
+            </InputGroupButton>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
+    </form>
   );
 
   return (
@@ -591,7 +561,14 @@ export default function StoreSalesAgent({
                     <MessageScrollerItem messageId="empty-state">
                       <div className="flex flex-col items-center px-2 pt-[6vh] text-center">
                         <RouOrb state="idle" size="lg" />
-                        <h2 className="mt-5 text-xl font-semibold tracking-tight text-balance">
+                        <Badge
+                          variant="secondary"
+                          className="mt-4 gap-1 text-[10px]"
+                        >
+                          <Sparkles aria-hidden="true" className="size-2.5" />
+                          RouAI {tierLabel}
+                        </Badge>
+                        <h2 className="mt-2 text-xl font-semibold tracking-tight text-balance">
                           ¿En qué puedo ayudarte?
                         </h2>
                         <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground text-pretty">

@@ -52,6 +52,7 @@ import StockPill from "./StockPill";
 import EclipseTag from "./EclipseTag";
 import EclipseQtyButton from "./EclipseQtyButton";
 import ExpandableText from "../Specific/truncateText";
+import CompareToggle from "@/components/catalogo_UI/compare/CompareToggle";
 
 export default function ProductDetailsPage({
   id,
@@ -137,6 +138,33 @@ export default function ProductDetailsPage({
   // en el admin). Cambia con la variante activa y, si no hay, usa el color de
   // la tienda que ya está aplicado en --primary.
   const productColor = activeVariant?.color || color || store.color || "";
+
+  const galleryImages = useMemo(() => {
+    const primary =
+      activeVariant?.image || initialProduct?.selected_variant?.image || "";
+    const secondary = (activeVariant?.secondary_images ?? []).filter(
+      (img): img is string =>
+        typeof img === "string" && img.trim().length > 0,
+    );
+    const all = [primary, ...secondary].filter(
+      (img) => typeof img === "string" && img.trim().length > 0,
+    );
+    const unique = Array.from(new Set(all));
+    return unique.length > 0 ? unique : [""];
+  }, [
+    activeVariant?.image,
+    activeVariant?.secondary_images,
+    initialProduct?.selected_variant?.image,
+  ]);
+
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const galleryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+    const el = galleryRef.current;
+    if (el) el.scrollTo({ left: 0, behavior: "auto" });
+  }, [activeVariant?.id]);
 
   const selectedVariantStock =
     activeVariant?.stock ?? initialProduct?.selected_variant?.stock ?? 0;
@@ -351,52 +379,101 @@ export default function ProductDetailsPage({
         <div className="w-full lg:sticky lg:top-24">
           <AnimatePresence mode="wait">
             <motion.div
-              key={product.selected_variant?.image}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="relative m-0 aspect-5/4 overflow-hidden rounded-2xl lg:aspect-square"
+              key={activeVariant?.id ?? product.selected_variant?.image ?? "default-variant"}
+              initial={{ opacity: 0, y: 8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.99 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              className="relative m-0 overflow-hidden rounded-2xl"
             >
-              <AppImage
-                key={`${product.product_id}-${product.selected_variant?.image || ""}-${store.poster_url || ""}`}
-                width={300}
-                height={300}
-                alt={product.title || "Producto"}
-                className="w-full h-full object-cover"
-                src={[
-                  product.selected_variant?.image || "",
-                  store.poster_url || "",
-                  BannerApp,
-                  logoApp,
-                ]}
-                style={{
-                  filter: effectiveStock
-                    ? "initial"
-                    : "grayscale(1) opacity(0.65)",
+              <div
+                ref={galleryRef}
+                onScroll={() => {
+                  const el = galleryRef.current;
+                  if (!el) return;
+                  const width = el.clientWidth || 1;
+                  const index = Math.round(el.scrollLeft / width);
+                  setActiveImageIndex(
+                    Math.max(0, Math.min(index, galleryImages.length - 1)),
+                  );
                 }}
-                onError={() => {
-                  dispatchStore({
-                    type: "Add",
-                    payload: {
-                      ...store,
-                      products: store.products.map((prod) =>
-                        product.product_id === prod.product_id
-                          ? { ...prod, image: "" }
-                          : prod,
-                      ),
-                    },
-                  });
-                }}
-              />
+                className="flex aspect-5/4 w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth lg:aspect-square [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                aria-label="Galería de imágenes del producto"
+              >
+                {galleryImages.map((img, index) => (
+                  <div
+                    key={`${activeVariant?.id ?? "v"}-${index}-${img}`}
+                    className="relative h-full w-full shrink-0 snap-center"
+                  >
+                    <AppImage
+                      width={300}
+                      height={300}
+                      alt={`${product.title || "Producto"}${galleryImages.length > 1 ? ` - imagen ${index + 1}` : ""}`}
+                      className="h-full w-full object-cover"
+                      src={[
+                        img,
+                        store.poster_url || "",
+                        BannerApp,
+                        logoApp,
+                      ]}
+                      style={{
+                        filter: effectiveStock
+                          ? "initial"
+                          : "grayscale(1) opacity(0.65)",
+                      }}
+                      onError={() => {
+                        if (index !== 0) return;
+                        dispatchStore({
+                          type: "Add",
+                          payload: {
+                            ...store,
+                            products: store.products.map((prod) =>
+                              product.product_id === prod.product_id
+                                ? { ...prod, image: "" }
+                                : prod,
+                            ),
+                          },
+                        });
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+
               <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[rgba(44,26,14,0.35)] via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4">
-                {effectiveStock ? (
-                  <StockPill inStock />
-                ) : (
-                  <StockPill inStock={false} />
-                )}
+                {effectiveStock ? <StockPill inStock /> : <StockPill inStock={false} />}
               </div>
+
+              {galleryImages.length > 1 && (
+                <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/25 px-2.5 py-1.5 backdrop-blur-sm">
+                  {galleryImages.map((_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      aria-label={`Ver imagen ${index + 1}`}
+                      onClick={() => {
+                        const el = galleryRef.current;
+                        if (!el) return;
+                        el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" });
+                        setActiveImageIndex(index);
+                      }}
+                      className={[
+                        "h-1.5 rounded-full transition-all duration-200",
+                        index === activeImageIndex
+                          ? "w-4 bg-white"
+                          : "w-1.5 bg-white/55 hover:bg-white/80",
+                      ].join(" ")}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {galleryImages.length > 1 && (
+                <div className="absolute right-4 top-4 rounded-full bg-black/30 px-2 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
+                  {activeImageIndex + 1}/{galleryImages.length}
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
         </div>
@@ -437,7 +514,13 @@ export default function ProductDetailsPage({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2">
+          <motion.div
+            key={activeVariant?.id ?? "price-default"}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="flex items-center justify-between gap-2"
+          >
             <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-1">
               {currencyIsDisabled ? (
                 <span className="text-sm font-medium text-muted-foreground">
@@ -467,7 +550,12 @@ export default function ProductDetailsPage({
                 </>
               )}
             </div>
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1">
+              <CompareToggle
+                variant="button"
+                productId={product.product_id || id}
+                title={product.title}
+              />
               <ShareProductDrawer
                 title={cartTitle}
                 descripcion={fixMojibake(product.description)}
@@ -479,7 +567,7 @@ export default function ProductDetailsPage({
                 sections={infoSections}
               />
             </div>
-          </div>
+          </motion.div>
 
           {hasRealVariants && Object.keys(groupedAttributes).length > 0 && (
             <div className="space-y-4 pt-1">

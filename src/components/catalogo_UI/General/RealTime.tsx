@@ -3,7 +3,7 @@
 import { useCallback, useContext, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { RealtimePostgresChangesPayload } from "@supabase/realtime-js";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import { MyContext } from "@/context/MyContext";
 import { ScrollTo } from "@/functions/ScrollTo";
 import {
@@ -81,8 +81,7 @@ export default function SitioRealtime({ uuid }: Props) {
       () => {
         if (!canToast()) return;
         router.refresh();
-        sileo.info({
-          title: "Página Actualizada",
+        toast.info("Página Actualizada", {
           description: "La configuración de la tienda ha cambiado.",
         });
       },
@@ -99,11 +98,10 @@ export default function SitioRealtime({ uuid }: Props) {
 
         if (payload.eventType === "INSERT") {
           const newRow = (payload.new ?? {}) as ProductPayload;
-          sileo.info({
-            title: "Nueva Disponibilidad",
+          toast.info("Nueva Disponibilidad", {
             description: newRow.title ?? "Nuevo producto agregado",
-            button: {
-              title: "Ver",
+            action: {
+              label: "Ver",
               onClick: () =>
                 navigateToProduct(
                   newRow.productId || newRow.title || "",
@@ -112,15 +110,13 @@ export default function SitioRealtime({ uuid }: Props) {
             },
           });
         } else if (payload.eventType === "UPDATE") {
-          sileo.info({
-            title: "Producto Actualizado",
+          toast.info("Producto Actualizado", {
             description:
               (payload.new as ProductPayload)?.title ??
               "Un producto fue modificado.",
           });
         } else if (payload.eventType === "DELETE") {
-          sileo.info({
-            title: "Producto Eliminado",
+          toast.info("Producto Eliminado", {
             description: "Un producto fue eliminado del catálogo.",
           });
         }
@@ -142,17 +138,18 @@ export default function SitioRealtime({ uuid }: Props) {
         const row = (payload.new ?? payload.old ?? {}) as VariantPayload;
 
         if (payload.eventType === "INSERT") {
-          sileo.info({
-            title: "Nueva Variante Disponible",
+          toast.info("Nueva Variante Disponible", {
             description: row.label
               ? `Variante "${row.label}" agregada.`
               : "Se agregó una nueva variante a un producto.",
-            button: row.product_id
+            ...(row.product_id
               ? {
-                  title: "Ver Producto",
-                  onClick: () => navigateToProduct(row.product_id!, ""),
+                  action: {
+                    label: "Ver Producto",
+                    onClick: () => navigateToProduct(row.product_id!, ""),
+                  },
                 }
-              : undefined,
+              : {}),
           });
         } else if (payload.eventType === "UPDATE") {
           const oldRow = (payload.old ?? {}) as VariantPayload;
@@ -170,13 +167,11 @@ export default function SitioRealtime({ uuid }: Props) {
                   ? `Stock reducido en ${Math.abs(stockDelta)} unidades.`
                   : "Stock sin cambios.";
 
-          sileo.info({
-            title: "Variante Actualizada",
+          toast.info("Variante Actualizada", {
             description: row.label ? `"${row.label}": ${stockMsg}` : stockMsg,
           });
         } else if (payload.eventType === "DELETE") {
-          sileo.info({
-            title: "Variante Eliminada",
+          toast.info("Variante Eliminada", {
             description: "Una variante fue eliminada de un producto.",
           });
         }
@@ -195,20 +190,17 @@ export default function SitioRealtime({ uuid }: Props) {
         const row = (payload.new ?? payload.old ?? {}) as DiscountPayload;
 
         if (payload.eventType === "INSERT") {
-          sileo.info({
-            title: "Nuevo Descuento por Cantidad",
+          toast.info("Nuevo Descuento por Cantidad", {
             description: row.value
               ? `Descuento de ${row.value}${row.type === "percentage" ? "%" : ""} (${DISCOUNT_TYPE_LABEL[row.type ?? ""] ?? row.type}) desde ${row.min_qty} unidades.`
               : "Se configuró un nuevo descuento por cantidad.",
           });
         } else if (payload.eventType === "UPDATE") {
-          sileo.info({
-            title: "Descuento Actualizado",
+          toast.info("Descuento Actualizado", {
             description: "Un descuento por cantidad fue modificado.",
           });
         } else if (payload.eventType === "DELETE") {
-          sileo.info({
-            title: "Descuento Eliminado",
+          toast.info("Descuento Eliminado", {
             description: "Un descuento por cantidad fue eliminado.",
           });
         }

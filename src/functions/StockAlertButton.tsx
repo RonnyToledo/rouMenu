@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BellIcon, BellRingIcon, CheckIcon } from "lucide-react";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import { createClient } from "@/lib/core/supabase";
 import { useAuth } from "@/context/AppContext";
 import {
@@ -55,10 +55,10 @@ export default function StockAlertButton({
       setDone(true);
     })();
 
-    sileo.promise(promise, {
-      loading: { title: "Guardando alerta..." },
-      success: { title: "¡Listo!", description: "Te avisamos cuando vuelva." },
-      error: { title: "Algo salió mal", description: "Intentá de nuevo." },
+    toast.promise(promise, {
+      loading: "Guardando alerta...",
+      success: { message: "¡Listo!", description: "Te avisamos cuando vuelva." },
+      error: { message: "Algo salió mal", description: "Intentá de nuevo." },
     });
   };
 

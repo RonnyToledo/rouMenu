@@ -1,13 +1,15 @@
-import { isOpenNow } from "@/functions/time";
-import type { AppState } from "@/types/InitialStatus";
+﻿import { isOpenNow } from "@/functions/time";
+import { DEFAULT_STORE_TIME_ZONE } from "@/lib/time";
+import type { AppState, ScheduleEntry } from "@/types/InitialStatus";
 
 export function isAcceptingOrdersNow(
-  store: AppState,
+  store: AppState & { timezone_name?: string | null },
   now: Date = new Date(),
 ): boolean {
+  const tz = (store as any)?.timezone_name || DEFAULT_STORE_TIME_ZONE;
   return (
     store.accept_orders_when_closed !== false ||
-    isOpenNow(store.horario ?? [], now)
+    isOpenNow((store.horario ?? []) as ScheduleEntry[], now, tz)
   );
 }
 

@@ -21,6 +21,7 @@ export default function CommentsPage({ id }: { id: string }) {
     <CommentsView
       title={product?.title ? `Opiniones de ${product.title}` : "Opiniones"}
       description="Calificaciones de personas que compraron este producto."
+      imageUrl={store.poster_url}
       backHref={store.slug ? `/t/${store.slug}/producto/${id}` : undefined}
       backLabel="Ver producto"
       reviews={feed.reviews}
@@ -41,6 +42,8 @@ export default function CommentsPage({ id }: { id: string }) {
           {...review}
           setReviews={feed.setReviews}
           table="replies_coment"
+          reviewTable="product_comments"
+          onRefresh={feed.retry}
         />
       )}
     />

@@ -49,13 +49,22 @@ const stepVariants = {
 
 export default function CartPage() {
   const { user, loading } = useAuth();
+
   const { store, dispatchStore, cartHydrated, cartHydrationError } =
     useContext(MyContext);
 
   const newUID = useMemo(() => uuidv4(), []);
+
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   const [cartSyncReady, setCartSyncReady] = useState(false);
   const [scheduleCheckTime, setScheduleCheckTime] = useState(() => new Date());
+
+  // Configuración procedente de get_store_shell.
+  // Si no existe, se conserva el comportamiento anterior.
+  const orderMode = store.order_config?.mode === "quick" ? "quick" : "detailed";
+
+  const isQuickMode = orderMode === "quick";
+
   const isAcceptingOrders =
     !!store.compraUUID || isAcceptingOrdersNow(store, scheduleCheckTime);
 
@@ -86,7 +95,7 @@ export default function CartPage() {
 
   const { downloading, showRatingModal, handleOrderClick, handleCloseRating } =
     useOrderSubmission({
-      purchase,
+      purchase: isQuickMode ? { ...purchase, descripcion: "" } : purchase,
       store,
       userId: user?.id,
       newUID,
@@ -102,12 +111,14 @@ export default function CartPage() {
       () => setScheduleCheckTime(new Date()),
       30_000,
     );
+
     return () => clearInterval(interval);
   }, []);
 
-  // Persiste los datos de contacto/entrega para la próxima visita
+  // Persistencia de los datos de contacto.
   useEffect(() => {
     if (!store.slug) return;
+
     saveStoredCartContact(store.slug, {
       nombre: purchase.people,
       phone: purchase.phonenumber,
@@ -124,6 +135,7 @@ export default function CartPage() {
     store.slug,
   ]);
 
+  // Sincronización de las opciones de entrega de la tienda.
   useEffect(() => {
     const deliveryOptions = [
       ...(store.local_enabled || (store.envios?.length ?? 0) === 0
@@ -134,12 +146,10 @@ export default function CartPage() {
 
     if (deliveryOptions.length === 0) return;
 
-    // La opción actual si existe; si no, la primera
     const selected =
       deliveryOptions.find((o) => o.lugar === purchase.lugar) ??
       deliveryOptions[0];
 
-    // Sincroniza lugar y tarifa solo si algo difiere (evita bucles)
     if (
       selected.lugar !== purchase.lugar ||
       selected.precio !== purchase.shipping
@@ -151,6 +161,13 @@ export default function CartPage() {
       }));
     }
   }, [store.envios, store.local_enabled, purchase.lugar, purchase.shipping]);
+
+  // Si cambia la modalidad de la tienda, el recorrido se adapta.
+  useEffect(() => {
+    if (isQuickMode) {
+      setCurrentStep(1);
+    }
+  }, [isQuickMode]);
 
   const totalItems = useMemo(
     () =>
@@ -195,9 +212,11 @@ export default function CartPage() {
         <h1 className="font-serif text-2xl font-semibold text-foreground">
           No se pudo cargar tu pedido
         </h1>
+
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
           {cartHydrationError}
         </p>
+
         <Button
           type="button"
           onClick={() => window.location.reload()}
@@ -216,16 +235,20 @@ export default function CartPage() {
           <span className="mb-5 grid size-14 place-items-center rounded-full bg-secondary text-muted-foreground">
             <ShoppingBag aria-hidden="true" className="size-6" />
           </span>
+
           <h1 className="font-serif text-2xl font-semibold text-foreground">
             Tu pedido está vacío
           </h1>
+
           <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
             Explora el catálogo y añade los productos que quieras pedir.
           </p>
+
           <Button className="mt-6 min-h-11 rounded-full px-5">
             <Link href={`/t/${store.slug}#products`}>Explorar catálogo</Link>
           </Button>
         </main>
+
         <PreviewRatingGeneral
           reviewOpen={showRatingModal}
           onClose={handleCloseRating}
@@ -234,16 +257,22 @@ export default function CartPage() {
     );
   }
 
+  // En modo rápido CartDock recibe el paso 2 para mostrar
+  // directamente la acción de confirmar el pedido.
+  const dockStep = isQuickMode ? 2 : currentStep;
+
   return (
-    <div className="bg-background min-h-screen pb-28">
+    <div className="min-h-screen bg-background pb-28">
       <div ref={sentinelRef} className="h-px" />
 
-      <div className="sticky top-(--header-offset,4rem) p-2 z-20 bg-background/80 backdrop-blur-lg border-b border-border/60">
-        <StepIndicator
-          currentStep={currentStep}
-          setCurrentStep={(s) => setCurrentStep(s as 1 | 2)}
-        />
-      </div>
+      {!isQuickMode && (
+        <div className="sticky top-(--header-offset,4rem) z-20 border-b border-border/60 bg-background/80 p-2 backdrop-blur-lg">
+          <StepIndicator
+            currentStep={currentStep}
+            setCurrentStep={(s) => setCurrentStep(s as 1 | 2)}
+          />
+        </div>
+      )}
 
       <div className="relative mx-auto max-w-3xl overflow-hidden px-4 pt-4">
         {!isAcceptingOrders && (
@@ -255,9 +284,34 @@ export default function CartPage() {
             revisar el carrito, pero no confirmar el pedido.
           </div>
         )}
-        {store.slug ? <CartReminderPrompt shopKey={store.slug} /> : null}
+
+        {!isQuickMode && store.slug ? (
+          <CartReminderPrompt shopKey={store.slug} />
+        ) : null}
+
         <AnimatePresence mode="wait" custom={currentStep}>
-          {currentStep === 1 ? (
+          {isQuickMode ? (
+            <motion.div
+              key="quick-order"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="space-y-4"
+            >
+              <CartItems compra={purchase} setCompra={setPurchase} />
+
+              <div className="flex items-center justify-between border-t border-border pt-4">
+                <span className="text-sm font-medium text-muted-foreground">
+                  Total del pedido
+                </span>
+
+                <span className="text-xl font-semibold text-foreground tabular-nums">
+                  {smartRound(purchase.total).toLocaleString()} {moneda}
+                </span>
+              </div>
+            </motion.div>
+          ) : currentStep === 1 ? (
             <motion.div
               key="step-1"
               custom={1}
@@ -269,6 +323,7 @@ export default function CartPage() {
               className="space-y-2"
             >
               <CartItems compra={purchase} setCompra={setPurchase} />
+
               {store.marketing && store.discount_codes && !store.afiliate && (
                 <CodeDiscount compra={purchase} setCompra={setPurchase} />
               )}
@@ -284,7 +339,12 @@ export default function CartPage() {
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="space-y-2"
             >
-              <Details compra={purchase} setCompra={setPurchase} />
+              <Details
+                compra={purchase}
+                setCompra={setPurchase}
+                mode="detailed"
+              />
+
               <Resumen compra={purchase} />
             </motion.div>
           )}
@@ -292,13 +352,21 @@ export default function CartPage() {
       </div>
 
       <CartDock
-        currentStep={currentStep}
+        currentStep={dockStep}
         totalItems={totalItems}
-        stepTotal={currentStep === 1 ? purchase.total : grandTotal}
+        stepTotal={
+          isQuickMode
+            ? purchase.total
+            : currentStep === 2
+              ? grandTotal
+              : purchase.total
+        }
         moneda={moneda}
         downloading={downloading}
         isModification={!!store.compraUUID}
-        onContinue={() => setCurrentStep(2)}
+        onContinue={() => {
+          if (!isQuickMode) setCurrentStep(2);
+        }}
         onSubmitOrder={handleOrderClick}
         ordersAvailable={isAcceptingOrders}
       />

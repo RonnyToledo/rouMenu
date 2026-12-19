@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+﻿import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import { isValidPhoneNumber } from "libphonenumber-js";
-// TODO: ajustar la ruta según dónde quede UploadPedido.tsx respecto a este hook
+// TODO: ajustar la ruta segÃºn dÃ³nde quede UploadPedido.tsx respecto a este hook
 import { UploadPedido } from "../components/catalogo_UI/Carrito/UploadPedido";
 import { buildWhatsAppOrderMessage } from "../components/catalogo_UI/Carrito/WhatsappMessage";
 import { openWhatsAppLink } from "../components/catalogo_UI/Carrito/WhatsappLink ";
@@ -74,31 +74,27 @@ export function useOrderSubmission({
     if (isUploadingRef.current || hasSentWhatsappRef.current) return;
 
     if (!purchase.people.trim()) {
-      sileo.error({
-        title: "Sin destinatario",
+      toast.error("Sin destinatario", {
         description: "Ingrese un nombre para continuar con su pedido",
       });
       return;
     }
     if (!isValidPhoneNumber(`+${purchase.phonenumber}`)) {
-      sileo.error({
-        title: "Número de teléfono inválido",
-        description: "Por favor, ingrese un número de teléfono válido",
+      toast.error("NÃºmero de telÃ©fono invÃ¡lido", {
+        description: "Por favor, ingrese un nÃºmero de telÃ©fono vÃ¡lido",
       });
       return;
     }
     if (purchase.total === 0) {
-      sileo.error({
-        title: "No hay productos en su carrito",
+      toast.error("No hay productos en su carrito", {
         description: "Agregue productos a su carrito antes de continuar",
       });
       return;
     }
     if (!store.compraUUID && !isAcceptingOrdersNow(store)) {
-      sileo.error({
-        title: "Tienda cerrada",
+      toast.error("Tienda cerrada", {
         description:
-          "Esta tienda no está aceptando pedidos fuera del horario de atención.",
+          "Esta tienda no estÃ¡ aceptando pedidos fuera del horario de atenciÃ³n.",
       });
       return;
     }
@@ -106,16 +102,14 @@ export function useOrderSubmission({
       requiresDeliveryAddress(store, purchase.lugar) &&
       !purchase.direccion.trim()
     ) {
-      sileo.error({
-        title: "Falta la dirección de entrega",
-        description: "Escribe la dirección completa para continuar.",
+      toast.error("Falta la direcciÃ³n de entrega", {
+        description: "Escribe la direcciÃ³n completa para continuar.",
       });
       return;
     }
     if (!store.slug) {
-      sileo.error({
-        title: "No se pudo identificar la tienda",
-        description: "Actualiza la página e inténtalo nuevamente.",
+      toast.error("No se pudo identificar la tienda", {
+        description: "Actualiza la pÃ¡gina e intÃ©ntalo nuevamente.",
       });
       return;
     }
@@ -156,12 +150,11 @@ export function useOrderSubmission({
         if (reviewCheckError || typeof hasStoreReview !== "boolean") {
           const error =
             reviewCheckError ??
-            new Error("Respuesta de verificación de reseña no válida");
-          console.error("No se pudo verificar la reseña previa:", error);
-          sileo.error({
-            title: "No se pudo verificar la reseña",
+            new Error("Respuesta de verificaciÃ³n de reseÃ±a no vÃ¡lida");
+          console.error("No se pudo verificar la reseÃ±a previa:", error);
+          toast.error("No se pudo verificar la reseÃ±a", {
             description:
-              "Continuaremos con el pedido sin abrir el formulario de reseña.",
+              "Continuaremos con el pedido sin abrir el formulario de reseÃ±a.",
           });
           sendWhatsAppOnce(orderId);
           goBackAfterOrder();
@@ -178,8 +171,7 @@ export function useOrderSubmission({
       }
     } catch (err) {
       console.error(err);
-      sileo.error({
-        title: "Error al enviar el pedido",
+      toast.error("Error al enviar el pedido", {
         description: "No se pudo completar la solicitud. Intente nuevamente.",
       });
     } finally {
@@ -210,7 +202,7 @@ export function useOrderSubmission({
 }
 
 const getLocalISOString = () => {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 19);
+  // Instante real en UTC (no hora local disfrazada de UTC).
+  return new Date().toISOString();
 };
+

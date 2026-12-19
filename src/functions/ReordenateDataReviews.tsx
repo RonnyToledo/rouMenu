@@ -1,36 +1,38 @@
-import { Review } from "@/components/catalogo_UI/About/CommentPage";
+import type { Review } from "@/lib/catalog/reviews";
+import { applyOwnerIdentity } from "@/lib/catalog/reviews";
 import { logoUser } from "@/lib/core/image";
-import { AppState } from "@/types/InitialStatus";
+import type { AppState } from "@/types/InitialStatus";
 
-export function ReordenateData(data: Review[], store: AppState) {
-  return data.map((obj) => ({
-    ...obj,
-    reply: false,
-    user: {
-      ...obj.user,
-      image:
-        (obj.user_id === store.Editor
-          ? store?.poster_url
-          : obj.user?.image || logoUser) || logoUser,
-      name:
-        obj.user_id === store.Editor
-          ? store?.name || "Anonymous"
-          : obj.user.name || "Anonymous",
-    },
-    replies: (obj.replies || obj.replies_coment || []).map((rep: Review) => ({
-      ...rep,
-      reply: true,
+/**
+ * Normaliza la identidad visual de los autores.
+ * Owner y miembros activos del equipo aparecen como la tienda.
+ * Se conserva siempre el user_id original para auditoría y moderación.
+ */
+export function ReordenateData(
+  data: Review[],
+  store: AppState,
+  storeTeamUserIds: ReadonlySet<string> = new Set(),
+): Review[] {
+  const normalize = (review: Review): Review => {
+    const isStoreAuthor =
+      Boolean(review.user_id) &&
+      ((review.user_id === (store.Editor || (store as any).editor_id)) ||
+        storeTeamUserIds.has(review.user_id || ""));
+
+    return {
+      ...review,
       user: {
-        ...rep.user,
-        image:
-          rep.user_id === store.Editor
-            ? store?.poster_url
-            : rep.user?.image || logoUser,
-        name:
-          rep.user_id === store.Editor
-            ? store?.name || "Anonymous"
-            : rep.user?.name || "Anonymous",
+        ...review.user,
+        image: isStoreAuthor
+          ? store.poster_url || logoUser
+          : review.user?.image || logoUser,
+        name: isStoreAuthor
+          ? store.name || "Tienda"
+          : review.user?.name || "Anonymous",
       },
-    })),
-  }));
+      replies: (review.replies || review.replies_coment || []).map(normalize),
+    };
+  };
+
+  return applyOwnerIdentity(data.map(normalize), store);
 }

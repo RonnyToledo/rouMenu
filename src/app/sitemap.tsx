@@ -5,9 +5,9 @@ import { isPublicStoreActive } from "@/lib/store/public-stores";
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 type StoreRow = {
-  UUID: string;
-  sitioweb: string | null;
-  plan_vence: string | null;
+  id_uuid: string;
+  slug: string | null;
+  plan_expires_at: string | null;
 };
 type CategoryRow = {
   id: string;
@@ -51,18 +51,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     articlesResult,
   ] = await Promise.all([
     supabase
-      .from("public_stores")
-      .select("UUID,sitioweb,plan_vence")
+      .from("stores")
+      .select("id_uuid,slug,plan_expires_at")
       .eq("active", true)
-      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
-      .not("sitioweb", "is", null)
+      .or(`plan_expires_at.is.null,plan_expires_at.gt.${now}`)
+      .not("slug", "is", null)
       .limit(5000),
     supabase
-      .from("public_stores")
-      .select("municipio")
+      .from("stores")
+      .select("municipality")
       .eq("active", true)
-      .or(`plan_vence.is.null,plan_vence.gt.${now}`)
-      .not("municipio", "is", null)
+      .or(`plan_expires_at.is.null,plan_expires_at.gt.${now}`)
+      .not("municipality", "is", null)
       .limit(5000),
     supabase
       .from("categories")
@@ -99,12 +99,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const storesById = new Map(
     stores
       .filter(
-        (store): store is StoreRow & { sitioweb: string } =>
-          Boolean(store.sitioweb) &&
-          Boolean(store.UUID) &&
-          isPublicStoreActive({ active: true, plan_vence: store.plan_vence }),
+        (store): store is StoreRow & { slug: string } =>
+          Boolean(store.slug) &&
+          Boolean(store.id_uuid) &&
+          isPublicStoreActive({
+            active: true,
+            plan_expires_at: store.plan_expires_at,
+          }),
       )
-      .map((store) => [store.UUID, store]),
+      .map((store) => [store.id_uuid, store]),
   );
 
   const entries: MetadataRoute.Sitemap = [
@@ -122,8 +125,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const municipalities = new Set(
     (municipalitiesResult.data ?? [])
-      .map((row) => row.municipio?.trim())
-      .filter((municipio): municipio is string => Boolean(municipio)),
+      .map((row) => row.municipality?.trim())
+      .filter((municipality): municipality is string => Boolean(municipality)),
   );
   for (const municipality of municipalities) {
     entries.push(
@@ -136,7 +139,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const sitePathById = new Map(
-    [...storesById].map(([id, store]) => [id, store.sitioweb]),
+    [...storesById].map(([id, store]) => [id, store.slug]),
   );
   const categoriesById = new Map(
     ((categoriesResult.data ?? []) as CategoryRow[])
@@ -147,7 +150,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   const sites = [...storesById.values()];
   for (const store of sites) {
-    const basePath = `/t/${encodeURIComponent(store.sitioweb)}`;
+    const basePath = `/t/${encodeURIComponent(store.slug)}`;
     entries.push(
       sitemapEntry(basePath, 0.8, "weekly"),
       sitemapEntry(`${basePath}/about`, 0.5, "monthly"),
@@ -172,7 +175,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   for (const product of (productsResult.data ?? []) as ProductRow[]) {
     const shop = product.store_id ? sitePathById.get(product.store_id) : null;
-    const category = product.category_id ? categoriesById.get(product.category_id) : null;
+    const category = product.category_id
+      ? categoriesById.get(product.category_id)
+      : null;
     const categoryIsPublic =
       !product.category_id || category?.store_id === product.store_id;
     if (shop && product.product_id && categoryIsPublic) {

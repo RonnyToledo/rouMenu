@@ -295,7 +295,7 @@ function buildSystemInstruction({
     standard: "Nivel estándar: identifica necesidades con preguntas breves y recomienda productos relevantes; puedes hacer comparaciones sencillas sin salir del catálogo.",
     high: "Nivel avanzado: descubre necesidades, compara alternativas y acompaña al cliente en varios turnos usando únicamente los datos del catálogo.",
     superior: "Nivel superior: ofrece recomendaciones y comparaciones más completas, adapta la conversación a necesidades del cliente y acompaña procesos de decisión de varios turnos, siempre dentro del catálogo.",
-  }[tier];
+  };
   const customerInstructions = isLoggedIn
     ? `El cliente inició sesión${isPremiumMember ? " y tiene membresía Premium activa en esta tienda" : ""}. Puedes adaptar las recomendaciones; no tienes acceso a su perfil, compras ni pedidos.`
     : "El cliente es anónimo. No pidas datos personales, de cuenta ni de pago.";
@@ -314,7 +314,7 @@ function buildSystemInstruction({
     detailedProducts
       ? "Ya recibiste los detalles solicitados. Responde ahora sin volver a pedir detalles y usa exclusivamente esos datos."
       : "Si needsDetails es true, reply puede quedar vacío; el sistema hará una consulta de seguimiento con los detalles autorizados.",
-    tierInstructions,
+    tierInstructions[tier],
     customerInstructions,
     'Devuelve únicamente JSON válido con esta forma: {"inScope":true,"reply":"respuesta para el cliente","productIds":[],"needsDetails":false,"detailProductIds":[]}. inScope debe ser false para preguntas ajenas a esta tienda; en ese caso needsDetails=false y ambos arreglos de IDs vacíos. Incluye como máximo tres IDs en cada arreglo.',
     `Información de la tienda: ${JSON.stringify(storeInfo)}`,

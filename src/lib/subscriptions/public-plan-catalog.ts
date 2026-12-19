@@ -3,8 +3,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 let warnedMissingPublicRateView = false;
 
+export type PlanFeatureCatalogItem = {
+  feature_key: string;
+  label: string;
+  description: string | null;
+  group_key: string;
+  group_label: string;
+  group_order: number;
+  sort_order: number;
+  show_level: boolean;
+};
+
 export async function fetchPublicPlanCatalog(supabase: SupabaseClient) {
-  const [plansResult, pricesResult, featuresResult, rateResult] =
+  const [plansResult, pricesResult, featuresResult, rateResult, catalogResult] =
     await Promise.all([
       supabase
         .from("public_subscription_plans")
@@ -18,14 +29,25 @@ export async function fetchPublicPlanCatalog(supabase: SupabaseClient) {
         .eq("is_active", true),
       supabase
         .from("plan_features")
-        .select("plan_id, feature_key, enabled"),
+        .select("plan_id, feature_key, enabled, level"),
       supabase
         .from("public_platform_pricing_settings")
         .select("usd_to_cup_rate")
         .maybeSingle(),
+      supabase
+        .from("plan_feature_catalog")
+        .select(
+          "feature_key, label, description, group_key, group_label, group_order, sort_order, show_level",
+        )
+        .order("group_order")
+        .order("sort_order"),
     ]);
 
-  const error = plansResult.error ?? pricesResult.error ?? featuresResult.error;
+  const error =
+    plansResult.error ??
+    pricesResult.error ??
+    featuresResult.error ??
+    catalogResult.error;
   if (error) return { data: null, error };
 
   let usdToCupRate: number | null = null;
@@ -64,10 +86,15 @@ export async function fetchPublicPlanCatalog(supabase: SupabaseClient) {
   }
 
   const featuresByPlan = new Map<string, Record<string, boolean>>();
+  const levelsByPlan = new Map<string, Record<string, string | null>>();
   for (const row of featuresResult.data ?? []) {
     const features = featuresByPlan.get(row.plan_id) ?? {};
     features[row.feature_key] = Boolean(row.enabled);
     featuresByPlan.set(row.plan_id, features);
+
+    const levels = levelsByPlan.get(row.plan_id) ?? {};
+    levels[row.feature_key] = row.level ?? null;
+    levelsByPlan.set(row.plan_id, levels);
   }
 
   const publicPlans = new Map(
@@ -105,6 +132,7 @@ export async function fetchPublicPlanCatalog(supabase: SupabaseClient) {
       descuento_anual: prices.yearly?.discount_percent ?? 0,
       prices,
       features: featuresByPlan.get(id) ?? {},
+      levels: levelsByPlan.get(id) ?? {},
     });
   }
 
@@ -112,6 +140,7 @@ export async function fetchPublicPlanCatalog(supabase: SupabaseClient) {
     data: {
       plans,
       usdToCupRate,
+      featureCatalog: (catalogResult.data ?? []) as PlanFeatureCatalogItem[],
     },
     error: null,
   };

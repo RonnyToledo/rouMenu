@@ -10,6 +10,7 @@ import {
   ProductVariant,
   Sends,
   ScheduleEntry,
+  StoreEvent,
   Turno,
 } from "@/types/InitialStatus";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -31,6 +32,38 @@ function parseJsonArray<T>(value: unknown, fallback: T): T {
   }
   return value as T;
 }
+
+/* ─────────────────────────────────────────────
+   Helpers para resolver alias → campo canónico
+   (el primer valor válido gana, en el orden dado)
+───────────────────────────────────────────── */
+
+const str = (...vals: unknown[]): string => {
+  for (const v of vals) if (typeof v === "string" && v.trim() !== "") return v;
+  return "";
+};
+
+const bool = (fallback: boolean, ...vals: unknown[]): boolean => {
+  for (const v of vals) if (typeof v === "boolean") return v;
+  return fallback;
+};
+
+const num = (...vals: unknown[]): number | null => {
+  for (const v of vals) {
+    const n = typeof v === "string" && v.trim() === "" ? NaN : Number(v);
+    if (v != null && Number.isFinite(n)) return n;
+  }
+  return null;
+};
+
+// Primer array con contenido (acepta string JSON); [] si ninguno.
+const arr = <T>(...vals: unknown[]): T[] => {
+  for (const v of vals) {
+    const p = parseJsonArray<unknown>(v, null);
+    if (Array.isArray(p) && p.length > 0) return p as T[];
+  }
+  return [];
+};
 
 function getDayIndex(value: unknown): number | null {
   const numeric =
@@ -358,174 +391,312 @@ function normalizeBlogs(value: unknown): Blog[] {
     }));
 }
 
+const optional = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value : null;
+
+function normalizeEvents(value: unknown): StoreEvent[] {
+  return arr<unknown>(value)
+    .filter(
+      (item): item is Record<string, unknown> =>
+        !!item && typeof item === "object",
+    )
+    .filter(
+      (item) =>
+        Boolean(str(item.slug) && str(item.title)) &&
+        !Number.isNaN(Date.parse(str(item.starts_at))),
+    )
+    .map((item) => ({
+      id: str(item.id),
+      store_id: str(item.store_id),
+      title: str(item.title),
+      slug: str(item.slug),
+      description: optional(item.description),
+      cover_image: optional(item.cover_image),
+      location: optional(item.location),
+      event_url: optional(item.event_url),
+      starts_at: str(item.starts_at),
+      ends_at: optional(item.ends_at),
+      status: "published" as const, // el RPC solo devuelve publicados
+      created_at: str(item.created_at),
+      updated_at: str(item.updated_at),
+    }));
+}
+
 const DEFAULT_EDIT: EditInterface = {
-  colorAutomatic: true,
+  color_automatic: true,
   category_hidden: true,
   minimalista: false,
   view_news: false,
-  catalogLayout: "classic",
+  catalog_layout: "classic",
 };
 
-/** `edit` puede llegar como objeto o como string JSON desde el RPC. */
+/**
+ * `edit` puede llegar como objeto o como string JSON desde el RPC, y con
+ * claves en snake_case o camelCase. Solo se emiten las de EditInterface.
+ */
 function normalizeEdit(value: unknown): EditInterface {
-  if (value && typeof value === "object") {
-    return { ...DEFAULT_EDIT, ...(value as Partial<EditInterface>) };
-  }
-  if (typeof value === "string") {
+  let raw: unknown = value;
+  if (typeof raw === "string") {
     try {
-      const parsed: unknown = JSON.parse(value);
-      if (parsed && typeof parsed === "object") {
-        return { ...DEFAULT_EDIT, ...(parsed as Partial<EditInterface>) };
-      }
+      raw = JSON.parse(raw);
     } catch {
-      // Se conserva el valor por defecto.
+      raw = null;
     }
   }
-  return { ...DEFAULT_EDIT };
+  const e = (raw && typeof raw === "object" ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+  return {
+    catalog_layout:
+      str(e.catalog_layout, e.catalogLayout) || DEFAULT_EDIT.catalog_layout,
+    category_hidden: bool(
+      DEFAULT_EDIT.category_hidden,
+      e.category_hidden,
+      e.categoryHidden,
+    ),
+    color_automatic: bool(
+      DEFAULT_EDIT.color_automatic,
+      e.color_automatic,
+      e.colorAutomatic,
+    ),
+    minimalista: bool(DEFAULT_EDIT.minimalista, e.minimalista),
+    view_news: bool(DEFAULT_EDIT.view_news, e.view_news, e.viewNews),
+  };
 }
 
+function normalizeComentarios(raw: unknown): AppState["comentarios"] {
+  const emptyDistribution = { "0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 };
+
+  if (!raw || typeof raw !== "object") {
+    return {
+      promedio: 0,
+      total: 0,
+      porEstrellas: emptyDistribution,
+      data: [],
+    };
+  }
+
+  const value = raw as Record<string, unknown>;
+  const distribution =
+    value.porEstrellas && typeof value.porEstrellas === "object"
+      ? (value.porEstrellas as Record<string, unknown>)
+      : {};
+
+  return {
+    promedio: Number(value.promedio ?? value.rating ?? 0),
+    total: Number(value.total ?? 0),
+    porEstrellas: {
+      "0": Number(distribution["0"] ?? 0),
+      "1": Number(distribution["1"] ?? 0),
+      "2": Number(distribution["2"] ?? 0),
+      "3": Number(distribution["3"] ?? 0),
+      "4": Number(distribution["4"] ?? 0),
+      "5": Number(distribution["5"] ?? 0),
+    },
+    data: parseJsonArray(value.data ?? value.comments, []),
+  } as AppState["comentarios"];
+}
+
+/**
+ * Construye el AppState usando solo las claves de la interfaz.
+ * Los alias legados del RPC (sitioweb, UUID, redes, banner, etc.) se
+ * resuelven hacia su nombre canónico y no se propagan.
+ */
 function normalizeStorePayload(payload: unknown): AppState | null {
   if (!payload || typeof payload !== "object") return null;
   const store = payload as Record<string, unknown>;
   const products = Array.isArray(store.products) ? store.products : [];
+
+  const r = (
+    store.region && typeof store.region === "object" ? store.region : {}
+  ) as Record<string, unknown>;
+  const bannerRaw = str(store.banner_url, store.banner);
+
   return {
-    ...store,
+    /* Identificación */
     id: Number(store.id ?? 0),
-    store_id:
-      typeof store.store_id === "string"
-        ? store.store_id
-        : typeof store.UUID === "string"
-          ? store.UUID
-          : "",
-    slug:
-      typeof store.slug === "string" && store.slug
-        ? store.slug
-        : typeof store.sitioweb === "string"
-          ? store.sitioweb
-          : "",
-    plan_id:
-      typeof store.plan_id === "string" && store.plan_id
-        ? store.plan_id
-        : typeof store.plan === "string"
-          ? store.plan
-          : "",
-    plan_expires_at:
-      typeof store.plan_expires_at === "string"
-        ? store.plan_expires_at
-        : typeof store.plan_vence === "string"
-          ? store.plan_vence
-          : null,
-    parrrafo: typeof store.parrrafo === "string" ? store.parrrafo : "",
-    UUID: typeof store.UUID === "string" ? store.UUID : "",
-    // El RPC devuelve `slug`; el catálogo espera `sitioweb`.
-    sitioweb:
-      typeof store.sitioweb === "string" && store.sitioweb
-        ? store.sitioweb
-        : typeof store.slug === "string"
-          ? store.slug
-          : "",
-    name: typeof store.name === "string" ? store.name : "",
-    banner: typeof store.banner === "string" ? store.banner : BannerApp,
-    marketing: Boolean(store.marketing),
-    plan: typeof store.plan === "string" ? store.plan : null,
-    plan_vence: typeof store.plan_vence === "string" ? store.plan_vence : null,
-    isPremiumMember: store.isPremiumMember === true,
-    direccion: typeof store.direccion === "string" ? store.direccion : "",
-    tipo: typeof store.tipo === "string" ? store.tipo : "",
-    urlPoster: typeof store.urlPoster === "string" ? store.urlPoster : logoApp,
-    limite: Number(store.limite ?? 0),
-    domicilio: Boolean(store.domicilio),
-    cell: Number(store.cell ?? 0),
-    CodePromo: Boolean(store.CodePromo),
-    color: typeof store.color === "string" ? store.color : "",
-    login: Boolean(store.login),
-    local: Boolean(store.local),
-    // Algunas versiones del RPC no incluyen `active`; en ese caso se
-    // considera activa (la visibilidad pública ya la filtra el RPC/view).
-    active: store.active === undefined ? true : store.active === true,
-    history: typeof store.history === "string" ? store.history : "",
-    carrito: Boolean(store.carrito),
-    created_at:
-      typeof store.created_at === "string"
-        ? store.created_at
-        : new Date().toISOString(),
-    email: typeof store.email === "string" ? store.email : "",
-    municipio: typeof store.municipio === "string" ? store.municipio : "",
-    visitas: Number(store.visitas ?? 0),
-    stocks: Boolean(store.stocks),
-    accept_orders_when_closed: store.accept_orders_when_closed !== false,
-    productEnStock:
-      typeof store.productEnStock === "string" ? store.productEnStock : "",
-    afiliate: typeof store.afiliate === "string" ? store.afiliate : "",
-    reservas: store.reservas === true,
-    font: typeof store.font === "string" && store.font ? store.font : "Inter",
-    compraUUID: typeof store.compraUUID === "string" ? store.compraUUID : "",
+    store_id: str(store.store_id, store.UUID),
+    slug: str(store.slug, store.sitioweb),
+    name: str(store.name),
 
+    /* Información general */
+    description: str(store.description, store.parrrafo),
+    category_type: str(store.category_type, store.tipo) || null,
+    color: str(store.color),
+    banner_url: bannerRaw || BannerApp,
+    poster_url: str(store.poster_url, store.urlPoster, bannerRaw) || logoApp,
+
+    /* Ubicación */
+    region: {
+      region: str(r.region),
+      region_name: str(r.region_name),
+      municipality: str(r.municipality, r.municipio) || null,
+      country: str(r.country) || null,
+      country_name: str(r.country_name) || null,
+    },
+    region_code: str(store.region_code, r.region) || null,
+    municipality:
+      str(store.municipality, store.municipio, r.municipality, r.municipio) ||
+      null,
+    address: str(store.address, store.direccion) || null,
+    location: (store.location ?? null) as AppState["location"],
+
+    /* Contacto */
+    phone: num(store.phone, store.cell),
+    email: str(store.email),
+    social_links: arr(store.social_links, store.redes),
+    contacts: arr(store.contacts, store.contacto),
+
+    /* Configuración */
     edit: normalizeEdit(store.edit),
-    contacto: parseJsonArray(store.contacto, []),
-    redes: parseJsonArray(store.redes, []),
-    estadoHorario:
-      store.estadoHorario && typeof store.estadoHorario === "object"
-        ? (store.estadoHorario as AppState["estadoHorario"])
-        : undefined,
-    horario: normalizeHorario(store.horario),
-    envios: normalizeEnvios(store.envios ?? store.shipping_config),
-    monedas: normalizeCurrencies(store.monedas ?? store.moneda),
+    shipping_config: null, // duplicado de `envios`, que se normaliza abajo
+    accept_orders_when_closed: store.accept_orders_when_closed !== false,
+
+    /* Catálogo */
+    categories: arr(store.categories, store.categorias),
+    discount_codes: arr(store.discount_codes, store.codeDiscount),
     blogs: normalizeBlogs(store.blogs),
-    codeDiscount: parseJsonArray(store.codeDiscount, []),
-
-    comentarios: (() => {
-      const raw = store.comentarios;
-
-      const emptyDistribution = {
-        "0": 0,
-        "1": 0,
-        "2": 0,
-        "3": 0,
-        "4": 0,
-        "5": 0,
-      };
-
-      if (!raw || typeof raw !== "object") {
-        return {
-          promedio: 0,
-          total: 0,
-          porEstrellas: emptyDistribution,
-          data: [],
-        };
-      }
-
-      const value = raw as Record<string, unknown>;
-
-      const distribution =
-        value.porEstrellas && typeof value.porEstrellas === "object"
-          ? (value.porEstrellas as Record<string, unknown>)
-          : {};
-
-      return {
-        promedio: Number(value.promedio ?? value.rating ?? 0),
-        total: Number(value.total ?? 0),
-
-        porEstrellas: {
-          "0": Number(distribution["0"] ?? 0),
-          "1": Number(distribution["1"] ?? 0),
-          "2": Number(distribution["2"] ?? 0),
-          "3": Number(distribution["3"] ?? 0),
-          "4": Number(distribution["4"] ?? 0),
-          "5": Number(distribution["5"] ?? 0),
-        },
-
-        data: parseJsonArray(value.data ?? value.comments, []),
-      };
-    })(),
-
+    events: normalizeEvents(store.events ?? store.eventos),
+    monedas: normalizeCurrencies(store.monedas ?? store.moneda),
+    envios: normalizeEnvios(store.envios ?? store.shipping_config),
     products: products
       .map((product) => normalizeProductPayload(product))
       .filter(
         (product): product is Product =>
           product !== null && isPublicCatalogProduct(product),
       ),
+
+    /* Comentarios */
+    comentarios: normalizeComentarios(store.comentarios),
+    order_config: store.order_config,
+    /* Horarios */
+    horario: normalizeHorario(store.horario),
+    estadoHorario:
+      store.estadoHorario && typeof store.estadoHorario === "object"
+        ? (store.estadoHorario as AppState["estadoHorario"])
+        : undefined,
+
+    /* Funciones y estado */
+    // Algunas versiones del RPC no incluyen `active`; en ese caso se
+    // considera activa (la visibilidad pública ya la filtra el RPC/view).
+    active: store.active === undefined ? true : store.active === true,
+    verified: store.verified === true,
+    visitas: Number(store.visitas ?? 0),
+    productEnStock:
+      typeof store.productEnStock === "string" ? store.productEnStock : "",
+
+    /* Opciones comerciales */
+    cart_enabled: bool(false, store.cart_enabled, store.carrito),
+    delivery_enabled: bool(false, store.delivery_enabled, store.domicilio),
+    stock_enabled: bool(false, store.stock_enabled, store.stocks),
+    marketing: Boolean(store.marketing),
+    login_enabled: bool(false, store.login_enabled, store.login),
+    local_enabled: bool(false, store.local_enabled, store.local),
+    code_promo_enabled: bool(false, store.code_promo_enabled, store.CodePromo),
+
+    /* Plan */
+    plan_id: str(store.plan_id, store.plan),
+    plan_expires_at: str(store.plan_expires_at, store.plan_vence) || null,
+    limit_value: num(store.limit_value, store.limite) ?? 0,
+    api_monedas: str(store.api_monedas) || null,
+
+    /* Fechas */
+    created_at: str(store.created_at) || new Date().toISOString(),
+    updated_at: str(store.updated_at, store.updated) || null,
+
+    /* Frontend / varios */
+    isPremiumMember: store.isPremiumMember === true,
+    afiliate: str(store.afiliate),
+    history: str(store.history),
+    font: str(store.font) || "Inter",
+    reservas: store.reservas === true,
+    top: store.top === true,
+    compraUUID: str(store.compraUUID),
+    Editor: str(store.Editor, store.editor_id),
   } as unknown as AppState;
+}
+
+/**
+ * El RPC de la shell puede no incluir secondary_images de las variantes.
+ * Se consultan aparte (RLS permite leer variantes de productos públicos)
+ * y se fusionan en cada producto: variants[] y selected_variant.
+ */
+async function mergeVariantSecondaryImages(
+  supabase: SupabaseClient,
+  payload: Record<string, unknown>,
+) {
+  const products = (payload.products ?? []) as Record<string, unknown>[];
+  if (!Array.isArray(products) || products.length === 0) return payload;
+
+  const productIds = [
+    ...new Set(
+      products
+        .map((p) =>
+          typeof p.product_id === "string" ? p.product_id : p.productId,
+        )
+        .filter(Boolean),
+    ),
+  ];
+  if (productIds.length === 0) return payload;
+
+  const { data: variantRows, error } = await supabase
+    .from("product_variants")
+    .select("id, product_id, secondary_images")
+    .in("product_id", productIds);
+  if (error || !Array.isArray(variantRows) || variantRows.length === 0) {
+    return payload;
+  }
+
+  const map = new Map(); // product_id -> Map(variantId -> secondary_images)
+  for (const row of variantRows) {
+    if (!row || typeof row !== "object") continue;
+    const pid = row.product_id;
+    if (!pid) continue;
+    if (!map.has(pid)) map.set(pid, new Map());
+    const m = map.get(pid);
+    m.set(
+      String(row.id ?? ""),
+      Array.isArray(row.secondary_images) ? row.secondary_images : [],
+    );
+  }
+
+  return {
+    ...payload,
+    products: products.map((p) => {
+      const pid = typeof p.product_id === "string" ? p.product_id : p.productId;
+      const byVariant = (pid ? map.get(pid) : undefined) ?? new Map();
+      return {
+        ...p,
+        variants: Array.isArray(p.variants)
+          ? p.variants.map((v) => {
+              if (!v || typeof v !== "object") return v;
+              const sec = byVariant.get(String(v.id ?? v.productId ?? ""));
+              return {
+                ...v,
+                secondary_images: Array.isArray(sec)
+                  ? sec
+                  : (v.secondary_images ?? []),
+              };
+            })
+          : p.variants,
+        selected_variant: (() => {
+          const sv = p.selected_variant as
+            | Record<string, unknown>
+            | null
+            | undefined;
+          if (!sv || typeof sv !== "object") return sv;
+          const sec = byVariant.get(String(sv.id ?? sv.productId ?? ""));
+          return {
+            ...sv,
+            secondary_images: Array.isArray(sec)
+              ? sec
+              : (sv.secondary_images ?? []),
+          };
+        })(),
+      };
+    }),
+  };
 }
 
 export async function getStoreShell(
@@ -536,13 +707,31 @@ export async function getStoreShell(
   const { data, error } = await supabase.rpc("get_store_shell", {
     tienda_slug: shop,
   });
+  console.log(data);
 
   if (error || !data) {
     console.error("getStoreShell RPC error:", error);
     return null;
   }
 
-  return normalizeStorePayload(data);
+  // El RPC puede no incluir secondary_images de las variantes; las
+  // consultamos aparte (RLS permite leer variantes de productos públicos).
+  const mergedPayload = await mergeVariantSecondaryImages(supabase, data);
+  const payload = mergedPayload as Record<string, unknown>;
+
+  // get_store_shell no expone editor_id; lo resolvemos aparte para permisos/autoría.
+  if (!payload.Editor && !payload.editor_id) {
+    const { data: ownerRow } = await supabase
+      .from("stores")
+      .select("editor_id")
+      .eq("slug", shop)
+      .maybeSingle();
+    if (ownerRow?.editor_id) {
+      payload.editor_id = ownerRow.editor_id;
+    }
+  }
+
+  return normalizeStorePayload(payload);
 }
 
 async function getProductDetailUncached(
@@ -563,16 +752,15 @@ async function getProductDetailUncached(
   const product = normalizeProductPayload(data);
   if (!product || !isPublicCatalogProduct(product)) return null;
 
-  // El RPC no devuelve product_variants.color. Lo consultamos aparte (RLS
-  // permite leer variantes de productos públicos) para usar el color
-  // predefinido que guarda el admin.
+  // El RPC no siempre devuelve color/secondary_images de variantes.
+  // Los consultamos aparte (RLS permite leer variantes de productos públicos).
   const [
-    { data: variantColors, error: variantsError },
+    { data: variantRows, error: variantsError },
     { data: comboRows, error: combosError },
   ] = await Promise.all([
     supabase
       .from("product_variants")
-      .select("id, color")
+      .select("id, color, secondary_images")
       .eq("product_id", productId),
     supabase
       .from("product_combos")
@@ -581,28 +769,45 @@ async function getProductDetailUncached(
   ]);
 
   if (variantsError) {
-    console.error("getProductDetail variant colors error:", variantsError);
+    console.error("getProductDetail variant extras error:", variantsError);
   }
   if (combosError) {
     console.error("getProductDetail combos error:", combosError);
   }
 
-  const colorById = new Map(
-    (variantColors ?? []).map((variant) => [
-      variant.id,
-      variant.color ?? null,
-    ]),
+  const extrasById = new Map(
+    (variantRows ?? []).map((variant) => {
+      const raw = (variant as Record<string, unknown>).secondary_images;
+      const secondaryImages = Array.isArray(raw)
+        ? raw.filter(
+            (img): img is string =>
+              typeof img === "string" && img.trim().length > 0,
+          )
+        : null;
+      return [
+        variant.id as string,
+        {
+          color: (variant.color as string | null) ?? null,
+          secondary_images: secondaryImages,
+        },
+      ] as const;
+    }),
   );
 
-  const applyColor = (variant: ProductVariant): ProductVariant => ({
-    ...variant,
-    color: colorById.get(variant.id) ?? variant.color ?? null,
-  });
+  const applyVariantExtras = (variant: ProductVariant): ProductVariant => {
+    const extras = extrasById.get(variant.id);
+    return {
+      ...variant,
+      color: extras?.color ?? variant.color ?? null,
+      secondary_images:
+        extras?.secondary_images ?? variant.secondary_images ?? null,
+    };
+  };
 
   return {
     ...product,
     combos: combosError
-      ? product.combos ?? []
+      ? (product.combos ?? [])
       : (comboRows ?? [])
           .filter(
             (combo): combo is typeof combo & { related_id: string } =>
@@ -618,8 +823,8 @@ async function getProductDetailUncached(
             old_price: 0,
             product_id: combo.related_id,
           })),
-    selected_variant: applyColor(product.selected_variant),
-    variants: product.variants.map(applyColor),
+    selected_variant: applyVariantExtras(product.selected_variant),
+    variants: product.variants.map(applyVariantExtras),
   };
 }
 

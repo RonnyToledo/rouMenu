@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Vista `public_stores` (Supabase) — contrato usado por el frontend.
+ * Vista `stores` (Supabase) — contrato usado por el frontend.
  *
  * Base real en tabla `stores`:
  * - id_uuid        -> UUID
@@ -50,8 +50,7 @@ export type PublicStoreListItem = Pick<
   | "verified"
 >;
 
-const STORE_ID_PATTERN =
-  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const STORE_ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function isValidStoreId(id: unknown): id is string {
   return typeof id === "string" && STORE_ID_PATTERN.test(id);
@@ -59,15 +58,24 @@ export function isValidStoreId(id: unknown): id is string {
 
 export function isPublicStoreActive(
   store:
-    | Pick<PublicStoreRow, "active" | "plan_vence">
-    | { active?: boolean | null; plan_vence?: string | null }
+    | (Pick<PublicStoreRow, "active" | "plan_vence"> & {
+        plan_expires_at?: string | null;
+      })
+    | {
+        active?: boolean | null;
+        plan_vence?: string | null;
+        plan_expires_at?: string | null;
+      }
     | null
     | undefined,
   now = Date.now(),
 ) {
+  const planExpiry =
+    (store as { plan_expires_at?: string | null } | null | undefined)
+      ?.plan_expires_at ?? store?.plan_vence ?? null;
+
   return Boolean(
-    store?.active &&
-      (!store.plan_vence || new Date(store.plan_vence).getTime() > now),
+    store?.active && (!planExpiry || new Date(planExpiry).getTime() > now),
   );
 }
 
@@ -84,17 +92,17 @@ function bool(value: unknown, fallback = false): boolean {
 export function normalizePublicStoreListItem(
   raw: RawPublicStore,
 ): PublicStoreListItem | null {
-  const UUID = str(raw.UUID);
-  const sitioweb = str(raw.sitioweb);
+  const UUID = str(raw.UUID) ?? str(raw.id_uuid);
+  const sitioweb = str(raw.sitioweb) ?? str(raw.slug);
   if (!UUID || !sitioweb) return null;
   return {
     UUID,
     name: str(raw.name),
     sitioweb,
-    tipo: str(raw.tipo),
-    municipio: str(raw.municipio),
-    urlPoster: str(raw.urlPoster),
-    banner: str(raw.banner),
+    tipo: str(raw.tipo) ?? str(raw.category_type),
+    municipio: str(raw.municipio) ?? str(raw.municipality),
+    urlPoster: str(raw.urlPoster) ?? str(raw.poster_url),
+    banner: str(raw.banner) ?? str(raw.banner_url),
     verified: bool(raw.verified),
   };
 }
@@ -107,10 +115,10 @@ export function normalizePublicStoreRow(
   return {
     ...base,
     active: bool(raw.active, true),
-    plan_vence: str(raw.plan_vence),
-    region: str(raw.region),
+    plan_vence: str(raw.plan_vence) ?? str(raw.plan_expires_at),
+    region: str(raw.region) ?? str(raw.region_code),
     description: str(raw.description),
     visitas: typeof raw.visitas === "number" ? raw.visitas : null,
-    domicilio: bool(raw.domicilio),
+    domicilio: bool(raw.domicilio) || bool(raw.delivery_enabled),
   };
 }

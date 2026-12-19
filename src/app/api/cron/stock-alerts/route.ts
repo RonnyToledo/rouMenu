@@ -115,9 +115,7 @@ export async function GET(request: NextRequest) {
     // Mapa productId -> shopKey (sitioweb) para armar deep links correctos:
     // /t/{shopKey}/producto/{productId}
     const productIds = [
-      ...new Set(
-        (variants || []).map((v) => v.product_id).filter(Boolean),
-      ),
+      ...new Set((variants || []).map((v) => v.product_id).filter(Boolean)),
     ];
     const shopKeyByProductId = new Map<string, string>();
     const productNameById = new Map<string, string>();
@@ -131,33 +129,25 @@ export async function GET(request: NextRequest) {
         console.error("[stock-alerts] Could not load products:", productsError);
       } else {
         const productList = (products || []).filter(
-          (p: {
-            store_id: string;
-            product_id: string;
-            title?: string;
-          }) => p.store_id,
+          (p: { store_id: string; product_id: string; title?: string }) =>
+            p.store_id,
         );
         const storeIds = [
-          ...new Set(
-            productList.map((p) => p.store_id).filter(Boolean),
-          ),
+          ...new Set(productList.map((p) => p.store_id).filter(Boolean)),
         ] as string[];
         if (storeIds.length > 0) {
           const { data: stores, error: storesError } = await supabase
-            .from("public_stores")
-            .select("UUID,sitioweb")
-            .in("UUID", storeIds);
+            .from("stores")
+            .select("id_uuid,slug")
+            .in("id_uuid", storeIds);
 
           if (storesError) {
-            console.error(
-              "[stock-alerts] Could not load stores:",
-              storesError,
-            );
+            console.error("[stock-alerts] Could not load stores:", storesError);
           }
           const storesById = new Map(
-            (stores || []).map((s: { UUID: string; sitioweb: string }) => [
-              s.UUID,
-              s.sitioweb,
+            (stores || []).map((s: { id_uuid: string; slug: string }) => [
+              s.id_uuid,
+              s.slug,
             ]),
           );
           for (const p of productList) {

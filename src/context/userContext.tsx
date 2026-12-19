@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useState, ReactNode, useEffect } from "react";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import PageLoading from "@/components/GeneralComponents/loading";
 import { useAuth } from "./AppContext";
 import SeoClient from "@/lib/SeoClient";
@@ -59,8 +59,7 @@ export default function UserContextProvider({
   // Muestra toast de error cuando cambia
   useEffect(() => {
     if (error) {
-      sileo.error({
-        title: "Error",
+      toast.error("Error", {
         description: error,
       });
     }

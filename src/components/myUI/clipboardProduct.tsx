@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { RxClipboardCopy } from "react-icons/rx";
 import { cn } from "@/lib/utils";
@@ -120,18 +120,17 @@ export default function ClipboardProduct({
   }
 
   function handleClick() {
-    sileo.promise(copyToClipboard(), {
-      loading: { title: "Copiando..." },
-      success: (data) => ({
-        title: data?.title ?? "Información Copiada",
-        description:
-          data?.description ??
-          "La información ha sido copiada al portapapeles.",
-      }),
-      error: () => ({
-        title: "Error",
-        description: "Error copiando información",
-      }),
+    toast.promise(copyToClipboard(), {
+      loading: "Copiando...",
+      success: (data) =>
+        data?.title
+          ? { message: data.title, description: data.description }
+          : {
+              message: "Información Copiada",
+              description:
+                "La información ha sido copiada al portapapeles.",
+            },
+      error: { message: "Error", description: "Error copiando información" },
     });
   }
 

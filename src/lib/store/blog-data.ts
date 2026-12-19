@@ -1,8 +1,7 @@
-import sanitizeHtml from "sanitize-html"; // npm i sanitize-html && npm i -D @types/sanitize-html
+import sanitizeHtml from "sanitize-html";
 import { createClient } from "../core/supabase";
-import type { Post } from "@/types/blog"; // debe incluir: ui_store, former, next
+import type { Post } from "@/types/blog";
 import { cache } from "react";
-import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
 
 const supabase = createClient();
 
@@ -12,9 +11,10 @@ const fmt = (d: string) =>
     month: "short",
     day: "numeric",
   });
+
 const strip = (h: string) => h.replace(/<[^>]*>/g, " ");
 
-// Publicado y con fecha de publicación ya cumplida (o sin fecha)
+// Filtro de publicaciones visibles.
 interface LiveQuery {
   eq(column: string, value: boolean): LiveQuery;
   or(filters: string): LiveQuery;
@@ -25,19 +25,38 @@ const live = <T>(q: T, now = new Date().toISOString()): T =>
     .eq("published", true)
     .or(`publish_at.is.null,publish_at.lte.${now}`) as T;
 
+// Una tienda pública debe estar activa y no tener vencido su período.
+type PublicStoreRow = {
+  active: boolean | null;
+  plan_expires_at: string | null;
+};
+
+function isPublicStore(
+  store: PublicStoreRow | null | undefined,
+  now = Date.now(),
+) {
+  if (!store || store.active !== true) return false;
+
+  return (
+    !store.plan_expires_at || new Date(store.plan_expires_at).getTime() > now
+  );
+}
+
 async function getPublicStoreIds(now = new Date().toISOString()) {
   const { data, error } = await supabase
-    .from("public_stores")
-    .select("UUID")
+    .from("stores")
+    .select("id_uuid,active,plan_expires_at")
     .eq("active", true)
-    .or(`plan_vence.is.null,plan_vence.gt.${now}`);
+    .or(`plan_expires_at.is.null,plan_expires_at.gt.${now}`);
 
   if (error) {
     console.error("Error fetching public blog stores:", error.message);
     return [];
   }
 
-  return (data ?? []).map((store) => store.UUID);
+  return (data ?? [])
+    .filter((store) => isPublicStore(store))
+    .map((store) => store.id_uuid);
 }
 
 export type PostSummary = {
@@ -65,7 +84,7 @@ type ListPostRow = {
   image: string | null;
   abstract: string | null;
   description: string | null;
-  created_at: string;
+  created_at: string | null;
   ui_store: string;
 };
 
@@ -76,65 +95,97 @@ export async function getPostsPage(
 ): Promise<PostPage> {
   const start = Math.max(0, Math.floor(offset));
   const now = new Date().toISOString();
+
   const storeIds = publicOnly ? await getPublicStoreIds(now) : [];
-  if (publicOnly) {
-    if (!storeIds.length || (storeId && !storeIds.includes(storeId))) {
-      return { posts: [], hasMore: false, nextOffset: start };
-    }
+
+  if (
+    publicOnly &&
+    (!storeIds.length || (storeId && !storeIds.includes(storeId)))
+  ) {
+    return {
+      posts: [],
+      hasMore: false,
+      nextOffset: start,
+    };
   }
+
   let q = live(
     supabase
       .from("blogs")
-      .select(
-        "slug,title,image,abstract,description,created_at,ui_store",
-      )
+      .select("slug,title,image,abstract,description,created_at,ui_store")
       .not("slug", "is", null)
       .not("title", "is", null),
     now,
   );
+
   if (publicOnly) q = q.in("ui_store", storeIds);
   if (storeId) q = q.eq("ui_store", storeId);
-  const { data } = await q
+
+  const { data, error } = await q
     .order("created_at", { ascending: false })
     .order("slug", { ascending: true })
     .range(start, start + POSTS_PAGE_SIZE);
 
+  if (error) {
+    console.error("Error fetching blog posts:", error.message);
+
+    return {
+      posts: [],
+      hasMore: false,
+      nextOffset: start,
+    };
+  }
+
   const rows = (data ?? []) as unknown as ListPostRow[];
+
   const postStoreIds = [...new Set(rows.map((post) => post.ui_store))];
+
   const { data: stores, error: storesError } = postStoreIds.length
     ? await supabase
-        .from("public_stores")
-        .select("UUID,name,sitioweb,verified")
-        .in("UUID", postStoreIds)
+        .from("stores")
+        .select("id_uuid,name,verified")
+        .in("id_uuid", postStoreIds)
     : { data: [], error: null };
+
   if (storesError) {
-    console.error("Error fetching public stores for blog posts:", storesError);
+    console.error(
+      "Error fetching public stores for blog posts:",
+      storesError.message,
+    );
   }
+
   const storesById = new Map(
-    (stores ?? [])
-      .map((store) =>
-        normalizePublicStoreListItem(store as Record<string, unknown>),
-      )
-      .filter((store): store is NonNullable<typeof store> => store !== null)
-      .map((store) => [store.UUID, store]),
+    (stores ?? []).map((store) => [
+      store.id_uuid,
+      {
+        name: store.name ?? "",
+        verified: store.verified ?? false,
+      },
+    ]),
   );
+
   const validRows = rows.filter(
     (post): post is ListPostRow & { slug: string; title: string } =>
       Boolean(post.slug && post.title),
   );
-  const posts = validRows.slice(0, POSTS_PAGE_SIZE).map((p) => ({
-    slug: p.slug,
-    title: p.title,
-    image: p.image ?? null,
-    abstract: p.abstract ?? null,
-    date: fmt(p.created_at),
-    store: storesById.get(p.ui_store)?.name ?? "",
-    storeVerified: storesById.get(p.ui_store)?.verified ?? false,
-    minutes: Math.max(
-      1,
-      Math.round(strip(p.description ?? "").split(/\s+/).length / 200),
-    ),
-  }));
+
+  const posts = validRows.slice(0, POSTS_PAGE_SIZE).map((p) => {
+    const store = storesById.get(p.ui_store);
+
+    return {
+      slug: p.slug,
+      title: p.title,
+      image: p.image ?? null,
+      abstract: p.abstract ?? null,
+      date: p.created_at ? fmt(p.created_at) : "",
+      store: store?.name ?? "",
+      storeVerified: store?.verified ?? false,
+      minutes: Math.max(
+        1,
+        Math.round(strip(p.description ?? "").split(/\s+/).length / 200),
+      ),
+    };
+  });
 
   return {
     posts,
@@ -144,42 +195,58 @@ export async function getPostsPage(
 }
 
 export const getPosts = () => getPostsPage();
+
 export const getPostsByStore = (storeId: string) =>
   getPostsPage(0, storeId, false);
 
-export async function getStoreBySlug(sitioweb: string) {
-  const { data } = await supabase
-    .from("public_stores")
-    .select("UUID,name")
-    .eq("sitioweb", sitioweb)
+// Busca una tienda por su slug canónico.
+export async function getStoreBySlug(slug: string) {
+  const { data, error } = await supabase
+    .from("stores")
+    .select("UUID:id_uuid,name")
+    .eq("slug", slug)
     .maybeSingle();
-  return data as { UUID: string; name: string } | null;
+
+  if (error) {
+    console.error("Error fetching store by slug:", error.message);
+    return null;
+  }
+
+  return data as { UUID: string; name: string | null } | null;
 }
 
 export const getPostBySlug = cache(
   async (slug: string, publicOnly = false): Promise<Post | null> => {
     const now = new Date().toISOString();
+
     const storeIds = publicOnly ? await getPublicStoreIds(now) : [];
+
     if (publicOnly && !storeIds.length) return null;
 
-    let query = live(
-      supabase
-        .from("blogs")
-        .select("*")
-        .eq("slug", slug),
-      now,
-    );
+    let query = live(supabase.from("blogs").select("*").eq("slug", slug), now);
+
     if (publicOnly) query = query.in("ui_store", storeIds);
-    const { data } = await query.maybeSingle();
-    if (!data) return null;
-    const { data: store } = await supabase
-      .from("public_stores")
-      .select("UUID,name,sitioweb,tipo,urlPoster,verified")
-      .eq("UUID", data.ui_store)
+
+    const { data, error } = await query.maybeSingle();
+
+    if (error || !data) {
+      if (error) {
+        console.error("Error fetching blog post:", error.message);
+      }
+      return null;
+    }
+
+    const { data: store, error: storeError } = await supabase
+      .from("stores")
+      .select(
+        "UUID:id_uuid,name,sitioweb:slug,tipo:category_type,urlPoster:poster_url,verified",
+      )
+      .eq("id_uuid", data.ui_store)
       .maybeSingle();
-    const normalizedStore = store
-      ? normalizePublicStoreListItem(store as Record<string, unknown>)
-      : null;
+
+    if (storeError) {
+      console.error("Error fetching blog store:", storeError.message);
+    }
 
     // description es HTML escrito por editores de tiendas: se sanitiza aquí.
     const description = sanitizeHtml(data.description ?? "", {
@@ -190,22 +257,29 @@ export const getPostBySlug = cache(
         "*": ["class"],
       },
     });
+
     return {
       ...data,
       description,
-      Sitios: normalizedStore
+      Sitios: store
         ? {
-            name: normalizedStore.name ?? "",
-            sitioweb: normalizedStore.sitioweb,
-            tipo: normalizedStore.tipo ?? "",
-            urlPoster: normalizedStore.urlPoster,
-            verified: normalizedStore.verified,
+            name: store.name ?? "",
+            sitioweb: store.sitioweb ?? "",
+            tipo: store.tipo ?? "",
+            urlPoster: store.urlPoster ?? null,
+            verified: store.verified ?? false,
           }
-        : { name: "", sitioweb: "", tipo: "" },
+        : {
+            name: "",
+            sitioweb: "",
+            tipo: "",
+          },
     } as Post;
   },
 );
+
 const navCols = "slug,title,image,abstract";
+
 export type NavPost = {
   slug: string;
   title: string;
@@ -214,21 +288,27 @@ export type NavPost = {
 } | null;
 
 export async function getPostNav(post: Post) {
-  const bySlug = async (s?: string | null): Promise<NavPost> =>
-    s
-      ? (
-          await live(
-            supabase.from("blogs").select(navCols).eq("slug", s),
-          ).maybeSingle()
-        ).data
-      : null;
+  const bySlug = async (s?: string | null): Promise<NavPost> => {
+    if (!s) return null;
+
+    const { data, error } = await live(
+      supabase.from("blogs").select(navCols).eq("slug", s),
+    ).maybeSingle();
+
+    if (error) {
+      console.error("Error fetching blog navigation:", error.message);
+      return null;
+    }
+
+    return data;
+  };
 
   const [prev, linked] = await Promise.all([
     bySlug(post.former),
     bySlug(post.next),
   ]);
 
-  // Sin `next` válido: el siguiente en la cola (más nuevo, misma tienda)
+  // Sin `next` válido: buscar el siguiente artículo de la misma tienda.
   const next: NavPost =
     linked ??
     (
@@ -243,5 +323,9 @@ export async function getPostNav(post: Post) {
       ).maybeSingle()
     ).data;
 
-  return { prev, next, isBook: Boolean(prev || linked) };
+  return {
+    prev,
+    next,
+    isBook: Boolean(prev || linked),
+  };
 }

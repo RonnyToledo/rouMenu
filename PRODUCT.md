@@ -57,3 +57,9 @@ web
 2. Mantener fieles al comercio sus datos, disponibilidad y canales de contacto.
 3. Explicar con claridad qué acciones dependen de la tienda, su configuración o su plan.
 4. Tratar con transparencia el consentimiento, los límites y la incertidumbre de las funciones automatizadas.
+
+## Opiniones públicas de RouMenu
+
+- La página pública puede mostrar reseñas aprobadas de la plataforma, con el nombre público del autor, su calificación y opinión; las reseñas destacadas tienen prioridad.
+- Las reseñas pendientes o rechazadas no se muestran. Si no existen reseñas aprobadas, no se inventa contenido para llenar la sección.
+- La visualización depende de la vista pública segura de Supabase y de que se despliegue la migración correspondiente; esta integración está preparada en el código, pero la migración todavía no se ha aplicado.

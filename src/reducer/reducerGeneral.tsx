@@ -7,7 +7,7 @@ import {
   ForcePriceMap,
 } from "@/types/InitialStatus";
 import { smartRound } from "@/functions/precios";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 import {
   convertQuantityDiscount,
   repriceVariantForQuantity,
@@ -344,11 +344,12 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
         return state;
       }
 
+      // Primero la variante pedida: si no, una variante no-default heredaría
+      // el stock de la default.
       const variantFromCatalog =
-        catalogProduct.selected_variant ||
         catalogProduct.variants?.find(
           (variant) => variant.id === newProduct.selected_variant?.id,
-        );
+        ) ?? catalogProduct.selected_variant;
 
       const availableStock = Math.max(
         0,
@@ -402,16 +403,14 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
           currentCartQuantity,
         )
       ) {
-        sileo.error({
-          title: "No disponible para compra",
+        toast.error("No disponible para compra", {
           description: `${catalogProduct.title || "Este producto"} ya no está disponible para compra.`,
         });
         return state;
       }
 
       if (availableStock <= 0) {
-        sileo.error({
-          title: "Producto agotado",
+        toast.error("Producto agotado", {
           description: `${newProduct.title || "Este producto"} no tiene stock disponible en este momento.`,
         });
         return state;
@@ -437,8 +436,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
         ) &&
         (safeProduct.selected_variant?.Cant ?? 0) > 0
       ) {
-        sileo.error({
-          title: "No disponible",
+        toast.error("No disponible", {
           description: `${safeProduct.title || "Este producto"} no está disponible en la moneda seleccionada.`,
         });
         return state;
@@ -499,8 +497,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
           0,
         ) > 2
       ) {
-        sileo.error({
-          title: "Error",
+        toast.error("Error", {
           description: "Solo se permiten dos productos",
         });
         return state;
@@ -661,8 +658,7 @@ export function reducerStore(state: AppState, action: AppAction): AppState {
 
       if (removedFromCart.length > 0) {
         persistCartIDB(state.slug || "", nextProducts);
-        sileo.error({
-          title: "Productos fuera del carrito",
+        toast.error("Productos fuera del carrito", {
           description:
             removedFromCart.length === 1
               ? `${removedFromCart[0]} no está disponible en ${newDefault.nombre} y se quitó del carrito.`

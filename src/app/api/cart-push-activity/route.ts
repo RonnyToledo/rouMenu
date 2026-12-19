@@ -13,7 +13,10 @@ interface CartActivityRequest {
 
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
-    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Invalid request origin" },
+      { status: 403 },
+    );
   }
 
   let body: CartActivityRequest;
@@ -38,13 +41,16 @@ export async function POST(request: NextRequest) {
     itemCount < 0 ||
     itemCount > 500
   ) {
-    return NextResponse.json({ error: "Invalid cart activity" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid cart activity" },
+      { status: 400 },
+    );
   }
 
   try {
     const supabase = getSupabaseAdminClient();
     const { data: store, error: storeError } = await supabase
-      .from("public_stores")
+      .from("stores")
       .select("sitioweb")
       .eq("sitioweb", shopKey)
       .maybeSingle();
@@ -67,7 +73,10 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (subscriptionError) {
-      console.error("[cart-push-activity] Subscription lookup failed:", subscriptionError);
+      console.error(
+        "[cart-push-activity] Subscription lookup failed:",
+        subscriptionError,
+      );
       return NextResponse.json(
         { error: "Unable to verify push subscription" },
         { status: 503 },
@@ -86,7 +95,10 @@ export async function POST(request: NextRequest) {
         .eq("shop_key", shopKey);
 
       if (error) {
-        console.error("[cart-push-activity] Failed to cancel reminders:", error);
+        console.error(
+          "[cart-push-activity] Failed to cancel reminders:",
+          error,
+        );
         return NextResponse.json(
           { error: "Unable to cancel cart reminders" },
           { status: 503 },
@@ -111,7 +123,10 @@ export async function POST(request: NextRequest) {
     );
 
     if (error) {
-      console.error("[cart-push-activity] Failed to schedule reminders:", error);
+      console.error(
+        "[cart-push-activity] Failed to schedule reminders:",
+        error,
+      );
       return NextResponse.json(
         { error: "Unable to schedule cart reminders" },
         { status: 503 },

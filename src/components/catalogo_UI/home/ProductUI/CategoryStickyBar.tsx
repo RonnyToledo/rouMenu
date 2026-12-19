@@ -33,11 +33,8 @@ export function CategoryStickyBar({
   const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [isStuck, setIsStuck] = useState(false);
 
-  // Solo medimos scroll en el modo "aparece al llegar arriba" (category_hidden=true).
-  // En modo sticky simple no hace falta: el navegador ya lo resuelve.
+  // Se mide en ambos modos: solo una barra ya "pegada" debe seguir al header.
   useEffect(() => {
-    if (!category_hidden) return;
-
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
@@ -58,7 +55,7 @@ export function CategoryStickyBar({
     checkPosition(); // estado correcto si la página ya carga scrolleada
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [category_hidden]);
+  }, []);
 
   useEffect(() => {
     const activeChip = chipRefs.current[activeId];
@@ -93,20 +90,27 @@ export function CategoryStickyBar({
 
   return (
     <>
-      {/* Sentinela: solo existe (y cumple función) en modo category_hidden.
-          Es lo único que "ocupa" flujo mientras el bar está fixed y oculto. */}
-      {category_hidden && (
-        <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
-      )}
+      {/* Sentinela: marca el punto donde la barra llega al header */}
+      <div
+        ref={sentinelRef}
+        className={cn("h-px w-full", !category_hidden && "-mb-px")}
+        aria-hidden="true"
+      />
 
       {/* Capa externa: posición. Sigue al header con la misma duración */}
       <div
         ref={barRef}
         // Oculta: fuera del orden de tabulación y de lectores de pantalla
         inert={!visible}
+        // top fijo; el seguimiento al header se anima solo con transform
+        style={{
+          transform: isStuck
+            ? "translateY(calc(max(var(--header-offset), env(safe-area-inset-top)) - max(var(--header-h), env(safe-area-inset-top))))"
+            : "translateY(0)",
+        }}
         className={cn(
-          "nav-motion pointer-events-none z-30 mx-auto mb-8 w-full max-w-7xl px-2 pb-1 transition-[top,opacity,transform] duration-300",
-          "top-[max(var(--header-offset),env(safe-area-inset-top))]",
+          "nav-motion pointer-events-none z-30 mx-auto mb-8 w-full max-w-7xl px-2 pb-1 transition-[transform,translate,opacity] duration-300 ease-snap motion-reduce:transition-none",
+          "top-[max(var(--header-h),env(safe-area-inset-top))]",
           category_hidden ? "fixed inset-x-0" : "sticky",
           visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0",
         )}

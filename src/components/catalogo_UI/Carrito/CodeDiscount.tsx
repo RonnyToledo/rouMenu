@@ -6,7 +6,7 @@ import { Trash2, Tag } from "lucide-react";
 import { CompraInterface } from "@/types/interfaces_Cart";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 
 export type Props = {
   compra: CompraInterface;
@@ -23,8 +23,7 @@ export default function CodeDiscount({ compra, setCompra }: Props) {
       (obj) => obj.code === couponCode,
     );
     if (!validCoupon) {
-      sileo.error({
-        title: "Cupón no válido",
+      toast.error("Cupón no válido", {
         description: "El código ingresado no existe o ha expirado.",
       });
       return;
@@ -37,8 +36,7 @@ export default function CodeDiscount({ compra, setCompra }: Props) {
       },
     }));
     setAppliedCoupon(true);
-    sileo.success({
-      title: "Código aplicado",
+    toast.success("Código aplicado", {
       description: `Descuento del ${validCoupon.discount}% aplicado correctamente.`,
     });
   }, [store.discount_codes, setCompra, couponCode]);

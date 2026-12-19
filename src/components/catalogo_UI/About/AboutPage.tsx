@@ -24,6 +24,8 @@ import { useAuth } from "@/context/AppContext";
 import { socialHandleLabel, ContactIcon } from "@/lib/content/contactLinks";
 import ExpandableText from "../Specific/truncateText";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
+import AnimatedStarPicker from "./AnimatedStarPicker";
+import { motion } from "framer-motion";
 
 const CARD = "rounded-2xl border border-border bg-card p-4 shadow-sm";
 const WEEK = [
@@ -39,7 +41,6 @@ export default function AboutPage() {
   const { store } = useContext(MyContext);
   const { requireAuth } = useAuth();
   const [ratingSelect, setRatingSelect] = useState<number>(0);
-  const [ratingHover, setRatingHover] = useState<number>(0);
   const [reviewOpen, setReviewOpen] = useState(false);
 
   const handleStarClick = useCallback(
@@ -53,9 +54,6 @@ export default function AboutPage() {
     },
     [requireAuth],
   );
-  const slotRef = useCallback((el: HTMLDivElement | null) => {
-    if (el) window.dispatchEvent(new Event("hero-slot-ready"));
-  }, []);
   const handleCloseReview = useCallback(() => setReviewOpen(false), []);
 
   const groupedHorarios = useMemo(
@@ -87,7 +85,6 @@ export default function AboutPage() {
       return true;
     });
   }, [store.comentarios.data]);
-  const activeStar = ratingHover || ratingSelect;
 
   return (
     <div className="min-h-screen bg-background transition-colors duration-300">
@@ -319,8 +316,17 @@ export default function AboutPage() {
 
           <div className="mx-auto mb-8 max-w-3xl space-y-4">
             {visibleReviews.length > 0 ? (
-              visibleReviews.map((review) => (
-                <article key={review.id} className={CARD}>
+              visibleReviews.map((review, index) => (
+                <motion.article
+                  key={review.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.32,
+                    delay: Math.min(index * 0.045, 0.2),
+                  }}
+                  className={CARD}
+                >
                   <div className="mb-2 flex items-start justify-between gap-4">
                     <div>
                       <p className="text-sm font-medium text-foreground">
@@ -354,7 +360,7 @@ export default function AboutPage() {
                       {`"${review.comment}"`}
                     </p>
                   )}
-                </article>
+                </motion.article>
               ))
             ) : (
               <p
@@ -382,35 +388,15 @@ export default function AboutPage() {
             >
               Califica tu experiencia en esta tienda
             </p>
-            <div
-              role="group"
-              aria-labelledby="rating-prompt"
-              className="flex justify-center gap-2 sm:gap-3"
-            >
-              {[1, 2, 3, 4, 5].map((starValue) => (
-                <button
-                  key={starValue}
-                  type="button"
-                  aria-label={`Calificar con ${starValue} ${
-                    starValue === 1 ? "estrella" : "estrellas"
-                  }`}
-                  aria-pressed={ratingSelect === starValue}
-                  onClick={() => handleStarClick(starValue)}
-                  onMouseEnter={() => setRatingHover(starValue)}
-                  onMouseLeave={() => setRatingHover(0)}
-                  className="flex size-11 items-center justify-center rounded-full border border-border bg-card transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <Star
-                    aria-hidden="true"
-                    className={`size-5 transition-colors ${
-                      starValue <= activeStar
-                        ? "fill-amber-400 text-amber-400"
-                        : "text-muted-foreground/50 hover:text-amber-400"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
+            <AnimatedStarPicker
+              value={ratingSelect}
+              onChange={handleStarClick}
+              ariaLabel="Califica tu experiencia en esta tienda"
+              className="gap-2 sm:gap-3"
+              buttonClassName="bg-card hover:bg-accent/60"
+              activeClassName="fill-amber-400 text-amber-400"
+              inactiveClassName="text-muted-foreground/50"
+            />
           </div>
         </div>
       </section>
@@ -486,6 +472,7 @@ export default function AboutPage() {
       </footer>
 
       <PreviewRatingGeneral
+        key={reviewOpen ? `review-${ratingSelect}` : "review-closed"}
         reviewOpen={reviewOpen}
         onClose={handleCloseReview}
         ratingSelect={ratingSelect}

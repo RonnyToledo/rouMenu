@@ -8,7 +8,7 @@ import React, {
   useMemo,
   createContext,
 } from "react";
-import { ShoppingBag, User, LogOut } from "lucide-react";
+import { ShoppingBag, User, LogOut, CalendarDays } from "lucide-react";
 import { DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import {
   ResponsiveDrawer,
@@ -33,6 +33,7 @@ import { BsFileEarmarkPostFill } from "react-icons/bs";
 import { MdTravelExplore } from "react-icons/md";
 import { useRouter, usePathname } from "next/navigation";
 import PreviewRatingGeneral from "./PreviewRatingGeneral";
+import { CompareDrawer } from "@/components/catalogo_UI/compare/CompareDock";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Category, Current } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
@@ -139,6 +140,7 @@ function DrawerComponent({
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const isMobile = useIsMobile();
 
   useEffect(() => {
@@ -193,8 +195,8 @@ function DrawerComponent({
         icon: <FaBalanceScale />,
         group: "Explorar",
         action: () => {
-          router.push(`/t/${store.slug}/comparar`);
           closeDrawer();
+          setCompareOpen(true);
         },
       },
       {
@@ -235,6 +237,15 @@ function DrawerComponent({
         group: "Información",
         action: () => {
           router.push(`/t/${store.slug}/blog`);
+          closeDrawer();
+        },
+      },
+      {
+        name: "Eventos",
+        icon: <CalendarDays />,
+        group: "Información",
+        action: () => {
+          router.push(`/t/${store.slug}/eventos`);
           closeDrawer();
         },
       },
@@ -437,6 +448,7 @@ function DrawerComponent({
         reviewOpen={reviewOpen}
         onClose={() => setReviewOpen(false)}
       />
+      <CompareDrawer open={compareOpen} onOpenChange={setCompareOpen} />
     </>
   );
 }

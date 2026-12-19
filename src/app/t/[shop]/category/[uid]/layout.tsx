@@ -13,7 +13,7 @@ export async function generateMetadata({
 
   try {
     const { data: store, error: storeError } = await supabase
-      .from("public_stores")
+      .from("stores")
       .select("UUID,name")
       .eq("sitioweb", shop)
       .eq("active", true)

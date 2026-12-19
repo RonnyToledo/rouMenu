@@ -110,11 +110,13 @@ export const getStoreLocations = unstable_cache(
     const [regionsRes, storesRes] = await Promise.all([
       anon.from("regions").select("region_code,name").eq("active", true),
       anon
-        .from("public_stores")
-        .select("region,municipio")
+        .from("stores")
+        .select("region_code,municipality")
         .eq("active", true)
-        .or(`plan_vence.is.null,plan_vence.gt.${new Date().toISOString()}`)
-        .not("municipio", "is", null),
+        .or(
+          `plan_expires_at.is.null,plan_expires_at.gt.${new Date().toISOString()}`,
+        )
+        .not("municipality", "is", null),
     ]);
 
     if (regionsRes.error) {
@@ -122,7 +124,7 @@ export const getStoreLocations = unstable_cache(
       return [];
     }
     if (storesRes.error) {
-      console.error("[productos] public_stores:", storesRes.error.message);
+      console.error("[productos] stores:", storesRes.error.message);
       return [];
     }
 
@@ -135,8 +137,9 @@ export const getStoreLocations = unstable_cache(
     const byMunicipio = new Map<string, StoreLocation>();
     const counts = new Map<string, number>();
     for (const row of storesRes.data ?? []) {
-      const region = row.region ?? "";
-      const municipio = row.municipio ?? "";
+      const region = (row as { region_code?: string | null }).region_code ?? "";
+      const municipio =
+        (row as { municipality?: string | null }).municipality ?? "";
       if (!region || !municipio) continue;
       const key = `${region}|${municipio}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);

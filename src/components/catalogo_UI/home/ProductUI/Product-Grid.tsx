@@ -22,8 +22,10 @@ import {
   repriceVariantForQuantity,
 } from "@/lib/cart/discountUtils";
 import StockAlertButton from "@/functions/StockAlertButton";
+import VariantImageCarousel from "./variantImageCarousel";
 import { Button } from "@/components/ui/button";
 import { ProductPrice } from "./ProductPrice";
+import CompareToggle from "@/components/catalogo_UI/compare/CompareToggle";
 
 /* ─── Token helpers ─────────────────────────────────────────── */
 
@@ -90,6 +92,15 @@ export default React.memo(function ProductGrid({
     [product.selected_variant],
   );
   const variantCount = product.variants_count ?? product.variants.length;
+  // Imágenes de la variante: principal + secundarias (máx. 3).
+  const variantImages = useMemo(() => {
+    const v = product.selected_variant;
+    if (!v) return [];
+    const list = [v.image, ...(v.secondary_images ?? [])].filter(
+      (x): x is string => typeof x === "string" && x.trim() !== "",
+    );
+    return Array.from(new Set(list));
+  }, [product.selected_variant]);
   const old_price = product.selected_variant?.old_price;
   const pct = discountPct(displayPrice, old_price);
   const isInStock = product.selected_variant?.stock || 0;
@@ -113,7 +124,7 @@ export default React.memo(function ProductGrid({
     return (
       <motion.div
         id={product.product_id}
-        className="col-span-2 row-span-2"
+        className="relative col-span-2 row-span-2"
         initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ delay: 0.1, duration: 0.45 }}
@@ -125,15 +136,23 @@ export default React.memo(function ProductGrid({
           isInStock={isInStock}
           currentCurrency={currentCurrency}
         />
+        <CompareToggle
+          productId={product.product_id}
+          title={product.title}
+          className="absolute right-3 top-3"
+        />
       </motion.div>
     );
   }
 
   /* ── Image aspect ── */
+  // Solo "masonry" respeta la proporción original, y dentro de un rango:
+  // entre 4:3 (75cqw) y 3:4 (133cqw). Lo que se salga se recorta.
+  const isMasonry = store.edit.catalog_layout === "masonry";
   const imgAspect = cn(
-    "object-cover w-full transition-transform duration-500 min-h-32 group-hover:scale-[1.04] aspect-square",
+    "block w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]",
+    isMasonry ? "h-auto min-h-[75cqw] max-h-[133cqw]" : "aspect-square h-auto",
     !isInStock || currencyDisabled ? "grayscale opacity-60" : "",
-    store.edit.catalogLayout === "classic" ? "aspect-square" : "aspect-auto",
   );
 
   /* ── Outer wrapper ── */
@@ -158,22 +177,33 @@ export default React.memo(function ProductGrid({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.15 + i * 0.05, duration: 0.4, ease: "easeOut" }}
     >
+      <CompareToggle
+        productId={product.product_id}
+        title={product.title}
+        className="absolute right-1.5 top-1.5 z-10 size-8"
+      />
+
       {/* ── Image block ── */}
       <Link
         href={productUrl}
         prefetch={false}
-        className={cn("relative block overflow-hidden rounded-lg shrink-0")}
+        className="@container relative block shrink-0 overflow-hidden rounded-lg bg-secondary"
       >
         <AppImage
           key={`${product.product_id}-${product.selected_variant?.image || ""}-${banner}`}
-          width={100}
-          height={100}
-          placeholder="blur"
-          blurDataURL={product.selected_variant?.image || banner}
+          width={400}
+          height={400}
+          sizes="(min-width: 1280px) 320px, (min-width: 640px) 33vw, 50vw"
           alt={product.title || `Producto ${i}`}
           className={imgAspect}
           src={[product.selected_variant?.image || "", banner]}
         />
+        {variantImages.length > 1 && (
+          <VariantImageCarousel
+            images={variantImages}
+            alt={product.title || `Producto ${i}`}
+          />
+        )}
 
         {/* Degradado inferior permanente: sostiene la legibilidad del
             badge de categoría siempre, no solo al hover */}
@@ -209,7 +239,7 @@ export default React.memo(function ProductGrid({
 
         {/* Rating badge */}
         {product.coment?.promedio ? (
-          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[10px] text-white backdrop-blur-lg">
+          <span className="absolute top-2 right-11 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-[10px] text-white backdrop-blur-lg">
             <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
             {product.coment.promedio}
           </span>
@@ -378,6 +408,16 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
   isInStock,
   currentCurrency,
 }: FeaturedCardProps) {
+  // Imágenes de la variante: principal + secundarias (máx. 3).
+  const variantImages = useMemo(() => {
+    const v = product.selected_variant;
+    if (!v) return [];
+    const list = [v.image, ...(v.secondary_images ?? [])].filter(
+      (x): x is string => typeof x === "string" && x.trim() !== "",
+    );
+    return Array.from(new Set(list));
+  }, [product.selected_variant]);
+
   return (
     <Link
       href={productUrl}
@@ -388,10 +428,9 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
     >
       <AppImage
         key={`${product.product_id}-${product.selected_variant?.image || ""}-${banner}`}
-        width={100}
-        height={100}
-        placeholder="blur"
-        blurDataURL={product.selected_variant?.image || banner}
+        width={800}
+        height={514}
+        sizes="(min-width: 1280px) 640px, (min-width: 640px) 66vw, 100vw"
         alt={product.title || "Producto destacado"}
         className={cn(
           "absolute inset-0 w-full h-full object-cover min-h-32 transition-transform duration-700 group-hover:scale-105",
@@ -399,6 +438,12 @@ const FeaturedProductCard = React.memo(function FeaturedProductCard({
         )}
         src={[product.selected_variant?.image || "", banner]}
       />
+      {variantImages.length > 1 && (
+        <VariantImageCarousel
+          images={variantImages}
+          alt={product.title || "Producto destacado"}
+        />
+      )}
 
       {/* Gradient */}
       <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent" />
@@ -541,7 +586,9 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
               type="button"
               onClick={handleDecrement}
               className="flex size-9 items-center justify-center rounded-full hover:bg-white/15"
-              aria-label={productCant === 1 ? "Eliminar del carrito" : "Reducir cantidad"}
+              aria-label={
+                productCant === 1 ? "Eliminar del carrito" : "Reducir cantidad"
+              }
             >
               {productCant === 1 ? (
                 <FaRegTrashCan className="size-4" />

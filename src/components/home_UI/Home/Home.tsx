@@ -28,8 +28,7 @@ import {
   XCircle,
   Clock,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "cn";
+import { Button } from "@/components/ui/button";
 import { CubaMap } from "@/components/home_UI/Home/CubaMap";
 import type { MapPoint } from "@/types/HomeContentInterface";
 import { logoApp, BannerApp } from "@/lib/core/image";
@@ -37,18 +36,17 @@ import AppImage from "@/components/ui/AppImage";
 import { formatPrice } from "@/services/format-fuse";
 import type { HomeProductHighlights } from "@/services/home-products";
 import type { ProductOffer } from "@/types/fuse-product";
+import type { PlanFeatureCatalogItem } from "@/lib/subscriptions/public-plan-catalog";
+import PlatformReviewsSection, {
+  type PlatformReview,
+} from "@/components/home_UI/Home/PlatformReviewsSection";
+import { PlanCards } from "@/components/home_UI/Home/PlansShowcase";
 import { GiCoffeeCup, GiLipstick } from "react-icons/gi";
 import { FaMoneyBillTransfer } from "react-icons/fa6";
 import { FaWhatsapp, FaFacebookF, FaInstagram } from "react-icons/fa";
 import { IoHomeSharp } from "react-icons/io5";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
-import {
-  formatCupAmount,
-  formatUsdAmount,
-  getPlanFeatureDescription,
-  isPlanFeatureEnabled,
-} from "./helpers-functions";
-import { planFeatures } from "./plan-features";
+// Se mantiene el re-export por si otros archivos importan planFeatures desde Home.
 export { planFeatures } from "./plan-features";
 
 const subscribeToLocation = () => () => {};
@@ -59,7 +57,7 @@ const getServerLocationOrigin = () => "";
 // Tipos de las props que llegan desde page.tsx (ya resueltas
 // con datos reales de Supabase — nada fijo/hardcodeado aquí).
 // ─────────────────────────────────────────────────────────────
-// Datos provenientes de la vista `public_stores` (Supabase).
+// Datos provenientes de la vista `stores` (Supabase).
 // Base real (stores): id_uuid, slug, name, category_type, municipality,
 // poster_url, banner_url, verified, active, plan_expires_at.
 // La vista expone alias usados aquí: slug->sitioweb, poster_url->urlPoster,
@@ -97,6 +95,8 @@ export type HomePlan = {
     >
   >;
   features: Record<string, boolean>;
+  /** Nivel de cada función que lo tenga (RouAI: standard, high, superior). */
+  levels?: Record<string, string | null>;
   marketing?: boolean;
   stocks?: boolean;
   domicilio?: boolean;
@@ -105,7 +105,6 @@ export type HomePlan = {
 
   analitycs?: boolean;
   theme?: boolean;
-  precio_anual?: number | null;
   precio_mensual_cup?: number | null;
   precio_anual_cup?: number | null;
   usd_to_cup_rate?: number | null;
@@ -124,6 +123,8 @@ export type HomePlan = {
 interface HomeProps {
   catalogs: HomeCatalogPreview[];
   plans: HomePlan[];
+  /** Catálogo de funciones (tabla plan_feature_catalog) para las tarjetas de planes. */
+  featureCatalog?: PlanFeatureCatalogItem[];
   totalCatalogs: number;
   mapPoints: MapPoint[];
   totalTypes: string[];
@@ -139,7 +140,11 @@ interface HomeProps {
    * (<HomeProducts highlights={...} />). Se pinta entre los catálogos
    * y la sección de compartir.
    */
-  productsSlot?: React.ReactNode;
+  MoreProducts?: React.ReactNode;
+  WhereToFind?: React.ReactNode;
+  PopularProducts?: React.ReactNode;
+  platformReviews?: PlatformReview[];
+  platformReviewsError?: boolean;
 }
 
 const features = [
@@ -453,12 +458,17 @@ function AdminMock({ store }: { store?: HomeCatalogPreview | null }) {
 export default function Home({
   catalogs,
   plans,
+  featureCatalog = [],
   totalCatalogs,
   mapPoints,
   totalTypes,
   usdToCupRate,
   highlights,
-  productsSlot,
+  MoreProducts,
+  WhereToFind,
+  PopularProducts,
+  platformReviews = [],
+  platformReviewsError = false,
 }: HomeProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const url = useSyncExternalStore(
@@ -466,10 +476,6 @@ export default function Home({
     getLocationOrigin,
     getServerLocationOrigin,
   );
-  const freePlan = plans.find((plan) => plan.id === "trial");
-  const displayPlans = plans
-    .filter((plan) => plan.id !== "trial")
-    .sort((a, b) => Number(b.id === "pro") - Number(a.id === "pro"));
   const activeRegions = mapPoints.filter(
     (point) => (point.datos?.length ?? 0) > 0,
   ).length;
@@ -666,7 +672,8 @@ export default function Home({
         </div>
       </section>
       {/* PRODUCTOS DESTACADOS — una sola sección, renderizada en el servidor */}
-      {productsSlot}
+      {!!MoreProducts && MoreProducts}
+
       {/* ADMIN */}
       <section className="border-t border-slate-100 bg-slate-50 px-4 py-16">
         <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[0.85fr_1.15fr]">
@@ -703,6 +710,12 @@ export default function Home({
           </div>
         </div>
       </section>
+      <PlatformReviewsSection
+        reviews={platformReviews}
+        hasError={platformReviewsError}
+      />
+      {!!WhereToFind && WhereToFind}
+
       {/* EMPTY STATE - first run / sin catálogos */}
       {totalCatalogs === 0 && (
         <section className="px-4 py-12 text-center">
@@ -760,6 +773,7 @@ export default function Home({
           </div>
         </div>
       </section>
+      {!!PopularProducts && PopularProducts}
       {/* CATÁLOGOS REALES */}
       {catalogs.length > 0 && (
         <section id="catalogos" className="scroll-mt-24 bg-slate-50 px-4 py-16">
@@ -784,7 +798,7 @@ export default function Home({
             </div>
             <ul
               role="list"
-              className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              className="mt-8 grid gap-4 grid-cols-2 lg:grid-cols-3"
             >
               {catalogs.map((c, i) => (
                 <li
@@ -989,7 +1003,7 @@ export default function Home({
               <ArrowUpRight aria-hidden="true" className="size-4" />
             </Link>
           </div>
-          <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="mt-10 grid grid-cols-3 gap-4 sm:grid-cols-6 lg:grid-cols-8">
             {totalTypes.map((tipo: string) => (
               <Link
                 key={tipo}
@@ -1020,7 +1034,7 @@ export default function Home({
       </section>
       {/* PRECIOS — catálogo comercial normalizado */}
       <section id="planes" className="scroll-mt-24 px-4 py-16">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-7xl">
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-[10px] font-bold tracking-widest text-slate-500">
               PLANES PARA CADA ETAPA
@@ -1039,226 +1053,23 @@ export default function Home({
             </p>
           </div>
 
-          <div className="mt-10 grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {displayPlans.map((plan) => {
-              const isPro = plan.id === "pro";
-
-              return (
-                <div
-                  key={plan.id}
-                  className={[
-                    "relative flex h-full flex-col rounded-2xl border p-5 sm:p-6",
-                    isPro
-                      ? "border-2 border-slate-900 bg-slate-900 text-white shadow-xl ring-2 ring-slate-900/10 ring-offset-4 md:-translate-y-1"
-                      : "border-slate-200 bg-white",
-                  ].join(" ")}
-                >
-                  {/* NOMBRE */}
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={[
-                        "text-[10px] font-bold tracking-widest",
-                        isPro ? "text-slate-400" : "text-slate-500",
-                      ].join(" ")}
-                    >
-                      {plan.nombre.toUpperCase()}
-                    </span>
-
-                    {isPro && (
-                      <span className="rounded-full bg-white/10 px-2 py-1 text-xs font-semibold">
-                        RECOMENDADO
-                      </span>
-                    )}
-                  </div>
-
-                  {/* PRECIO */}
-                  <div
-                    className={[
-                      "my-4 border-y py-4",
-                      isPro ? "border-slate-700" : "border-slate-200",
-                    ].join(" ")}
-                  >
-                    {plan.id === "trial" ? (
-                      <>
-                        <span className="font-serif text-3xl">Gratis</span>
-                        <p className="mt-1 text-xs text-slate-600">
-                          Prueba durante 7 días
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <p
-                            className={[
-                              "text-xs font-semibold",
-                              isPro ? "text-slate-300" : "text-slate-500",
-                            ].join(" ")}
-                          >
-                            Mensual
-                          </p>
-                          <p className="mt-1 flex items-baseline gap-1.5">
-                            <span className="font-serif text-3xl font-semibold tracking-tight">
-                              {formatUsdAmount(plan.precio_mensual)}
-                            </span>
-                            <span className="text-xs opacity-70">
-                              USD / mes
-                            </span>
-                          </p>
-                          {usdToCupRate && (
-                            <p className="mt-1 text-xs opacity-70">
-                              ≈{" "}
-                              {formatCupAmount(
-                                plan.precio_mensual * usdToCupRate,
-                              )}
-                            </p>
-                          )}
-                        </div>
-                        <Link
-                          href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=yearly`}
-                          aria-label={`Elegir ${plan.nombre} anual por ${formatUsdAmount(plan.precio_anual)} USD, pago único`}
-                          className={[
-                            "mt-4 block rounded-lg px-2 py-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-                            isPro
-                              ? "hover:bg-white/5 focus-visible:outline-white"
-                              : "hover:bg-slate-50 focus-visible:outline-slate-900",
-                          ].join(" ")}
-                        >
-                          <p className="text-sm font-semibold">
-                            Anual: {formatUsdAmount(plan.precio_anual)}
-                            <span className="ml-1 text-xs font-normal opacity-70">
-                              USD / año · pago único
-                            </span>
-                          </p>
-                          {plan.descuento_anual > 0 && (
-                            <p
-                              className={[
-                                "mt-1 flex items-center gap-1 text-xs font-medium",
-                                isPro ? "text-emerald-300" : "text-emerald-700",
-                              ].join(" ")}
-                            >
-                              Ahorra {Math.round(plan.descuento_anual)} % frente
-                              al pago mensual
-                              <ArrowUpRight size={13} aria-hidden="true" />
-                            </p>
-                          )}
-                          {usdToCupRate && (
-                            <p className="mt-1 text-xs opacity-70">
-                              ≈{" "}
-                              {formatCupAmount(
-                                plan.precio_anual * usdToCupRate,
-                              )}
-                            </p>
-                          )}
-                        </Link>
-                      </>
-                    )}
-                  </div>
-
-                  {/* DESCRIPCIÓN */}
-                  <p
-                    className={[
-                      "min-h-12 text-sm leading-relaxed",
-                      isPro ? "text-slate-300" : "text-slate-500",
-                    ].join(" ")}
-                  >
-                    {plan.descripcion}
-                  </p>
-
-                  {/* CARACTERÍSTICAS */}
-                  <div className="mt-5 flex-1 space-y-3">
-                    {planFeatures.map((feature) => {
-                      const enabled = isPlanFeatureEnabled(plan, feature.key);
-                      const Icon = feature.icon;
-
-                      return (
-                        <div
-                          key={feature.key}
-                          className="flex items-start gap-2.5"
-                        >
-                          <div
-                            className={[
-                              "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full",
-                              enabled
-                                ? isPro
-                                  ? "bg-white/10 text-white"
-                                  : "bg-slate-100 text-slate-700"
-                                : isPro
-                                  ? "bg-white/10 text-slate-300"
-                                  : "bg-slate-100 text-slate-600",
-                            ].join(" ")}
-                          >
-                            {enabled ? <Check size={11} /> : <Icon size={10} />}
-                          </div>
-
-                          <div>
-                            <p
-                              className={[
-                                "text-sm font-semibold",
-                                enabled
-                                  ? isPro
-                                    ? "text-white"
-                                    : "text-slate-800"
-                                  : isPro
-                                    ? "text-slate-300"
-                                    : "text-slate-600",
-                              ].join(" ")}
-                            >
-                              {feature.type === "limit"
-                                ? feature.getDescription?.(plan)
-                                : feature.label}
-                            </p>
-
-                            {feature.type !== "limit" &&
-                              (enabled ||
-                                feature.key === "rouai_sales" ||
-                                feature.key === "rouai_guide") && (
-                                <p
-                                  className={[
-                                    "mt-0.5 text-xs leading-relaxed",
-                                    isPro ? "text-slate-300" : "text-slate-600",
-                                  ].join(" ")}
-                                >
-                                  {getPlanFeatureDescription(
-                                    plan,
-                                    feature.key,
-                                  ) ?? feature.description}
-                                </p>
-                              )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* CTA */}
-                  <Link
-                    href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(plan.id)}&billing_period=monthly`}
-                    className={cn(
-                      buttonVariants({ variant: isPro ? "secondary" : "outline" }),
-                      "mt-8 min-h-11 w-full rounded-full px-3",
-                    )}
-                  >
-                    Crear mi RouMenu
-                    <ArrowRight size={14} />
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-          {freePlan && (
-            <div className="mt-4 flex justify-end">
+          <div className="mt-10">
+            <PlanCards
+              plans={plans}
+              featureCatalog={featureCatalog}
+              usdToCupRate={usdToCupRate}
+              ctaLabel="Crear mi RouMenu"
+            />
+            <p className="mt-6 text-center">
               <Link
-                href={`${process.env.NEXT_PUBLIC_ADMIN_DEPLOYMENT}/createAccount?plan=${encodeURIComponent(freePlan.id)}&billing_period=trial`}
-                className={cn(
-                  buttonVariants({ variant: "ghost" }),
-                  "min-h-11 rounded-full px-4 text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-                )}
+                href="/planes#comparar"
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-slate-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
               >
-                Probar gratis
-                <ArrowRight size={14} className="ml-1" />
+                Comparar todas las funciones
+                <ArrowUpRight aria-hidden="true" className="size-4" />
               </Link>
-            </div>
-          )}
+            </p>
+          </div>
         </div>
       </section>
       {/* FAQ */}

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Copy } from "lucide-react";
-import { sileo } from "sileo";
+import { toast } from "sonner";
 
 export default function SectionCopyButton({
   title,
@@ -16,16 +16,13 @@ export default function SectionCopyButton({
   const handleClick = () => {
     setBusy(true);
     const text = [title, content].filter(Boolean).join("\n\n");
-    sileo.promise(navigator.clipboard.writeText(text), {
-      loading: { title: "Copiando..." },
-      success: () => ({
-        title: "Información copiada",
+    toast.promise(navigator.clipboard.writeText(text), {
+      loading: "Copiando...",
+      success: {
+        message: "Información copiada",
         description: "La información ha sido copiada al portapapeles.",
-      }),
-      error: () => ({
-        title: "Error",
-        description: "Error copiando información",
-      }),
+      },
+      error: { message: "Error", description: "Error copiando información" },
     });
     setBusy(false);
   };

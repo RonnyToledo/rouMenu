@@ -61,7 +61,8 @@ export async function authenticateStoreOwner(
     return { ok: false, response: privateError("Store not found", 404) };
   }
 
-  if (store.Editor !== user.id) {
+  const editorId = store.Editor || (store as unknown as { editor_id?: string }).editor_id;
+  if (editorId !== user.id) {
     return { ok: false, response: privateError("Forbidden", 403) };
   }
 
