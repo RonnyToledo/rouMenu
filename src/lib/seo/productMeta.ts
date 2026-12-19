@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { logoApp } from "@/lib/core/image";
 import { SITE_URL } from "./siteMeta";
 import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
+
+const supabase = createPublicSupabaseClient();
 
 type BuildOpts = {
   siteName?: string;
