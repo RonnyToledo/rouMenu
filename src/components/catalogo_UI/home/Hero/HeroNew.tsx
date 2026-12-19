@@ -194,7 +194,7 @@ function EventSlide({ event }: { event: StoreEvent }) {
               {event.title}
             </h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-white/85">
-              <span>{formatEventDate(event.starts_at)}</span>
+              <span>{formatEventDate(event.starts_at, store.timezone_name || "America/Havana")}</span>
               {event.location && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="size-3" />
