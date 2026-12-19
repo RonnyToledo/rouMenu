@@ -47,6 +47,7 @@ export default function BlogCarousel() {
                     <Calendar className="h-3.5 w-3.5" />
                     <span>
                       {fecha.toLocaleDateString("es-ES", {
+                        timeZone: store.timezone_name || "America/Havana",
                         day: "numeric",
                         month: "short",
                         year: "numeric",
