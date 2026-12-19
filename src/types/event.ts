@@ -7,6 +7,7 @@ export type EventStore = {
   tipo?: string | null;
   urlPoster?: string | null;
   verified?: boolean | null;
+  timezone_name?: string | null;
 };
 
 export type StoreEvent = {
