@@ -11,6 +11,7 @@ export type EventStore = {
   slug: string;
   poster_url: string | null;
   verified: boolean | null;
+  timezone_name: string;
 };
 
 export async function getEventStoreBySlug(
@@ -18,7 +19,7 @@ export async function getEventStoreBySlug(
 ): Promise<EventStore | null> {
   const { data, error } = await supabase
     .from("stores")
-    .select("id_uuid,name,slug,poster_url,verified")
+    .select("id_uuid,name,slug,poster_url,verified,timezone_name")
     .eq("slug", shop)
     .maybeSingle();
 
@@ -93,6 +94,7 @@ export const getEventBySlug = cache(
             sitioweb: store.slug ?? "",
             urlPoster: store.poster_url ?? null,
             verified: store.verified ?? false,
+            timezone_name: store.timezone_name ?? "America/Havana",
           }
         : null,
     } as StoreEvent;
