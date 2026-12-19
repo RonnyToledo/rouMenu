@@ -1,8 +1,8 @@
 // src/lib/supabase.ts
-import { SupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseJsClient, SupabaseClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
 import { monitoringFetch } from "@/lib/monitoring/capture";
-import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
+
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -39,7 +39,16 @@ function createBrowserClientInstance(): SupabaseClient {
  * createServerSupabaseClient() para leer cookies de la petición.
  */
 function createClient(): SupabaseClient {
-  if (!isBrowser) return createPublicSupabaseClient();
+  if (!isBrowser) {
+    return createSupabaseJsClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { fetch: monitoringFetch() },
+      auth: {
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        persistSession: false,
+      },
+    });
+  }
 
   if (!globalThis.__supabase_singleton__) {
     globalThis.__supabase_singleton__ = createBrowserClientInstance();
