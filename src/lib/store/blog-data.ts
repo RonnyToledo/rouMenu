@@ -5,11 +5,12 @@ import { cache } from "react";
 
 const supabase = createClient();
 
-const fmt = (d: string) =>
+const fmt = (d: string, timeZone = "America/Havana") =>
   new Date(d).toLocaleDateString("es-ES", {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone,
   });
 
 const strip = (h: string) => h.replace(/<[^>]*>/g, " ");
@@ -143,7 +144,7 @@ export async function getPostsPage(
   const { data: stores, error: storesError } = postStoreIds.length
     ? await supabase
         .from("stores")
-        .select("id_uuid,name,verified")
+        .select("id_uuid,name,verified,timezone_name")
         .in("id_uuid", postStoreIds)
     : { data: [], error: null };
 
@@ -160,6 +161,7 @@ export async function getPostsPage(
       {
         name: store.name ?? "",
         verified: store.verified ?? false,
+        timezone_name: store.timezone_name ?? "America/Havana",
       },
     ]),
   );
@@ -177,7 +179,7 @@ export async function getPostsPage(
       title: p.title,
       image: p.image ?? null,
       abstract: p.abstract ?? null,
-      date: p.created_at ? fmt(p.created_at) : "",
+      date: p.created_at ? fmt(p.created_at, store?.timezone_name) : "",
       store: store?.name ?? "",
       storeVerified: store?.verified ?? false,
       minutes: Math.max(
@@ -239,7 +241,7 @@ export const getPostBySlug = cache(
     const { data: store, error: storeError } = await supabase
       .from("stores")
       .select(
-        "UUID:id_uuid,name,sitioweb:slug,tipo:category_type,urlPoster:poster_url,verified",
+        "UUID:id_uuid,name,sitioweb:slug,tipo:category_type,urlPoster:poster_url,verified,timezone_name",
       )
       .eq("id_uuid", data.ui_store)
       .maybeSingle();
@@ -268,6 +270,7 @@ export const getPostBySlug = cache(
             tipo: store.tipo ?? "",
             urlPoster: store.urlPoster ?? null,
             verified: store.verified ?? false,
+            timezone_name: store.timezone_name ?? "America/Havana",
           }
         : {
             name: "",
