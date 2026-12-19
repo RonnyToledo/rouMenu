@@ -4,20 +4,9 @@
  * @typedef {{ timeZone: string, source: "store"|"fallback"|"invalid-fallback", valid: boolean }} ResolvedTimeZone
  */
 
-import {
-  dayEnd,
-  dayStart,
-  format as tempoFormat,
-  tzDate,
-  weekEnd,
-  weekStart,
-} from "@formkit/tempo";
+import { format as tempoFormat, tzDate } from "@formkit/tempo";
 
 export const DEFAULT_STORE_TIME_ZONE = "America/Havana";
-
-const VALIDATE_TZ_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-});
 
 export function isValidTimeZone(timeZone) {
   if (typeof timeZone !== "string" || !timeZone.trim()) return false;
