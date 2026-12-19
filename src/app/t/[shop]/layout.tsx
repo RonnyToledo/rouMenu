@@ -11,11 +11,11 @@ import { LoadingScreen } from "@/components/catalogo_UI/General/LoadingScreen";
 import { CatalogMain } from "@/components/catalogo_UI/General/CatalogMain";
 import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import {
-
-const supabase = createPublicSupabaseClient();
   getPublicProfile,
   loadPublicProfiles,
 } from "@/lib/content/publicProfiles";
+
+const supabase = createPublicSupabaseClient();
 
 export async function generateMetadata({
   params,
