@@ -1,8 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { logoApp } from "@/lib/core/image";
 import { createPageMetadata } from "@/lib/seo/siteMeta";
+
+const supabase = createPublicSupabaseClient();
 
 export async function generateMetadata({
   params,
