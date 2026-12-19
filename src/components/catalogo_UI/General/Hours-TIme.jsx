@@ -21,23 +21,20 @@ function useScheduleStatus(
   serverNow,
 ) {
   const serverNowMs = Date.parse(serverNow ?? "");
-  const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [now, setNow] = useState(
     () => new Date(Number.isFinite(serverNowMs) ? serverNowMs : 0),
   );
 
   useEffect(() => {
-    setServerOffsetMs(
-      Number.isFinite(serverNowMs) ? serverNowMs - Date.now() : 0,
+    const serverOffsetMs = Number.isFinite(serverNowMs)
+      ? serverNowMs - Date.now()
+      : 0;
+    const interval = setInterval(
+      () => setNow(new Date(Date.now() + serverOffsetMs)),
+      30_000,
     );
-  }, [serverNowMs]);
-
-  useEffect(() => {
-    const updateNow = () => setNow(new Date(Date.now() + serverOffsetMs));
-    updateNow();
-    const interval = setInterval(updateNow, 30_000);
     return () => clearInterval(interval);
-  }, [serverOffsetMs]);
+  }, [serverNowMs]);
 
   const abierto = useMemo(
     () => isOpenNow(horario, now, timeZone),
