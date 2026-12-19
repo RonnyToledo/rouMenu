@@ -1,70 +1,91 @@
 import type { EventTemporalState, StoreEvent } from "@/types/event";
 
-const DATE_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
+const DEFAULT_TIME_ZONE = "America/Havana";
 
-const LONG_DATE_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-const TIME_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
+function formatters(timeZone: string) {
+  const zone = timeZone || DEFAULT_TIME_ZONE;
+  return {
+    date: new Intl.DateTimeFormat("es-ES", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: zone,
+    }),
+    longDate: new Intl.DateTimeFormat("es-ES", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: zone,
+    }),
+    time: new Intl.DateTimeFormat("es-ES", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: zone,
+    }),
+    dateKey: new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: zone,
+    }),
+  };
+}
 
 export function formatEventDateRange(
   event: Pick<StoreEvent, "starts_at" | "ends_at" | "status">,
+  timeZone = DEFAULT_TIME_ZONE,
 ): string {
   const start = new Date(event.starts_at);
   if (Number.isNaN(start.getTime())) return "Fecha por confirmar";
 
-  const startLabel = `${DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)}`;
+  const f = formatters(timeZone);
+  const startLabel = `${f.date.format(start)} · ${f.time.format(start)}`;
   if (!event.ends_at) return startLabel;
 
   const end = new Date(event.ends_at);
   if (Number.isNaN(end.getTime())) return startLabel;
 
-  const sameDay = start.toDateString() === end.toDateString();
+  const sameDay = f.dateKey.format(start) === f.dateKey.format(end);
   return sameDay
-    ? `${startLabel} – ${TIME_FORMAT.format(end)}`
-    : `${startLabel} – ${DATE_FORMAT.format(end)} · ${TIME_FORMAT.format(end)}`;
+    ? `${startLabel} – ${f.time.format(end)}`
+    : `${startLabel} – ${f.date.format(end)} · ${f.time.format(end)}`;
 }
 
 export function formatEventLongDate(
   event: Pick<StoreEvent, "starts_at" | "ends_at">,
+  timeZone = DEFAULT_TIME_ZONE,
 ): string {
   const start = new Date(event.starts_at);
   if (Number.isNaN(start.getTime())) return "Fecha por confirmar";
 
+  const f = formatters(timeZone);
   if (!event.ends_at) {
-    return `${LONG_DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)}`;
+    return `${f.longDate.format(start)} · ${f.time.format(start)}`;
   }
 
   const end = new Date(event.ends_at);
   if (Number.isNaN(end.getTime())) {
-    return `${LONG_DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)}`;
+    return `${f.longDate.format(start)} · ${f.time.format(start)}`;
   }
 
-  const sameDay = start.toDateString() === end.toDateString();
+  const sameDay = f.dateKey.format(start) === f.dateKey.format(end);
   return sameDay
-    ? `${LONG_DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)} – ${TIME_FORMAT.format(end)}`
-    : `${LONG_DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)} – ${LONG_DATE_FORMAT.format(end)} · ${TIME_FORMAT.format(end)}`;
+    ? `${f.longDate.format(start)} · ${f.time.format(start)} – ${f.time.format(end)}`
+    : `${f.longDate.format(start)} · ${f.time.format(start)} – ${f.longDate.format(end)} · ${f.time.format(end)}`;
 }
 
-export function formatEventDay(event: Pick<StoreEvent, "starts_at">) {
+export function formatEventDay(
+  event: Pick<StoreEvent, "starts_at">,
+  timeZone = DEFAULT_TIME_ZONE,
+) {
   const start = new Date(event.starts_at);
   if (Number.isNaN(start.getTime())) {
     return { day: "--", month: "---" };
   }
   return {
-    day: new Intl.DateTimeFormat("es-ES", { day: "2-digit" }).format(start),
-    month: new Intl.DateTimeFormat("es-ES", { month: "short" })
+    day: new Intl.DateTimeFormat("es-ES", { day: "2-digit", timeZone }).format(start),
+    month: new Intl.DateTimeFormat("es-ES", { month: "short", timeZone })
       .format(start)
       .replace(".", ""),
   };
