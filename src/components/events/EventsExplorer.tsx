@@ -41,11 +41,13 @@ export function EventsExplorer({
   storeName,
   basePath,
   now,
+  storeTimeZone,
 }: {
   events: StoreEvent[];
   storeName: string;
   basePath: string;
   now: number;
+  storeTimeZone?: string | null;
 }) {
   const [filter, setFilter] = useState<FilterId>("upcoming");
 
@@ -121,7 +123,7 @@ export function EventsExplorer({
           {visible.map((event) => {
             const state = getEventTemporalState(event, now);
             const meta = eventStateMeta(state);
-            const day = formatEventDay(event);
+            const day = formatEventDay(event, storeTimeZone);
             const excerpt = stripHtml(event.description);
 
             return (
