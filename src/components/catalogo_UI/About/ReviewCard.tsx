@@ -128,8 +128,8 @@ function AuthorRow({ user, user_id, created_at }: Author) {
     displayImage ||
     `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName || "Usuario")}`;
   const date = useMemo(
-    () => formatDate(created_at, store.timezone_name || "America/Havana"),
-    [created_at, store.timezone_name],
+    () => formatDate(created_at, timeZone),
+    [created_at, timeZone],
   );
 
   return (
@@ -225,6 +225,7 @@ type ReplyItemProps = Review & {
   rootCommentId: string;
   table: RepliesTable;
   onRefresh?: () => void;
+  timeZone?: string;
 };
 
 /** Renderiza también respuestas a otras respuestas (parent_reply_id). */
@@ -592,6 +593,7 @@ function ReviewThread({
   reviewTable,
   setReviews,
   onRefresh,
+  timeZone = "America/Havana",
 }: ReviewCardProps) {
   const { user: userProfile, requireAuth } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
