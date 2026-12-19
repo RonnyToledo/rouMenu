@@ -34,6 +34,14 @@ function useScheduleStatus(horario, timeZone = "America/Havana") {
 
 export function StoreState({ schedule, timeZone = "America/Havana" }) {
   const { abierto } = useScheduleStatus(schedule, timeZone);
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+
+  if (!mounted) return null;
+
   return (
     <div className="flex items-center gap-1.5">
       <span
