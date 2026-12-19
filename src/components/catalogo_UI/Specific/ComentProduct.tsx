@@ -44,6 +44,7 @@ export default function CommentsPage({ id }: { id: string }) {
           table="replies_coment"
           reviewTable="product_comments"
           onRefresh={feed.retry}
+          timeZone={store.timezone_name || "America/Havana"}
         />
       )}
     />
