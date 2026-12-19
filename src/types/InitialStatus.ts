@@ -350,6 +350,8 @@ export interface AppState {
   banner_url: string | null;
   /** Zona IANA de la tienda; nunca depende de la zona del dispositivo. */
   timezone_name?: string | null;
+  /** Instante UTC de referencia emitido por el servidor al cargar la tienda. */
+  server_now?: string | null;
 
   /* Ubicación */
   region: RegionInterface;
