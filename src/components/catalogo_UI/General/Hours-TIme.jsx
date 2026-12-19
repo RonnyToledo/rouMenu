@@ -23,7 +23,7 @@ function useScheduleStatus(
   const serverNowMs = Date.parse(serverNow ?? "");
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [now, setNow] = useState(
-    () => new Date(Number.isFinite(serverNowMs) ? serverNowMs : Date.now()),
+    () => new Date(Number.isFinite(serverNowMs) ? serverNowMs : 0),
   );
 
   useEffect(() => {
