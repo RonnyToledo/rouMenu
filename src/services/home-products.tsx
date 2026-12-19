@@ -1,8 +1,10 @@
 import { unstable_cache } from "next/cache";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { getProductGroups, getProductOffers } from "@/services/querys";
 import { slugToQuery, slugify } from "@/services/format-fuse";
 import type { ProductOffer } from "@/types/fuse-product";
+
+const supabase = createPublicSupabaseClient();
 
 export type HomeProductHighlights = {
   /** Los más reconocidos: opiniones + visitas + presencia en negocios. */
