@@ -1,13 +1,83 @@
-/**
- * @typedef {Date|string|number|null|undefined} InstantInput
- * @typedef {{ timeZone: string, source: "store"|"fallback"|"invalid-fallback", valid: boolean }} ResolvedTimeZone
- */
-
 import { format as tempoFormat, tzDate } from "@formkit/tempo";
+
+export type InstantInput = Date | string | number | null | undefined;
+export type ResolvedTimeZone = {
+  timeZone: string;
+  source: "store" | "fallback" | "invalid-fallback";
+  valid: boolean;
+};
+type FormatStoreOptions = {
+  locale?: string;
+  format?: string | { date?: string; time?: string };
+  fallback?: string;
+};
+type StoreDateParts = {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  weekday: number;
+  dateKey: string;
+  timeKey: string;
+  timeZone: string;
+};
+type StoreDayRange = {
+  startUtc: string;
+  endUtc: string;
+  start: Date;
+  end: Date;
+  dateKey: string;
+  timeZone: string;
+};
+type StoreWeekRange = {
+  startUtc: string;
+  endUtc: string;
+  start: Date;
+  end: Date;
+  startDateKey: string;
+  endDateKey: string;
+  timeZone: string;
+};
+type ScheduleTurn = {
+  open?: boolean;
+  es_24h?: boolean;
+  apertura?: string;
+  cierre?: string;
+  cruza_medianoche?: boolean;
+};
+type ScheduleEntryLike = {
+  dia?: number | string;
+  nombre?: string;
+  turnos?: ScheduleTurn[];
+};
+type ScheduleInterval = {
+  start: Date;
+  end: Date;
+  es_24h: boolean;
+  turn: ScheduleTurn;
+};
+type ScheduleState = {
+  isOpen: boolean;
+  is24h: boolean;
+  nowUtc: string;
+  timeZone: string;
+  reason?: string;
+  storeDateKey?: string;
+  closesAtUtc?: string | null;
+  minutesToClose?: number | null;
+  currentTurn?: ScheduleTurn | null;
+  opensAtUtc?: string | null;
+  minutesToOpen?: number | null;
+};
+type ValidateDateTimeResult =
+  | { ok: true; value: Date | string }
+  | { ok: false; error: string };
 
 export const DEFAULT_STORE_TIME_ZONE = "America/Havana";
 
-export function isValidTimeZone(timeZone) {
+export function isValidTimeZone(timeZone: unknown): boolean {
   if (typeof timeZone !== "string" || !timeZone.trim()) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
@@ -17,22 +87,23 @@ export function isValidTimeZone(timeZone) {
   }
 }
 
-export function resolveStoreTimeZone(timeZone, fallback = DEFAULT_STORE_TIME_ZONE) {
+export function resolveStoreTimeZone(timeZone: unknown, fallback: string = DEFAULT_STORE_TIME_ZONE): ResolvedTimeZone {
   if (isValidTimeZone(timeZone)) {
     return { timeZone: String(timeZone).trim(), source: "store", valid: true };
   }
+  const validFallback = isValidTimeZone(fallback);
   return {
-    timeZone: isValidTimeZone(fallback) ? fallback : "UTC",
-    source: "fallback",
+    timeZone: validFallback ? fallback : "UTC",
+    source: validFallback ? "fallback" : "invalid-fallback",
     valid: false,
   };
 }
 
-export function nowUTC() {
+export function nowUTC(): Date {
   return new Date();
 }
 
-export function toUTC(value) {
+export function toUTC(value: InstantInput): Date | null {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : new Date(value.getTime());
   }
@@ -51,7 +122,7 @@ export function toUTC(value) {
   return null;
 }
 
-export function compareInstants(a, b) {
+export function compareInstants(a: InstantInput, b: InstantInput): number | null {
   const da = toUTC(a);
   const db = toUTC(b);
   if (!da || !db) return null;
@@ -61,11 +132,11 @@ export function compareInstants(a, b) {
   return ta < tb ? -1 : 1;
 }
 
-function pad2(n) {
+function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-export function getStoreDateKey(value, timeZone = DEFAULT_STORE_TIME_ZONE) {
+export function getStoreDateKey(value: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE): string | null {
   const d = toUTC(value);
   if (!d) return null;
   const tz = resolveStoreTimeZone(timeZone).timeZone;
@@ -77,7 +148,7 @@ export function getStoreDateKey(value, timeZone = DEFAULT_STORE_TIME_ZONE) {
   });
 }
 
-export function getStoreParts(value, timeZone = DEFAULT_STORE_TIME_ZONE) {
+export function getStoreParts(value: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE): StoreDateParts | null {
   const d = toUTC(value);
   if (!d) return null;
   const tz = resolveStoreTimeZone(timeZone).timeZone;
@@ -102,7 +173,7 @@ export function getStoreParts(value, timeZone = DEFAULT_STORE_TIME_ZONE) {
   };
 }
 
-export function formatStoreDate(value, timeZone = DEFAULT_STORE_TIME_ZONE, opts = {}) {
+export function formatStoreDate(value: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE, opts: FormatStoreOptions = {}): string {
   const d = toUTC(value);
   if (!d) return opts.fallback ?? "—";
   const tz = resolveStoreTimeZone(timeZone).timeZone;
@@ -111,7 +182,7 @@ export function formatStoreDate(value, timeZone = DEFAULT_STORE_TIME_ZONE, opts 
   return tempoFormat({ date: d, format, tz, locale });
 }
 
-export function formatStoreDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE, opts = {}) {
+export function formatStoreDateTime(value: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE, opts: FormatStoreOptions = {}): string {
   return formatStoreDate(value, timeZone, {
     locale: opts.locale ?? "es-CU",
     format: opts.format ?? { date: "medium", time: "short" },
@@ -119,7 +190,7 @@ export function formatStoreDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE, o
   });
 }
 
-export function formatStoreTime(value, timeZone = DEFAULT_STORE_TIME_ZONE, opts = {}) {
+export function formatStoreTime(value: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE, opts: FormatStoreOptions = {}): string {
   return formatStoreDate(value, timeZone, {
     locale: opts.locale ?? "es-CU",
     format: opts.format ?? { time: "short" },
@@ -131,7 +202,7 @@ export function formatStoreTime(value, timeZone = DEFAULT_STORE_TIME_ZONE, opts 
  * Interpreta una fecha civil YYYY-MM-DD como día de la tienda y devuelve
  * inicio/fin (instantes UTC) de ese día comercial en la TZ dada.
  */
-export function getStoreDayRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE) {
+export function getStoreDayRange(anchor: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE): StoreDayRange | null {
   const tz = resolveStoreTimeZone(timeZone).timeZone;
   let dateKey;
   if (typeof anchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(anchor.trim())) {
@@ -143,6 +214,7 @@ export function getStoreDayRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE) {
   // Medianoche de la tienda para ese dateKey, expresada como instante UTC.
   const start = tzDate(`${dateKey}T00:00:00`, tz);
   const nextDayKey = getStoreDateKey(new Date(start.getTime() + 36 * 3600 * 1000), tz);
+  if (!nextDayKey) return null;
   // Compute next midnight by walking to next local day.
   let nextStart = tzDate(`${nextDayKey}T00:00:00`, tz);
   // Guard: if same (shouldn't happen), add 24h.
@@ -159,19 +231,30 @@ export function getStoreDayRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE) {
   };
 }
 
-export function getStoreWeekRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE, weekStartsOn = 1) {
+export function getStoreWeekRange(anchor: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE, weekStartsOn: number = 1): StoreWeekRange | null {
   const tz = resolveStoreTimeZone(timeZone).timeZone;
   const d = typeof anchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(anchor.trim())
     ? tzDate(`${anchor.trim()}T12:00:00`, tz)
     : toUTC(anchor);
   if (!d) return null;
   const parts = getStoreParts(d, tz);
-  const day = parts.weekday; // 0=Sun
-  const diff = (day - weekStartsOn + 7) % 7;
-  const startDateKey = getStoreDateKey(new Date(tzDate(`${parts.dateKey}T00:00:00`, tz).getTime() - diff * 86400000), tz);
+  if (!parts) return null;
+  const diff = (parts.weekday - weekStartsOn + 7) % 7;
+  const shiftDateKey = (dateKey: string, days: number) => {
+    const [year, month, day] = dateKey.split("-").map(Number);
+    const shifted = new Date(Date.UTC(year, month - 1, day + days));
+    return [
+      shifted.getUTCFullYear(),
+      String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+      String(shifted.getUTCDate()).padStart(2, "0"),
+    ].join("-");
+  };
+  const startDateKey = shiftDateKey(parts.dateKey, -diff);
   const start = getStoreDayRange(startDateKey, tz);
-  const endAnchor = new Date(start.start.getTime() + 6 * 86400000);
-  const endDay = getStoreDayRange(getStoreDateKey(endAnchor, tz), tz);
+  if (!start) return null;
+  const endDateKey = shiftDateKey(start.dateKey, 6);
+  const endDay = getStoreDayRange(endDateKey, tz);
+  if (!endDay) return null;
   return {
     startUtc: start.startUtc,
     endUtc: endDay.endUtc,
@@ -187,7 +270,7 @@ export function getStoreWeekRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE, we
  * Interpreta un datetime-local (wall clock) como hora de la tienda y devuelve
  * el instante UTC correspondiente. NO usa getTimezoneOffset() del navegador.
  */
-export function parseStoreWallDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE) {
+export function parseStoreWallDateTime(value: unknown, timeZone: string = DEFAULT_STORE_TIME_ZONE): Date | null {
   if (typeof value !== "string") return null;
   const s = value.trim();
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?$/.exec(s);
@@ -196,10 +279,18 @@ export function parseStoreWallDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE
   const isoLocal = `${m[1]}T${m[2]}:${m[3] ?? "00"}`;
   const d = tzDate(isoLocal, tz);
   if (Number.isNaN(d.getTime())) return null;
+  // Rechaza horas civiles inexistentes durante el salto de horario de verano.
+  const roundTrip = tempoFormat({
+    date: d,
+    format: "YYYY-MM-DDTHH:mm:ss",
+    tz,
+    locale: "en-US",
+  });
+  if (roundTrip !== isoLocal) return null;
   return d;
 }
 
-export function validateDateTime(value, kind = "instant") {
+export function validateDateTime(value: unknown, kind: string = "instant"): ValidateDateTimeResult {
   if (kind === "instant") {
     const d = toUTC(value);
     return d ? { ok: true, value: d } : { ok: false, error: "INVALID_INSTANT" };
@@ -225,7 +316,7 @@ export function validateDateTime(value, kind = "instant") {
   return { ok: false, error: "UNKNOWN_KIND" };
 }
 
-function toSecondsFromTime(value) {
+function toSecondsFromTime(value: string | null | undefined): number | null {
   if (!value) return null;
   const parts = String(value).split(":").map(Number);
   if (parts.some((n) => !Number.isFinite(n))) return null;
@@ -234,7 +325,7 @@ function toSecondsFromTime(value) {
   return h * 3600 + m * 60 + s;
 }
 
-function normalizeTurns(scheduleEntry) {
+function normalizeTurns(scheduleEntry: ScheduleEntryLike | null | undefined): ScheduleTurn[] {
   // Supports RouMenu shape: { turnos:[{apertura,cierre,open,es_24h,cruza_medianoche}] }
   // and admin row shape normalized before call.
   const turnos = Array.isArray(scheduleEntry?.turnos) ? scheduleEntry.turnos : [];
@@ -249,14 +340,14 @@ function normalizeTurns(scheduleEntry) {
     }));
 }
 
-function getDaySchedule(schedule, weekday, dayName) {
+function getDaySchedule(schedule: ScheduleEntryLike[] | null | undefined, weekday: number, dayName: string): ScheduleEntryLike | null {
   if (!Array.isArray(schedule)) return null;
   return schedule.find((s) => Number(s?.dia) === weekday || (dayName && String(s?.nombre ?? "").toLowerCase() === dayName)) ?? null;
 }
 
 const DAY_NAMES_ES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
-function buildIntervalsForDay(dateKey, scheduleEntry, tz) {
+function buildIntervalsForDay(dateKey: string, scheduleEntry: ScheduleEntryLike | null | undefined, tz: string): ScheduleInterval[] {
   const intervals = [];
   const turns = normalizeTurns(scheduleEntry);
   for (const turn of turns) {
@@ -268,6 +359,7 @@ function buildIntervalsForDay(dateKey, scheduleEntry, tz) {
     let endAt = tzDate(`${dateKey}T${closeStr}`, tz);
     if (turn.es_24h) {
       const next = getStoreDayRange(dateKey, tz);
+      if (!next) continue;
       endAt = next.end;
       intervals.push({ start: startAt, end: endAt, es_24h: true, turn });
       continue;
@@ -278,7 +370,9 @@ function buildIntervalsForDay(dateKey, scheduleEntry, tz) {
     if (turn.cruza_medianoche || closeSec < openSec) {
       // Fin en el día calendario siguiente de la tienda (DST-safe).
       const nextRange = getStoreDayRange(dateKey, tz);
+      if (!nextRange) continue;
       const nextDateKey = getStoreDateKey(new Date(nextRange.end.getTime() + 60 * 60 * 1000), tz);
+      if (!nextDateKey) continue;
       endAt = tzDate(`${nextDateKey}T${closeStr}`, tz);
     }
     if (endAt > startAt) intervals.push({ start: startAt, end: endAt, es_24h: false, turn });
@@ -286,13 +380,14 @@ function buildIntervalsForDay(dateKey, scheduleEntry, tz) {
   return intervals.sort((a, b) => a.start - b.start);
 }
 
-function collectIntervals(schedule, anchorDateKey, tz, dayOffsets) {
+function collectIntervals(schedule: ScheduleEntryLike[] | null | undefined, anchorDateKey: string, tz: string, dayOffsets: number[]): ScheduleInterval[] {
   const intervals = [];
   const base = tzDate(`${anchorDateKey}T12:00:00`, tz);
   for (const offsetDays of dayOffsets) {
     const d = new Date(base.getTime() + offsetDays * 86400000);
     const dateKey = getStoreDateKey(d, tz);
     const parts = getStoreParts(d, tz);
+    if (!parts) continue;
     const entry = getDaySchedule(schedule, parts.weekday, DAY_NAMES_ES[parts.weekday]);
     if (!entry) continue;
     intervals.push(...buildIntervalsForDay(dateKey, entry, tz));
@@ -304,7 +399,7 @@ function collectIntervals(schedule, anchorDateKey, tz, dayOffsets) {
  * Estado de horario en la TZ de la tienda.
  * schedule: array de días (forma RouMenu o adaptada).
  */
-export function getScheduleState(schedule, at = nowUTC(), timeZone = DEFAULT_STORE_TIME_ZONE) {
+export function getScheduleState(schedule: ScheduleEntryLike[] | null | undefined, at: InstantInput = nowUTC(), timeZone: string = DEFAULT_STORE_TIME_ZONE): ScheduleState {
   const tz = resolveStoreTimeZone(timeZone).timeZone;
   const atDate = toUTC(at) ?? nowUTC();
   const parts = getStoreParts(atDate, tz);
@@ -341,7 +436,7 @@ export function getScheduleState(schedule, at = nowUTC(), timeZone = DEFAULT_STO
   };
 }
 
-export function isOpenAt(schedule, at = nowUTC(), timeZone = DEFAULT_STORE_TIME_ZONE) {
+export function isOpenAt(schedule: ScheduleEntryLike[] | null | undefined, at: InstantInput = nowUTC(), timeZone: string = DEFAULT_STORE_TIME_ZONE): boolean {
   return getScheduleState(schedule, at, timeZone).isOpen;
 }
 
