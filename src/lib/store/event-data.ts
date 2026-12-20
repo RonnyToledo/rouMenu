@@ -69,11 +69,15 @@ export const getEventBySlug = cache(
     }
     if (!data) return null;
 
-    const { data: store } = await supabase
+    const { data: storeRow } = await supabase
       .from("stores")
       .select("id_uuid,name,slug,poster_url,verified,timezone_name")
       .eq("id_uuid", storeId)
       .maybeSingle();
+    // El tipo generado del esquema puede ir por detrás de la columna ya aplicada.
+    const store = storeRow as
+      | (typeof storeRow & { timezone_name?: string | null })
+      | null;
 
     // La descripción se escribe desde RouAdmin: se sanitiza antes de pintarla.
     const description = sanitizeHtml(data.description ?? "", {
