@@ -272,15 +272,24 @@ export function getStoreWeekRange(anchor: InstantInput, timeZone: string = DEFAU
  */
 export function parseStoreWallDateTime(value: unknown, timeZone: string = DEFAULT_STORE_TIME_ZONE): Date | null {
   if (typeof value !== "string") return null;
-  const s = value.trim();
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?$/.exec(s);
-  if (!m) return null;
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?$/.exec(value.trim());
+  if (!match) return null;
+
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText ?? "0");
+  if (
+    month < 1 || month > 12 || day < 1 || day > 31 ||
+    hour > 23 || minute > 59 || second > 59
+  ) return null;
+
   const tz = resolveStoreTimeZone(timeZone).timeZone;
-  const isoLocal = `${m[1]}T${m[2]}:${m[3] ?? "00"}`;
-  const d = tzDate(isoLocal, tz);
-  if (Number.isNaN(d.getTime())) return null;
-  // Verifica la hora civil real con Intl: tzDate normaliza los huecos DST.
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  const targetUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     year: "numeric",
     month: "2-digit",
@@ -289,12 +298,55 @@ export function parseStoreWallDateTime(value: unknown, timeZone: string = DEFAUL
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(d);
-  const part = (type: string) =>
-    parts.find((item) => item.type === type)?.value ?? "";
-  const roundTrip = `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:${part("second")}`;
-  if (roundTrip !== isoLocal) return null;
-  return d;
+  });
+
+  const readWallParts = (instantMs: number) => {
+    const parts = Object.fromEntries(
+      formatter.formatToParts(new Date(instantMs))
+        .filter((part) => part.type !== "literal")
+        .map((part) => [part.type, Number(part.value)]),
+    );
+    return {
+      year: parts.year,
+      month: parts.month,
+      day: parts.day,
+      hour: parts.hour,
+      minute: parts.minute,
+      second: parts.second,
+    };
+  };
+
+  // Discover offsets on both sides of any nearby DST transition. This avoids
+  // relying on the browser's local timezone or Tempo's ambiguous wall parser.
+  const offsets = new Set<number>();
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const sampleMs = targetUtcMs + hours * 60 * 60 * 1000;
+    const local = readWallParts(sampleMs);
+    const localAsUtcMs = Date.UTC(
+      local.year, local.month - 1, local.day,
+      local.hour, local.minute, local.second,
+    );
+    offsets.add(localAsUtcMs - sampleMs);
+  }
+
+  const candidates = [...offsets]
+    .map((offsetMs) => new Date(targetUtcMs - offsetMs))
+    .filter((candidate) => {
+      const actual = readWallParts(candidate.getTime());
+      return (
+        actual.year === year &&
+        actual.month === month &&
+        actual.day === day &&
+        actual.hour === hour &&
+        actual.minute === minute &&
+        actual.second === second
+      );
+    })
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  // A spring-forward gap has no matching instant. During a fall-back overlap,
+  // choose the first occurrence deterministically.
+  return candidates[0] ?? null;
 }
 
 export function validateDateTime(value: unknown, kind: string = "instant"): ValidateDateTimeResult {
