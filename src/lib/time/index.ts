@@ -1,4 +1,3 @@
-﻿// @ts-nocheck
 /**
  * @typedef {Date|string|number|null|undefined} InstantInput
  * @typedef {{ timeZone: string, source: "store"|"fallback"|"invalid-fallback", valid: boolean }} ResolvedTimeZone
