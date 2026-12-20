@@ -34,7 +34,7 @@ function createFormatters(value?: string | null) {
 
 export function formatEventDateRange(
   event: Pick<StoreEvent, "starts_at" | "ends_at" | "status">,
-  storeTimeZone: string = DEFAULT_STORE_TIME_ZONE,
+  storeTimeZone: string | null = DEFAULT_STORE_TIME_ZONE,
 ): string {
   const { timeZone, date, time } = createFormatters(storeTimeZone);
   const start = new Date(event.starts_at);
