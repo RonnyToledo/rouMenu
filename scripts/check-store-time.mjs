@@ -34,6 +34,17 @@ assert.equal(
   "An ambiguous fall-back time must resolve to its first occurrence deterministically.",
 );
 
+const cubaInstant = parseStoreWallDateTime(
+  "2026-12-19T19:30",
+  "America/Havana",
+);
+assert.ok(cubaInstant, "Cuba's store-local wall time must parse.");
+assert.equal(
+  cubaInstant.toISOString(),
+  "2026-12-20T00:30:00.000Z",
+  "America/Havana must use UTC-5 on the December standard-time date.",
+);
+
 const springDay = getStoreDayRange("2026-03-08", zone);
 assert.ok(springDay);
 assert.equal(
