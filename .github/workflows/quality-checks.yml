@@ -56,3 +56,6 @@ jobs:
           src/services/home-products.tsx
           src/services/querys.ts
           src/types/InitialStatus.ts
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
