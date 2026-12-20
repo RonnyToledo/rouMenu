@@ -40,16 +40,8 @@ export default async function LugaresPage({ searchParams }: PageProps) {
   const now = new Date().toISOString();
   const nowMs = Date.parse(now);
 
-  // Filtro común de visibilidad pública.
-  // Se utilizan exclusivamente columnas del esquema stores actual.
-  type PublicStoreQuery = {
-    eq: (column: string, value: boolean) => PublicStoreQuery;
-    or: (filters: string) => PublicStoreQuery;
-  };
-  const publicStoreFilter = <T extends PublicStoreQuery>(query: T): T =>
-    query.eq("active", true).or(
-      `plan_expires_at.is.null,plan_expires_at.gt.${now}`,
-    ) as T;
+  // Filtro público explícito para no degradar los tipos profundos de PostgREST.
+  const activePlanFilter = `plan_expires_at.is.null,plan_expires_at.gt.${now}`;
 
   const [
     municipiosRes,
@@ -61,26 +53,26 @@ export default async function LugaresPage({ searchParams }: PageProps) {
     mapStoresRes,
   ] = await Promise.all([
     // 1. Municipios disponibles.
-    publicStoreFilter(
-      supabase
-        .from("stores")
-        .select("municipality")
-        .not("municipality", "is", null)
-        .limit(1000),
-    ),
+    supabase
+      .from("stores")
+      .select("municipality")
+      .eq("active", true)
+      .or(activePlanFilter)
+      .not("municipality", "is", null)
+      .limit(1000),
 
     // 2. Negocios públicos.
     (() => {
-      let query = publicStoreFilter(
-        supabase
-          .from("stores")
-          .select(
-            "id_uuid, name, slug, category_type, municipality, poster_url, banner_url, verified",
-            { count: "exact" },
-          )
-          .order("name")
-          .limit(limit),
-      );
+      let query = supabase
+        .from("stores")
+        .select(
+          "id_uuid, name, slug, category_type, municipality, poster_url, banner_url, verified",
+          { count: "exact" },
+        )
+        .eq("active", true)
+        .or(activePlanFilter)
+        .order("name")
+        .limit(limit);
 
       if (tipoParam) {
         query = query.eq("category_type", tipoParam);
@@ -90,12 +82,12 @@ export default async function LugaresPage({ searchParams }: PageProps) {
     })(),
 
     // 3. Tipos de negocio.
-    publicStoreFilter(
-      supabase
-        .from("stores")
-        .select("category_type")
-        .not("category_type", "is", null),
-    ),
+    supabase
+      .from("stores")
+      .select("category_type")
+      .eq("active", true)
+      .or(activePlanFilter)
+      .not("category_type", "is", null),
 
     // 4. Productos públicos.
     supabase
@@ -123,16 +115,18 @@ export default async function LugaresPage({ searchParams }: PageProps) {
       .eq("active", true),
 
     // 6. Total de negocios públicos.
-    publicStoreFilter(
-      supabase.from("stores").select("id_uuid", { count: "exact", head: true }),
-    ),
+    supabase
+      .from("stores")
+      .select("id_uuid", { count: "exact", head: true })
+      .eq("active", true)
+      .or(activePlanFilter),
 
     // 7. Información de tiendas para el mapa.
-    publicStoreFilter(
-      supabase
-        .from("stores")
-        .select("region_code, name, municipality, category_type, poster_url"),
-    ),
+    supabase
+      .from("stores")
+      .select("region_code, name, municipality, category_type, poster_url")
+      .eq("active", true)
+      .or(activePlanFilter),
   ]);
 
   // Registro de errores individuales.
