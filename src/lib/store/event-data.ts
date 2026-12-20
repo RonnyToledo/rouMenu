@@ -71,7 +71,7 @@ export const getEventBySlug = cache(
 
     const { data: store } = await supabase
       .from("stores")
-      .select("id_uuid,name,slug,poster_url,verified")
+      .select("id_uuid,name,slug,poster_url,verified,timezone_name")
       .eq("id_uuid", storeId)
       .maybeSingle();
 
