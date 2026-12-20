@@ -4,7 +4,7 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js";
 // ⚠️ Ajusta al helper SSR de tu proyecto (el que usa cookies de sesión).
-import { createClient as createServerClient } from "@/lib/core/supabase";
+import { createServerSupabaseClient } from "@/lib/core/supabase-server";
 import { hasSinglePriceCurrency, slugToQuery } from "./format-fuse";
 import type {
   OfferSort,
@@ -30,7 +30,7 @@ function anonClient(): SupabaseClient {
 
 async function client(asUser: boolean): Promise<SupabaseClient> {
   return asUser
-    ? ((await createServerClient()) as SupabaseClient)
+    ? ((await createServerSupabaseClient()) as SupabaseClient)
     : anonClient();
 }
 

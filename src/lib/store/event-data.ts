@@ -1,9 +1,10 @@
+import "server-only";
 import sanitizeHtml from "sanitize-html";
 import { cache } from "react";
-import { createClient } from "../core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import type { StoreEvent } from "@/types/event";
 
-const supabase = createClient();
+const supabase = createPublicSupabaseClient();
 
 export type EventStore = {
   id_uuid: string;
@@ -11,6 +12,7 @@ export type EventStore = {
   slug: string;
   poster_url: string | null;
   verified: boolean | null;
+  timezone_name: string;
 };
 
 export async function getEventStoreBySlug(
@@ -18,7 +20,7 @@ export async function getEventStoreBySlug(
 ): Promise<EventStore | null> {
   const { data, error } = await supabase
     .from("stores")
-    .select("id_uuid,name,slug,poster_url,verified")
+    .select("id_uuid,name,slug,poster_url,verified,timezone_name")
     .eq("slug", shop)
     .maybeSingle();
 
@@ -67,11 +69,15 @@ export const getEventBySlug = cache(
     }
     if (!data) return null;
 
-    const { data: store } = await supabase
+    const { data: storeRow } = await supabase
       .from("stores")
-      .select("id_uuid,name,slug,poster_url,verified")
+      .select("id_uuid,name,slug,poster_url,verified,timezone_name")
       .eq("id_uuid", storeId)
       .maybeSingle();
+    // El tipo generado del esquema puede ir por detrás de la columna ya aplicada.
+    const store = storeRow as
+      | (typeof storeRow & { timezone_name?: string | null })
+      | null;
 
     // La descripción se escribe desde RouAdmin: se sanitiza antes de pintarla.
     const description = sanitizeHtml(data.description ?? "", {
@@ -93,6 +99,7 @@ export const getEventBySlug = cache(
             sitioweb: store.slug ?? "",
             urlPoster: store.poster_url ?? null,
             verified: store.verified ?? false,
+            timezone_name: store.timezone_name ?? "America/Havana",
           }
         : null,
     } as StoreEvent;

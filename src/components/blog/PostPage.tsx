@@ -92,6 +92,7 @@ export default function PostPage({
   ).toString();
   const description = plain(post.abstract || post.description).trim();
   const formattedDate = new Date(post.created_at).toLocaleDateString("es-ES", {
+    timeZone: post.Sitios?.timezone_name || "America/Havana",
     year: "numeric",
     month: "short",
     day: "numeric",

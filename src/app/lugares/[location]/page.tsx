@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { BannerApp } from "@/lib/core/image";
 import { FaMapMarkerAlt, FaTools, FaMedrt } from "react-icons/fa";
 import { FaMoneyBillTransfer } from "react-icons/fa6";
@@ -15,6 +15,8 @@ import { GiClothes } from "react-icons/gi";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 import AppImage from "@/components/ui/AppImage";
 import { createPageMetadata } from "@/lib/seo/siteMeta";
+
+const supabase = createPublicSupabaseClient();
 
 export async function generateMetadata({ params }: ProvinciaPageProps) {
   const { location } = await params;

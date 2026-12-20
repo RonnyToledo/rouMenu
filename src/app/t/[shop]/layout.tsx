@@ -9,11 +9,13 @@ import { getStoreShell } from "@/lib/store/storeData";
 import { ShopMonitoringWrapper } from "@/components/ShopMonitoringWrapper";
 import { LoadingScreen } from "@/components/catalogo_UI/General/LoadingScreen";
 import { CatalogMain } from "@/components/catalogo_UI/General/CatalogMain";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import {
   getPublicProfile,
   loadPublicProfiles,
 } from "@/lib/content/publicProfiles";
+
+const supabase = createPublicSupabaseClient();
 
 export async function generateMetadata({
   params,

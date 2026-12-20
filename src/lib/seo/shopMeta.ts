@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { logoApp } from "../core/image";
 import { SITE_URL } from "./siteMeta";
 import { normalizePublicStoreListItem } from "@/lib/store/public-stores";
+
+const supabase = createPublicSupabaseClient();
 
 function trimToLength(s: string, max = 155) {
   if (!s) return "";

@@ -17,11 +17,24 @@ import { ChevronLeft, MoreHorizontal } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BannerApp, logoApp, logoUser } from "@/lib/core/image";
 import { useDrawer } from "./DrawerComponent";
+import {
+  DEFAULT_STORE_TIME_ZONE,
+  resolveStoreTimeZone,
+} from "@/lib/time";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function getGreeting(date = new Date()) {
-  const h = date.getHours();
+function getGreeting(
+  date = new Date(),
+  timeZone = DEFAULT_STORE_TIME_ZONE,
+) {
+  const h = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: resolveStoreTimeZone(timeZone).timeZone,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  );
   if (h < 12) return "Buenos días";
   if (h < 19) return "Buenas tardes";
   return "Buenas noches";
@@ -103,6 +116,8 @@ export default function Header() {
             {user && (
               <Greeting
                 name={user.user_metadata?.full_name || user.user_metadata?.name}
+                serverNow={store?.server_now ?? undefined}
+                timeZone={store?.timezone_name ?? undefined}
               />
             )}
             <button
@@ -138,16 +153,30 @@ export default function Header() {
 
 // ─── Greeting ─────────────────────────────────────────────────────────────────
 
-const Greeting = ({ name }: { name?: string }) => {
-  // Se calcula tras montar: evita diferencias de hora entre servidor y cliente.
-  // Se refresca solo si la pestaña sigue abierta.
+const Greeting = ({
+  name,
+  serverNow,
+  timeZone = DEFAULT_STORE_TIME_ZONE,
+}: {
+  name?: string;
+  serverNow?: string;
+  timeZone?: string;
+}) => {
+  // Se ancla al instante UTC del shell, no al reloj civil del dispositivo.
+  const serverNowMs = Date.parse(serverNow ?? "");
   const [greeting, setGreeting] = useState("");
   useEffect(() => {
-    const update = () => setGreeting(getGreeting());
+    const serverOffsetMs = Number.isFinite(serverNowMs)
+      ? serverNowMs - Date.now()
+      : 0;
+    const update = () =>
+      setGreeting(
+        getGreeting(new Date(Date.now() + serverOffsetMs), timeZone),
+      );
     update();
     const id = window.setInterval(update, 60_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [serverNowMs, timeZone]);
 
   if (!greeting) return null;
   const firstName = name?.trim().split(/\s+/)[0];
@@ -183,8 +212,8 @@ const HomeInfo = () => {
         ) : null}
       </div>
       <div className="flex min-h-3.5 max-w-full items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] text-muted-foreground">
-        <StoreState schedule={store.horario} />
-        <NextChange schedule={store.horario} />
+        <StoreState schedule={store.horario} timeZone={store.timezone_name} serverNow={store.server_now} />
+        <NextChange schedule={store.horario} timeZone={store.timezone_name} serverNow={store.server_now} />
       </div>
     </div>
   );
@@ -251,8 +280,8 @@ const HeaderInfo = () => {
       <div className="flex min-h-3.5 max-w-full items-center justify-start gap-1 overflow-hidden whitespace-nowrap text-[11px] text-muted-foreground">
         {isHome ? (
           <>
-            <StoreState schedule={store.horario} />
-            <NextChange schedule={store.horario} />
+            <StoreState schedule={store.horario} timeZone={store.timezone_name} serverNow={store.server_now} />
+            <NextChange schedule={store.horario} timeZone={store.timezone_name} serverNow={store.server_now} />
           </>
         ) : subtitle ? (
           <span

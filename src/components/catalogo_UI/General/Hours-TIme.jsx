@@ -8,32 +8,55 @@ import {
   minutosParaCierre,
 } from "@/functions/time";
 import "@github/relative-time-element";
+import { DEFAULT_STORE_TIME_ZONE } from "@/lib/time";
 
 const CIERRE_PROXIMO_MIN = 60; // avisa "Cierra…" solo dentro de esta ventana
 const subscribeToMount = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
-function useScheduleStatus(horario) {
-  const [now, setNow] = useState(() => new Date());
+function useScheduleStatus(
+  horario,
+  timeZone = DEFAULT_STORE_TIME_ZONE,
+  serverNow,
+) {
+  const serverNowMs = Date.parse(serverNow ?? "");
+  const [now, setNow] = useState(
+    () => new Date(Number.isFinite(serverNowMs) ? serverNowMs : Date.now()),
+  );
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 30_000);
+    const serverOffsetMs = Number.isFinite(serverNowMs)
+      ? serverNowMs - Date.now()
+      : 0;
+    const interval = setInterval(
+      () => setNow(new Date(Date.now() + serverOffsetMs)),
+      30_000,
+    );
     return () => clearInterval(interval);
-  }, []);
+  }, [serverNowMs]);
 
-  const abierto = useMemo(() => isOpenNow(horario, now), [horario, now]);
-  const cierre = useMemo(() => estadoCierre(horario, now), [horario, now]);
-  const apertura = useMemo(() => estadoApertura(horario, now), [horario, now]);
+  const abierto = useMemo(
+    () => isOpenNow(horario, now, timeZone),
+    [horario, now, timeZone],
+  );
+  const cierre = useMemo(
+    () => estadoCierre(horario, now, timeZone),
+    [horario, now, timeZone],
+  );
+  const apertura = useMemo(
+    () => estadoApertura(horario, now, timeZone),
+    [horario, now, timeZone],
+  );
   const minsCierre = useMemo(
-    () => minutosParaCierre(horario, now),
-    [horario, now],
+    () => minutosParaCierre(horario, now, timeZone),
+    [horario, now, timeZone],
   );
   return { abierto, cierre, apertura, minsCierre };
 }
 
-export function StoreState({ schedule }) {
-  const { abierto } = useScheduleStatus(schedule);
+export function StoreState({ schedule, timeZone, serverNow }) {
+  const { abierto } = useScheduleStatus(schedule, timeZone, serverNow);
   return (
     <div className="flex items-center gap-1.5">
       <span
@@ -70,8 +93,8 @@ function Detail({ children }) {
   );
 }
 
-export function NextChange({ schedule }) {
-  const { abierto, cierre, apertura, minsCierre } = useScheduleStatus(schedule);
+export function NextChange({ schedule, timeZone, serverNow }) {
+  const { abierto, cierre, apertura, minsCierre } = useScheduleStatus(schedule, timeZone, serverNow);
   const mounted = useSyncExternalStore(
     subscribeToMount,
     getClientSnapshot,

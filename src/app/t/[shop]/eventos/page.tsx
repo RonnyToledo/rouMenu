@@ -38,6 +38,7 @@ export default async function Page({ params }: PageProps) {
       storeName={store.name ?? shop}
       basePath={`/t/${shop}/eventos`}
       now={now}
+      storeTimeZone={store.timezone_name}
     />
   );
 }

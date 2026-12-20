@@ -1,6 +1,8 @@
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { Post } from "@/types/blog";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+const supabase = createPublicSupabaseClient();
 
 interface GetPostsOptions {
   page?: number; // Página actual (empieza en 1)

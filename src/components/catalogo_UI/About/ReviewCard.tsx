@@ -44,12 +44,26 @@ const MAX_REVIEW_LENGTH = 500;
 type RepliesTable = "replies" | "replies_coment";
 type ReviewTable = "store_comments" | "product_comments";
 
-function formatDate(dateString: string): string {
+function formatDate(
+  dateString: string,
+  timeZone = "America/Havana",
+): string {
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return "";
-  const diffInDays = Math.floor(
-    (Date.now() - date.getTime()) / (1000 * 60 * 60 * 24),
-  );
+
+  const dateKey = (value: Date) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).formatToParts(value);
+    const part = (type: string) =>
+      parts.find((item) => item.type === type)?.value ?? "0";
+    return Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")));
+  };
+
+  const diffInDays = Math.floor((dateKey(new Date()) - dateKey(date)) / 86_400_000);
   if (diffInDays <= 0) return "Hoy";
   if (diffInDays === 1) return "Ayer";
   if (diffInDays < 7) return `Hace ${diffInDays} días`;
@@ -61,6 +75,7 @@ function formatDate(dateString: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone,
   });
 }
 
@@ -88,7 +103,7 @@ function StarRating({ star }: { star: number }) {
 
 type Author = Pick<Review, "user" | "user_id" | "created_at">;
 
-function AuthorRow({ user, user_id, created_at }: Author) {
+function AuthorRow({ user, user_id, created_at, timeZone = "America/Havana" }: Author & { timeZone?: string }) {
   const { store } = useContext(MyContext);
   const owner = isOwnerAuthor({ user, user_id }, store);
 
@@ -112,7 +127,10 @@ function AuthorRow({ user, user_id, created_at }: Author) {
   const avatarSrc =
     displayImage ||
     `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName || "Usuario")}`;
-  const date = useMemo(() => formatDate(created_at), [created_at]);
+  const date = useMemo(
+    () => formatDate(created_at, timeZone),
+    [created_at, timeZone],
+  );
 
   return (
     <div className="flex w-full min-w-0 items-start justify-between gap-3">
@@ -207,6 +225,7 @@ type ReplyItemProps = Review & {
   rootCommentId: string;
   table: RepliesTable;
   onRefresh?: () => void;
+  timeZone?: string;
 };
 
 /** Renderiza también respuestas a otras respuestas (parent_reply_id). */
@@ -220,6 +239,7 @@ function ReplyItem({
   cmt,
   replies = [],
   onRefresh,
+  timeZone = "America/Havana",
 }: ReplyItemProps) {
   const { user: userProfile, requireAuth } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -381,7 +401,7 @@ function ReplyItem({
 
   return (
     <div className="space-y-2.5 rounded-r-xl border-l-2 border-primary bg-secondary/60 p-3 sm:p-4">
-      <AuthorRow user={user} user_id={user_id} created_at={created_at} />
+      <AuthorRow user={user} user_id={user_id} created_at={created_at} timeZone={timeZone} />
       {cmt && (
         <p className="wrap-break-word text-sm leading-relaxed text-foreground">
           {cmt}
@@ -422,6 +442,7 @@ function ReplyItem({
               rootCommentId={rootCommentId}
               table={table}
               onRefresh={onRefresh}
+              timeZone={timeZone}
             />
           ))}
         </div>
@@ -560,6 +581,7 @@ type ReviewCardProps = Review & {
   table?: RepliesTable;
   reviewTable?: ReviewTable;
   onRefresh?: () => void;
+  timeZone?: string;
 };
 
 function ReviewThread({
@@ -574,6 +596,7 @@ function ReviewThread({
   reviewTable,
   setReviews,
   onRefresh,
+  timeZone = "America/Havana",
 }: ReviewCardProps) {
   const { user: userProfile, requireAuth } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);

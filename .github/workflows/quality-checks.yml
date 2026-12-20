@@ -28,4 +28,44 @@ jobs:
           'src/app/api/tienda/[shop]/agent/route.ts'
           src/app/api/marketing/subscribe/route.ts
           'src/app/lugares/[location]/page.tsx'
+          src/app/lugares/page.tsx
           src/types/HomeContentInterface.ts
+          'src/app/api/blog/[shop]/service.ts'
+          src/app/api/subscribe-push/route.ts
+          src/app/sitemap.tsx
+          'src/app/t/[shop]/category/[uid]/layout.tsx'
+          'src/app/t/[shop]/eventos/[slug]/page.tsx'
+          'src/app/t/[shop]/eventos/page.tsx'
+          'src/app/t/[shop]/layout.tsx'
+          src/components/events/EventDetail.tsx
+          src/components/events/EventsExplorer.tsx
+          src/components/catalogo_UI/General/Hours-TIme.jsx
+          src/components/catalogo_UI/General/Header.tsx
+          src/lib/core/supabase-server.ts
+          src/lib/core/supabase.ts
+          src/lib/events/event-format.ts
+          src/lib/seo/productMeta.ts
+          src/lib/seo/shopMeta.ts
+          src/lib/store/event-data.ts
+          src/lib/store/storeData.ts
+          src/lib/store/orderAvailability.ts
+          src/lib/time/index.ts
+          src/proxy.js
+          src/hooks/useOrderSubmission.ts
+          src/services/actions.ts
+          src/services/blogService.tsx
+          src/services/home-products.tsx
+          src/services/querys.ts
+          src/types/InitialStatus.ts
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Store timezone/DST regression checks
+        run: node --experimental-strip-types scripts/check-store-time.mjs
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://lwuooleghpdcgnmgubdt.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_h2On2NIwZ8dKakd0Br01xg_vfO21fLp

@@ -126,7 +126,7 @@ export function useOrderSubmission({
         UUID_Shop: store.store_id,
         events: "compra",
         descripcion: snapshot.descripcion,
-        date: getLocalISOString(),
+        date: getServerISOString(store.server_now),
         desc: snapshot,
         uid,
         nombre: snapshot.people,
@@ -201,8 +201,12 @@ export function useOrderSubmission({
   };
 }
 
-const getLocalISOString = () => {
-  // Instante real en UTC (no hora local disfrazada de UTC).
-  return new Date().toISOString();
+const getServerISOString = (serverNow?: string | null) => {
+  const serverNowMs = Date.parse(serverNow ?? "");
+  const serverOffsetMs = Number.isFinite(serverNowMs)
+    ? serverNowMs - Date.now()
+    : 0;
+  // Mantiene el instante UTC corregido por el desfase del reloj del dispositivo.
+  return new Date(Date.now() + serverOffsetMs).toISOString();
 };
 

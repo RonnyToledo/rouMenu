@@ -22,10 +22,12 @@ export function EventDetail({
   event,
   basePath,
   now,
+  storeTimeZone,
 }: {
   event: StoreEvent;
   basePath: string;
   now: number;
+  storeTimeZone?: string | null;
 }) {
   const state = getEventTemporalState(event, now);
   const meta = eventStateMeta(state);
@@ -110,7 +112,7 @@ export function EventDetail({
                   Fecha y hora
                 </p>
                 <p className="mt-1 text-sm font-medium capitalize text-slate-900">
-                  {formatEventLongDate(event)}
+                  {formatEventLongDate(event, storeTimeZone)}
                 </p>
               </div>
             </div>

@@ -348,6 +348,10 @@ export interface AppState {
   color: string | null;
   poster_url: string | null;
   banner_url: string | null;
+  /** Zona IANA de la tienda; nunca depende de la zona del dispositivo. */
+  timezone_name?: string | null;
+  /** Instante UTC de referencia emitido por el servidor al cargar la tienda. */
+  server_now?: string | null;
 
   /* Ubicación */
   region: RegionInterface;
@@ -438,6 +442,7 @@ export const initialState: AppState = {
   color: "oklch(27.8% 0.033 256.848)",
   poster_url: "",
   banner_url: "",
+  timezone_name: "America/Havana",
 
   region: {
     region: "",

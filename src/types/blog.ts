@@ -4,6 +4,7 @@ export interface Sitio {
   tipo: string;
   urlPoster?: string | null;
   verified?: boolean;
+  timezone_name?: string | null;
 }
 
 export interface Post {

@@ -1,3 +1,4 @@
+import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -34,7 +35,7 @@ export async function createServerSupabaseClient() {
           });
         } catch {
           // Server Component: puede no permitirse escribir cookies
-          // Middleware se encarga del refresh cuando corresponda.
+          // El Proxy de Next 16 se encarga del refresh y persiste las cookies.
         }
       },
     },

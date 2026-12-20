@@ -180,7 +180,7 @@ function EventSlide({ event }: { event: StoreEvent }) {
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:mt-2">
           <span className="inline-flex items-center gap-1">
             <CalendarDays aria-hidden="true" className="size-3" />
-            {formatEventDate(event.starts_at)}
+            {formatEventDate(event.starts_at, store.timezone_name || "America/Havana")}
           </span>
           {event.location && (
             <span className="inline-flex items-center gap-1">

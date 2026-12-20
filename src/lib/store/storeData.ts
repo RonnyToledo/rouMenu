@@ -15,6 +15,7 @@ import {
 } from "@/types/InitialStatus";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BannerApp, logoApp } from "../core/image";
+import { DEFAULT_STORE_TIME_ZONE } from "@/lib/time";
 import {
   isPublicCatalogProduct,
   normalizeProductCatalogFields,
@@ -525,6 +526,8 @@ function normalizeStorePayload(payload: unknown): AppState | null {
     category_type: str(store.category_type, store.tipo) || null,
     color: str(store.color),
     banner_url: bannerRaw || BannerApp,
+    timezone_name: str(store.timezone_name) || DEFAULT_STORE_TIME_ZONE,
+    server_now: new Date().toISOString(),
     poster_url: str(store.poster_url, store.urlPoster, bannerRaw) || logoApp,
 
     /* Ubicación */

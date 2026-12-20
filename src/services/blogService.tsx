@@ -1,5 +1,7 @@
-import { supabase } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { Post } from "@/types/blog";
+
+const supabase = createPublicSupabaseClient();
 
 type PublicBlogStore = {
   id_uuid: string;

@@ -3,14 +3,19 @@ import { DEFAULT_STORE_TIME_ZONE } from "@/lib/time";
 import type { AppState, ScheduleEntry } from "@/types/InitialStatus";
 
 export function isAcceptingOrdersNow(
-  store: AppState & { timezone_name?: string | null },
-  now: Date = new Date(),
+  store: AppState,
+  now?: Date,
 ): boolean {
-  const tz = (store as any)?.timezone_name || DEFAULT_STORE_TIME_ZONE;
-  return (
-    store.accept_orders_when_closed !== false ||
-    isOpenNow((store.horario ?? []) as ScheduleEntry[], now, tz)
-  );
+  if (store.accept_orders_when_closed !== false) return true;
+
+  const tz = store.timezone_name || DEFAULT_STORE_TIME_ZONE;
+  const serverNowMs = Date.parse(store.server_now ?? "");
+  const serverOffsetMs = Number.isFinite(serverNowMs)
+    ? serverNowMs - Date.now()
+    : 0;
+  const referenceInstant = now ?? new Date(Date.now() + serverOffsetMs);
+
+  return isOpenNow((store.horario ?? []) as ScheduleEntry[], referenceInstant, tz);
 }
 
 export function requiresDeliveryAddress(
