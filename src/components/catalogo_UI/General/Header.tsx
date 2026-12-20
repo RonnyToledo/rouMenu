@@ -116,8 +116,8 @@ export default function Header() {
             {user && (
               <Greeting
                 name={user.user_metadata?.full_name || user.user_metadata?.name}
-                serverNow={store?.server_now}
-                timeZone={store?.timezone_name}
+                serverNow={store?.server_now ?? undefined}
+                timeZone={store?.timezone_name ?? undefined}
               />
             )}
             <button
