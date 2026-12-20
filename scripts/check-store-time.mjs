@@ -23,6 +23,17 @@ assert.equal(
   "The post-transition wall time must resolve to the correct UTC instant.",
 );
 
+assert.equal(
+  parseStoreWallDateTime("2026-02-31T12:00", zone),
+  null,
+  "An impossible calendar date must be rejected.",
+);
+assert.equal(
+  parseStoreWallDateTime("2026-11-01T01:30", zone)?.toISOString(),
+  "2026-11-01T05:30:00.000Z",
+  "An ambiguous fall-back time must resolve to its first occurrence deterministically.",
+);
+
 const springDay = getStoreDayRange("2026-03-08", zone);
 assert.ok(springDay);
 assert.equal(
