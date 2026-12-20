@@ -54,7 +54,7 @@ export function formatEventDateRange(
 
 export function formatEventLongDate(
   event: Pick<StoreEvent, "starts_at" | "ends_at">,
-  storeTimeZone: string = DEFAULT_STORE_TIME_ZONE,
+  storeTimeZone: string | null = DEFAULT_STORE_TIME_ZONE,
 ): string {
   const { timeZone, longDate, time } = createFormatters(storeTimeZone);
   const start = new Date(event.starts_at);
@@ -77,7 +77,7 @@ export function formatEventLongDate(
 
 export function formatEventDay(
   event: Pick<StoreEvent, "starts_at">,
-  storeTimeZone: string = DEFAULT_STORE_TIME_ZONE,
+  storeTimeZone: string | null = DEFAULT_STORE_TIME_ZONE,
 ) {
   const { day, month } = createFormatters(storeTimeZone);
   const start = new Date(event.starts_at);
