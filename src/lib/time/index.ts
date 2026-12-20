@@ -393,7 +393,7 @@ function collectIntervals(schedule: ScheduleEntryLike[] | null | undefined, anch
     if (!entry) continue;
     intervals.push(...buildIntervalsForDay(dateKey, entry, tz));
   }
-  return intervals.sort((a, b) => a.start - b.start);
+  return intervals.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
 /**
