@@ -197,16 +197,6 @@ export function parseStoreWallDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE
   const isoLocal = `${m[1]}T${m[2]}:${m[3] ?? "00"}`;
   const d = tzDate(isoLocal, tz);
   if (Number.isNaN(d.getTime())) return null;
-
-  // Reject invalid dates and local wall times inside a DST spring-forward gap.
-  const roundTrip = tempoFormat({
-    date: d,
-    format: "YYYY-MM-DDTHH:mm:ss",
-    tz,
-    locale: "en-US",
-  });
-  if (roundTrip !== isoLocal) return null;
-
   return d;
 }
 
@@ -272,7 +262,6 @@ function buildIntervalsForDay(dateKey, scheduleEntry, tz) {
   const turns = normalizeTurns(scheduleEntry);
   for (const turn of turns) {
     if (!turn.open) continue;
-    const start = tzDate(`${dateKey}T${String(turn.apertura).slice(0, 8).padEnd(8, ":00".slice(String(turn.apertura).slice(0,8).length))}`, tz);
     // simpler: build from hh:mm:ss
     const openStr = String(turn.apertura).length === 5 ? `${turn.apertura}:00` : String(turn.apertura).slice(0, 8);
     const closeStr = String(turn.cierre).length === 5 ? `${turn.cierre}:00` : String(turn.cierre).slice(0, 8);
