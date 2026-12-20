@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { tzDate } from "@formkit/tempo";
 import {
   getStoreDayRange,
   getStoreWeekRange,
@@ -13,11 +12,15 @@ assert.equal(
   null,
   "A civil time skipped by the spring DST transition must be rejected.",
 );
-const debugValid = tzDate("2026-03-08T03:30:00", zone);
-console.log("DST debug", debugValid.toISOString(), new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(debugValid));
+const validAfterGap = parseStoreWallDateTime("2026-03-08T03:30", zone);
 assert.ok(
-  parseStoreWallDateTime("2026-03-08T03:30", zone),
+  validAfterGap,
   "A valid civil time after the spring DST transition must parse.",
+);
+assert.equal(
+  validAfterGap.toISOString(),
+  "2026-03-08T07:30:00.000Z",
+  "The post-transition wall time must resolve to the correct UTC instant.",
 );
 
 const springDay = getStoreDayRange("2026-03-08", zone);
