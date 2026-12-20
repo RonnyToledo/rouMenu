@@ -67,5 +67,5 @@ jobs:
       - name: Production build
         run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_SUPABASE_URL: https://lwuooleghpdcgnmgubdt.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_h2On2NIwZ8dKakd0Br01xg_vfO21fLp
