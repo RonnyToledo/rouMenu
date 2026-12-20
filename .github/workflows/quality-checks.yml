@@ -62,3 +62,6 @@ jobs:
 
       - name: Store timezone/DST regression checks
         run: node --experimental-strip-types scripts/check-store-time.mjs
+
+      - name: Production build
+        run: npm run build
