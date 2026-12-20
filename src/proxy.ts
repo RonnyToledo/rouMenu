@@ -12,6 +12,20 @@ import { monitoringFetch } from "@/lib/monitoring/capture";
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
+  // OAuth callback exchanges its own code for a session; do not race that
+  // exchange with a refresh based on the previous cookie.
+  if (request.nextUrl.pathname === "/auth/callback") {
+    return supabaseResponse;
+  }
+
+  // Router prefetches should not rotate tokens ahead of the real navigation.
+  if (
+    request.headers.has("next-router-prefetch") ||
+    request.headers.has("next-router-segment-prefetch")
+  ) {
+    return supabaseResponse;
+  }
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
