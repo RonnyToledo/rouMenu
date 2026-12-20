@@ -6,10 +6,9 @@ export type ResolvedTimeZone = {
   source: "store" | "fallback" | "invalid-fallback";
   valid: boolean;
 };
-type TempoFormatPattern = Parameters<typeof tempoFormat>[0]["format"];
 type FormatStoreOptions = {
   locale?: string;
-  format?: TempoFormatPattern;
+  format?: string | { date?: string; time?: string };
   fallback?: string;
 };
 type StoreDateParts = {
@@ -179,8 +178,8 @@ export function formatStoreDate(value: InstantInput, timeZone: string = DEFAULT_
   if (!d) return opts.fallback ?? "—";
   const tz = resolveStoreTimeZone(timeZone).timeZone;
   const locale = opts.locale ?? "es-CU";
-  const format = (opts.format ?? "medium") as TempoFormatPattern;
-  return tempoFormat({ date: d, format, tz, locale });
+  const format = opts.format ?? "medium";
+  return tempoFormat({ date: d, format: format as never, tz, locale });
 }
 
 export function formatStoreDateTime(value: InstantInput, timeZone: string = DEFAULT_STORE_TIME_ZONE, opts: FormatStoreOptions = {}): string {
