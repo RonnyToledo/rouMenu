@@ -272,7 +272,7 @@ export function getStoreWeekRange(anchor: InstantInput, timeZone: string = DEFAU
  */
 export function parseStoreWallDateTime(value: unknown, timeZone: string = DEFAULT_STORE_TIME_ZONE): Date | null {
   if (typeof value !== "string") return null;
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?$/.exec(value.trim());
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
   if (!match) return null;
 
   const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
