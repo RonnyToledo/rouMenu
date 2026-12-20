@@ -279,13 +279,20 @@ export function parseStoreWallDateTime(value: unknown, timeZone: string = DEFAUL
   const isoLocal = `${m[1]}T${m[2]}:${m[3] ?? "00"}`;
   const d = tzDate(isoLocal, tz);
   if (Number.isNaN(d.getTime())) return null;
-  // Rechaza horas civiles inexistentes durante el salto de horario de verano.
-  const roundTrip = tempoFormat({
-    date: d,
-    format: "YYYY-MM-DDTHH:mm:ss",
-    tz,
-    locale: "en-US",
-  });
+  // Verifica la hora civil real con Intl: tzDate normaliza los huecos DST.
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const part = (type: string) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  const roundTrip = `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:${part("second")}`;
   if (roundTrip !== isoLocal) return null;
   return d;
 }
