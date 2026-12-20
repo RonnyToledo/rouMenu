@@ -6,9 +6,10 @@ export type ResolvedTimeZone = {
   source: "store" | "fallback" | "invalid-fallback";
   valid: boolean;
 };
+type TempoFormatPattern = Parameters<typeof tempoFormat>[0]["format"];
 type FormatStoreOptions = {
   locale?: string;
-  format?: string | { date?: string; time?: string };
+  format?: TempoFormatPattern;
   fallback?: string;
 };
 type StoreDateParts = {
@@ -178,7 +179,7 @@ export function formatStoreDate(value: InstantInput, timeZone: string = DEFAULT_
   if (!d) return opts.fallback ?? "—";
   const tz = resolveStoreTimeZone(timeZone).timeZone;
   const locale = opts.locale ?? "es-CU";
-  const format = opts.format ?? "medium";
+  const format = (opts.format ?? "medium") as TempoFormatPattern;
   return tempoFormat({ date: d, format, tz, locale });
 }
 
@@ -292,7 +293,7 @@ export function parseStoreWallDateTime(value: unknown, timeZone: string = DEFAUL
 
 export function validateDateTime(value: unknown, kind: string = "instant"): ValidateDateTimeResult {
   if (kind === "instant") {
-    const d = toUTC(value);
+    const d = toUTC(value as InstantInput);
     return d ? { ok: true, value: d } : { ok: false, error: "INVALID_INSTANT" };
   }
   if (kind === "date-only") {
@@ -377,7 +378,7 @@ function buildIntervalsForDay(dateKey: string, scheduleEntry: ScheduleEntryLike 
     }
     if (endAt > startAt) intervals.push({ start: startAt, end: endAt, es_24h: false, turn });
   }
-  return intervals.sort((a, b) => a.start - b.start);
+  return intervals.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
 function collectIntervals(schedule: ScheduleEntryLike[] | null | undefined, anchorDateKey: string, tz: string, dayOffsets: number[]): ScheduleInterval[] {
@@ -387,7 +388,7 @@ function collectIntervals(schedule: ScheduleEntryLike[] | null | undefined, anch
     const d = new Date(base.getTime() + offsetDays * 86400000);
     const dateKey = getStoreDateKey(d, tz);
     const parts = getStoreParts(d, tz);
-    if (!parts) continue;
+    if (!dateKey || !parts) continue;
     const entry = getDaySchedule(schedule, parts.weekday, DAY_NAMES_ES[parts.weekday]);
     if (!entry) continue;
     intervals.push(...buildIntervalsForDay(dateKey, entry, tz));
