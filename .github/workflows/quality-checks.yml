@@ -49,6 +49,7 @@ jobs:
           src/lib/store/event-data.ts
           src/lib/store/storeData.ts
           src/lib/store/orderAvailability.ts
+          src/lib/time/index.ts
           src/hooks/useOrderSubmission.ts
           src/services/actions.ts
           src/services/blogService.tsx
