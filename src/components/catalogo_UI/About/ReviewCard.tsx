@@ -103,7 +103,7 @@ function StarRating({ star }: { star: number }) {
 
 type Author = Pick<Review, "user" | "user_id" | "created_at">;
 
-function AuthorRow({ user, user_id, created_at }: Author) {
+function AuthorRow({ user, user_id, created_at, timeZone = "America/Havana" }: Author & { timeZone?: string }) {
   const { store } = useContext(MyContext);
   const owner = isOwnerAuthor({ user, user_id }, store);
 
@@ -239,6 +239,7 @@ function ReplyItem({
   cmt,
   replies = [],
   onRefresh,
+  timeZone = "America/Havana",
 }: ReplyItemProps) {
   const { user: userProfile, requireAuth } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -400,7 +401,7 @@ function ReplyItem({
 
   return (
     <div className="space-y-2.5 rounded-r-xl border-l-2 border-primary bg-secondary/60 p-3 sm:p-4">
-      <AuthorRow user={user} user_id={user_id} created_at={created_at} />
+      <AuthorRow user={user} user_id={user_id} created_at={created_at} timeZone={timeZone} />
       {cmt && (
         <p className="wrap-break-word text-sm leading-relaxed text-foreground">
           {cmt}
@@ -441,6 +442,7 @@ function ReplyItem({
               rootCommentId={rootCommentId}
               table={table}
               onRefresh={onRefresh}
+              timeZone={timeZone}
             />
           ))}
         </div>
@@ -579,6 +581,7 @@ type ReviewCardProps = Review & {
   table?: RepliesTable;
   reviewTable?: ReviewTable;
   onRefresh?: () => void;
+  timeZone?: string;
 };
 
 function ReviewThread({
