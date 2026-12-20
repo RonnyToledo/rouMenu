@@ -69,3 +69,6 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://lwuooleghpdcgnmgubdt.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_h2On2NIwZ8dKakd0Br01xg_vfO21fLp
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://lwuooleghpdcgnmgubdt.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_h2On2NIwZ8dKakd0Br01xg_vfO21fLp
