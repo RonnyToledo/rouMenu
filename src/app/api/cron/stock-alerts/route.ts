@@ -10,6 +10,13 @@ import { timingSafeEqual } from "node:crypto";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+type ClaimedStockAlert = {
+  id: number | string;
+  product_id: string;
+  variant_id: string | null;
+  email: string;
+};
+
 function hasCronAuthorization(request: NextRequest): boolean {
   const expected = process.env.CRON_SECRET;
   const authorization = request.headers.get("authorization");
@@ -77,10 +84,11 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseAdminClient();
 
     // Claim atómico: evita que dos ejecuciones concurrentes envíen el mismo correo.
-    const { data: alerts, error: alertsError } = await supabase.rpc(
+    const { data: claimedAlerts, error: alertsError } = await supabase.rpc(
       "claim_stock_alerts",
       { p_limit: 200 },
     );
+    const alerts = (claimedAlerts ?? []) as ClaimedStockAlert[];
 
     if (alertsError) {
       console.error("[stock-alerts] Could not load alerts:", alertsError);
