@@ -69,6 +69,28 @@ with check (
   )
 );
 
+create or replace function public.get_public_store_features(tienda_slug text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select case
+    when public.is_public_store(store.id_uuid) then jsonb_build_object(
+      'stock_alerts', coalesce(public.store_has_feature(store.id_uuid, 'stock_alerts'), false),
+      'product_comparison', coalesce(public.store_has_feature(store.id_uuid, 'product_comparison'), false)
+    )
+    else '{}'::jsonb
+  end
+  from public.stores as store
+  where store.slug = tienda_slug
+  limit 1;
+$function$;
+
+revoke all on function public.get_public_store_features(text) from public;
+grant execute on function public.get_public_store_features(text) to anon, authenticated, service_role;
+
 create or replace function private.invoke_stock_alerts_cron()
 returns bigint
 language plpgsql
