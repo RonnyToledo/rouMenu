@@ -593,6 +593,10 @@ function normalizeStorePayload(payload: unknown): AppState | null {
     cart_enabled: bool(false, store.cart_enabled, store.carrito),
     delivery_enabled: bool(false, store.delivery_enabled, store.domicilio),
     stock_enabled: bool(false, store.stock_enabled, store.stocks),
+    feature_flags: {
+      stock_alerts: bool(false, (store.feature_flags as Record<string, unknown> | undefined)?.stock_alerts),
+      product_comparison: bool(false, (store.feature_flags as Record<string, unknown> | undefined)?.product_comparison),
+    },
     marketing: Boolean(store.marketing),
     login_enabled: bool(false, store.login_enabled, store.login),
     local_enabled: bool(false, store.local_enabled, store.local),
@@ -721,6 +725,18 @@ export async function getStoreShell(
   // consultamos aparte (RLS permite leer variantes de productos públicos).
   const mergedPayload = await mergeVariantSecondaryImages(supabase, data);
   const payload = mergedPayload as Record<string, unknown>;
+
+  const { data: publicFeatures, error: featureError } = await supabase.rpc(
+    "get_public_store_features",
+    { tienda_slug: shop },
+  );
+  if (featureError) {
+    console.warn("getStoreShell feature flags unavailable; hiding gated controls:", featureError.message);
+  }
+  payload.feature_flags = {
+    stock_alerts: publicFeatures?.stock_alerts === true,
+    product_comparison: publicFeatures?.product_comparison === true,
+  };
 
   // get_store_shell no expone editor_id; lo resolvemos aparte para permisos/autoría.
   if (!payload.Editor && !payload.editor_id) {
