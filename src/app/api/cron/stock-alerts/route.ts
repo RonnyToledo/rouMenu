@@ -103,7 +103,11 @@ export async function GET(request: NextRequest) {
     }
 
     const variantIds = [
-      ...new Set(alerts.map((a) => a.variant_id).filter(Boolean)),
+      ...new Set(
+        alerts
+          .map((alert) => alert.variant_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
     ];
     const { data: variants, error: variantsError } = await supabase
       .from("product_variants")
@@ -194,7 +198,9 @@ export async function GET(request: NextRequest) {
     }
     const enabledStoreIds = new Set(featureChecks.filter((item) => item.enabled).map((item) => item.storeId));
     const eligibleAlerts = alerts.filter((alert) => {
-      const variant = variantMap.get(alert.variant_id);
+      const variant = alert.variant_id
+        ? variantMap.get(alert.variant_id)
+        : undefined;
       const storeId = variant ? storeIdByProductId.get(variant.product_id) : null;
       return Boolean(storeId && enabledStoreIds.has(storeId));
     });
