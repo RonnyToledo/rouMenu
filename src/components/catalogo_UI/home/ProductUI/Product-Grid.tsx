@@ -136,11 +136,13 @@ export default React.memo(function ProductGrid({
           isInStock={isInStock}
           currentCurrency={currentCurrency}
         />
-        <CompareToggle
-          productId={product.product_id}
-          title={product.title}
-          className="absolute right-3 top-3"
-        />
+        {store.feature_flags?.product_comparison === true ? (
+          <CompareToggle
+            productId={product.product_id}
+            title={product.title}
+            className="absolute right-3 top-3"
+          />
+        ) : null}
       </motion.div>
     );
   }
@@ -177,11 +179,13 @@ export default React.memo(function ProductGrid({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.15 + i * 0.05, duration: 0.4, ease: "easeOut" }}
     >
-      <CompareToggle
-        productId={product.product_id}
-        title={product.title}
-        className="absolute right-1.5 top-1.5 z-10 size-8"
-      />
+      {store.feature_flags?.product_comparison === true ? (
+        <CompareToggle
+          productId={product.product_id}
+          title={product.title}
+          className="absolute right-1.5 top-1.5 z-10 size-8"
+        />
+      ) : null}
 
       {/* ── Image block ── */}
       <Link
@@ -331,7 +335,11 @@ export default React.memo(function ProductGrid({
                 <TbShoppingCart className="size-4" />
               </Button>
             ) : (
-              <EclipseCartAction product={product} isInStock={isInStock} />
+              <EclipseCartAction
+                product={product}
+                isInStock={isInStock}
+                stockAlertsEnabled={store.feature_flags?.stock_alerts === true}
+              />
             ))}
         </div>
       </div>
@@ -375,11 +383,16 @@ function EclipseBadge({
 function EclipseCartAction({
   product,
   isInStock,
+  stockAlertsEnabled,
 }: {
   product: Product;
   isInStock: number;
+  stockAlertsEnabled: boolean;
 }) {
   if (!isInStock) {
+    if (!stockAlertsEnabled) {
+      return <span className="px-2 text-xs text-muted-foreground">Agotado</span>;
+    }
     return (
       <StockAlertButton
         productId={product.product_id}
