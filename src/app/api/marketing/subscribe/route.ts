@@ -67,13 +67,6 @@ export async function POST(request: NextRequest) {
     ) {
       return response("Las suscripciones no están disponibles en esta tienda.", 403);
     }
-    if (store.plan_expires_at) {
-      const expiresAt = Date.parse(store.plan_expires_at);
-      if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-        return response("Las suscripciones no están disponibles en esta tienda.", 403);
-      }
-    }
-
     const secret = process.env.MARKETING_UNSUBSCRIBE_SECRET;
     if (!secret) {
       console.error("[marketing/subscribe] Unsubscribe secret is not configured.");
