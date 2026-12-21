@@ -551,11 +551,13 @@ export default function ProductDetailsPage({
               )}
             </div>
             <div className="flex items-center gap-1">
-              <CompareToggle
-                variant="button"
-                productId={product.product_id || id}
-                title={product.title}
-              />
+              {store.feature_flags?.product_comparison === true ? (
+                <CompareToggle
+                  variant="button"
+                  productId={product.product_id || id}
+                  title={product.title}
+                />
+              ) : null}
               <ShareProductDrawer
                 title={cartTitle}
                 descripcion={fixMojibake(product.description)}
@@ -892,12 +894,14 @@ export default function ProductDetailsPage({
             </button>
           </div>,
         )
-      ) : (
+      ) : store.feature_flags?.stock_alerts === true ? (
         <StockAlertButton
           productId={product.product_id}
           variantId={product.selected_variant.id}
           variant="full"
         />
+      ) : (
+        <span className="text-sm text-muted-foreground">Producto agotado</span>
       )}
     </main>
   );

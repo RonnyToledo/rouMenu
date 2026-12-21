@@ -396,6 +396,10 @@ export interface AppState {
   cart_enabled: boolean;
   delivery_enabled: boolean;
   stock_enabled: boolean;
+  feature_flags?: {
+    stock_alerts: boolean;
+    product_comparison: boolean;
+  };
   marketing: boolean;
   login_enabled: boolean;
   local_enabled: boolean;
@@ -505,6 +509,10 @@ export const initialState: AppState = {
   cart_enabled: true,
   delivery_enabled: false,
   stock_enabled: false,
+  feature_flags: {
+    stock_alerts: false,
+    product_comparison: false,
+  },
   marketing: false,
   login_enabled: false,
   local_enabled: false,

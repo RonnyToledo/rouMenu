@@ -10,6 +10,13 @@ import { timingSafeEqual } from "node:crypto";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+type ClaimedStockAlert = {
+  id: number | string;
+  product_id: string;
+  variant_id: string | null;
+  email: string;
+};
+
 function hasCronAuthorization(request: NextRequest): boolean {
   const expected = process.env.CRON_SECRET;
   const authorization = request.headers.get("authorization");
@@ -76,13 +83,12 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = getSupabaseAdminClient();
 
-    // Alertas activas sin notificar
-    const { data: alerts, error: alertsError } = await supabase
-      .from("stock_alerts")
-      .select("id, product_id, variant_id, email")
-      .eq("active", true)
-      .is("notified_at", null)
-      .limit(200);
+    // Claim atómico: evita que dos ejecuciones concurrentes envíen el mismo correo.
+    const { data: claimedAlerts, error: alertsError } = await supabase.rpc(
+      "claim_stock_alerts",
+      { p_limit: 200 },
+    );
+    const alerts = (claimedAlerts ?? []) as ClaimedStockAlert[];
 
     if (alertsError) {
       console.error("[stock-alerts] Could not load alerts:", alertsError);
@@ -97,7 +103,11 @@ export async function GET(request: NextRequest) {
     }
 
     const variantIds = [
-      ...new Set(alerts.map((a) => a.variant_id).filter(Boolean)),
+      ...new Set(
+        alerts
+          .map((alert) => alert.variant_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
     ];
     const { data: variants, error: variantsError } = await supabase
       .from("product_variants")
@@ -112,13 +122,14 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Mapa productId -> shopKey (sitioweb) para armar deep links correctos:
-    // /t/{shopKey}/producto/{productId}
+    // Mapas de producto/tienda para validar el plan y construir los enlaces.
+    const variantMap = new Map((variants || []).map((v) => [v.id, v]));
     const productIds = [
       ...new Set((variants || []).map((v) => v.product_id).filter(Boolean)),
     ];
     const shopKeyByProductId = new Map<string, string>();
     const productNameById = new Map<string, string>();
+    const storeIdByProductId = new Map<string, string>();
     if (productIds.length > 0) {
       const { data: products, error: productsError } = await supabase
         .from("products")
@@ -126,12 +137,17 @@ export async function GET(request: NextRequest) {
         .in("product_id", productIds);
 
       if (productsError) {
+        await supabase.from("stock_alerts").update({ processing_at: null }).in("id", alerts.map((a) => a.id));
         console.error("[stock-alerts] Could not load products:", productsError);
+        return NextResponse.json({ error: "Unable to load products" }, { status: 503 });
       } else {
         const productList = (products || []).filter(
           (p: { store_id: string; product_id: string; title?: string }) =>
             p.store_id,
         );
+        for (const product of productList) {
+          storeIdByProductId.set(product.product_id, product.store_id);
+        }
         const storeIds = [
           ...new Set(productList.map((p) => p.store_id).filter(Boolean)),
         ] as string[];
@@ -142,7 +158,9 @@ export async function GET(request: NextRequest) {
             .in("id_uuid", storeIds);
 
           if (storesError) {
+            await supabase.from("stock_alerts").update({ processing_at: null }).in("id", alerts.map((a) => a.id));
             console.error("[stock-alerts] Could not load stores:", storesError);
+            return NextResponse.json({ error: "Unable to load stores" }, { status: 503 });
           }
           const storesById = new Map(
             (stores || []).map((s: { id_uuid: string; slug: string }) => [
@@ -163,13 +181,41 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const variantMap = new Map((variants || []).map((v) => [v.id, v]));
+    const storeIds = [...new Set([...storeIdByProductId.values()])];
+    const featureChecks = await Promise.all(
+      storeIds.map(async (storeId) => {
+        const { data, error } = await supabase.rpc("store_has_feature", {
+          p_store_id: storeId,
+          p_feature_key: "stock_alerts",
+        });
+        return { storeId, enabled: data === true, error };
+      }),
+    );
+    if (featureChecks.some((item) => item.error)) {
+      await supabase.from("stock_alerts").update({ processing_at: null }).in("id", alerts.map((a) => a.id));
+      console.error("[stock-alerts] Could not verify store entitlements:", featureChecks.find((item) => item.error)?.error);
+      return NextResponse.json({ error: "Unable to verify stock alert entitlements" }, { status: 503 });
+    }
+    const enabledStoreIds = new Set(featureChecks.filter((item) => item.enabled).map((item) => item.storeId));
+    const eligibleAlerts = alerts.filter((alert) => {
+      const variant = alert.variant_id
+        ? variantMap.get(alert.variant_id)
+        : undefined;
+      const storeId = variant ? storeIdByProductId.get(variant.product_id) : null;
+      return Boolean(storeId && enabledStoreIds.has(storeId));
+    });
+    const skippedByPlan = alerts.length - eligibleAlerts.length;
+    const skippedAlerts = alerts.filter((alert) => !eligibleAlerts.some((item) => item.id === alert.id));
+    if (skippedAlerts.length > 0) {
+      await supabase.from("stock_alerts").update({ processing_at: null }).in("id", skippedAlerts.map((a) => a.id));
+    }
+
     let sent = 0;
     let failed = 0;
     let skipped = 0;
     let stateUpdateFailed = 0;
 
-    for (const alert of alerts) {
+    for (const alert of eligibleAlerts) {
       const variant = alert.variant_id
         ? variantMap.get(alert.variant_id)
         : null;
@@ -177,6 +223,7 @@ export async function GET(request: NextRequest) {
       // Solo notificar si hay stock disponible
       if (!variant || !variant.stock || variant.stock <= 0) {
         skipped += 1;
+        await supabase.from("stock_alerts").update({ processing_at: null }).eq("id", alert.id);
         continue;
       }
 
@@ -215,7 +262,7 @@ export async function GET(request: NextRequest) {
 
         const { error: updateError } = await supabase
           .from("stock_alerts")
-          .update({ notified_at: new Date().toISOString(), active: false })
+          .update({ notified_at: new Date().toISOString(), active: false, processing_at: null })
           .eq("id", alert.id);
         if (updateError) {
           console.error(
@@ -226,6 +273,7 @@ export async function GET(request: NextRequest) {
         }
       } catch (error) {
         console.error("[stock-alerts] Failed to send email:", error);
+        await supabase.from("stock_alerts").update({ processing_at: null }).eq("id", alert.id);
         failed += 1;
       }
     }
@@ -234,7 +282,8 @@ export async function GET(request: NextRequest) {
       checked: alerts.length,
       sent,
       failed,
-      skipped,
+      skipped: skipped + skippedByPlan,
+      skippedByPlan,
       stateUpdateFailed,
     });
   } catch (error) {
