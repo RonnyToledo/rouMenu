@@ -15,7 +15,6 @@ import { SITE_URL } from "@/lib/seo/siteMeta";
 
 export const runtime = "nodejs";
 
-const MARKETING_PLANS = new Set(["growth", "pro", "business"]);
 const RESEND_COOLDOWN_MS = 5 * 60 * 1000;
 
 function response(message: string, status = 200) {
@@ -49,9 +48,21 @@ export async function POST(request: NextRequest) {
     if (!store?.store_id || !store.slug || store.slug !== shop) {
       return response("No se encontró el catálogo.", 404);
     }
+    const supabase = getSupabaseAdminClient();
+    const { data: subscriptionsEnabled, error: featureError } = await supabase.rpc(
+      "store_has_feature",
+      {
+        p_store_id: store.store_id,
+        p_feature_key: "marketing_subscriptions",
+      },
+    );
+    if (featureError) {
+      console.error("[marketing/subscribe] Could not verify plan feature:", featureError);
+      return response("No se pudo verificar la disponibilidad de suscripciones.", 503);
+    }
     if (
       !store.marketing ||
-      !MARKETING_PLANS.has(store.plan_id) ||
+      subscriptionsEnabled !== true ||
       store.active === false
     ) {
       return response("Las suscripciones no están disponibles en esta tienda.", 403);
@@ -69,7 +80,6 @@ export async function POST(request: NextRequest) {
       return response("No se pudo procesar la suscripción en este momento.", 503);
     }
 
-    const supabase = getSupabaseAdminClient();
     const { data: existing, error: existingError } = await supabase
       .from("store_marketing_subscribers")
       .select("status, updated_at")
