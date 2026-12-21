@@ -107,6 +107,41 @@ $function$;
 revoke all on function private.invoke_stock_alerts_cron() from public, anon, authenticated;
 grant execute on function private.invoke_stock_alerts_cron() to postgres;
 
+create or replace function private.schedule_stock_alerts_cron()
+returns bigint
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_job_id bigint;
+begin
+  if not exists (
+    select 1
+    from vault.decrypted_secrets
+    where name = 'roumenu_stock_alerts_cron_secret'
+      and nullif(decrypted_secret, '') is not null
+  ) then
+    raise exception 'Create the Vault secret roumenu_stock_alerts_cron_secret first';
+  end if;
+
+  perform cron.unschedule(jobid)
+  from cron.job
+  where jobname = 'stock-alerts';
+
+  select cron.schedule(
+    'stock-alerts',
+    '0 8 * * *',
+    'select private.invoke_stock_alerts_cron();'
+  ) into v_job_id;
+
+  return v_job_id;
+end;
+$function$;
+
+revoke all on function private.schedule_stock_alerts_cron() from public, anon, authenticated;
+grant execute on function private.schedule_stock_alerts_cron() to postgres;
+
 -- The schedule is installed only when the existing Vercel CRON_SECRET has
 -- been copied into Supabase Vault as roumenu_stock_alerts_cron_secret.
 do $schedule$
@@ -117,15 +152,7 @@ begin
     where name = 'roumenu_stock_alerts_cron_secret'
       and nullif(decrypted_secret, '') is not null
   ) then
-    perform cron.unschedule(jobid)
-    from cron.job
-    where jobname = 'stock-alerts';
-
-    perform cron.schedule(
-      'stock-alerts',
-      '0 8 * * *',
-      'select private.invoke_stock_alerts_cron();'
-    );
+    perform private.schedule_stock_alerts_cron();
   end if;
 end;
 $schedule$;
