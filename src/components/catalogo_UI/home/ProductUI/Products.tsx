@@ -7,7 +7,6 @@ import { MyContext } from "@/context/MyContext";
 import { useCatalog } from "@/context/domainContexts";
 import {
   deduplicateProductsByProductId,
-  getCategoriesWithProducts,
   getUncategorizedProducts,
 } from "@/lib/catalog/categorySelectors";
 import { AppState, Category, Product } from "@/types/InitialStatus";
@@ -33,7 +32,7 @@ type FlatItem =
 
 export default function Products() {
   const { store } = useContext(MyContext);
-  const { categories, products, hasMore, loadingMore, loadMore } = useCatalog();
+  const { categories, products, totalCount, hasMore, loadingMore, loadMore, searchCatalog } = useCatalog();
   const { sentinelRef } = useStickyHeader();
   const router = useRouter();
   const pathname = usePathname();
@@ -54,6 +53,17 @@ export default function Products() {
     }, 0);
     return () => window.clearTimeout(timeout);
   }, [searchParams]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void searchCatalog(
+        query,
+        categoryFilter === "all" ? null : categoryFilter,
+        onlyAvailable,
+      );
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [query, categoryFilter, onlyAvailable, searchCatalog]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -79,11 +89,16 @@ export default function Products() {
 
   const sortedCategories = useMemo(() => {
     if (!categories || !products) return [];
-    return getCategoriesWithProducts(
-      categories,
-      products,
-      store.isPremiumMember,
-    ).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    const categoryIdsOnPage = new Set(
+      products.map((product) => product.category_id).filter(Boolean),
+    );
+    return categories
+      .filter(
+        (category) =>
+          (!category.premium || store.isPremiumMember) &&
+          (Number(category.product_count ?? 0) > 0 || categoryIdsOnPage.has(category.id)),
+      )
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   }, [categories, products, store.isPremiumMember]);
 
   const uncategorizedProducts = useMemo(() => {
