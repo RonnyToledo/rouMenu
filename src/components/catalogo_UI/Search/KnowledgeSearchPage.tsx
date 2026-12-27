@@ -69,23 +69,34 @@ export default function KnowledgeSearchPage({ shop }: { shop: string }) {
   const syncedQuery = useRef(urlQuery);
 
   useEffect(() => {
-    try {
-      const stored: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
-      setRecent(
-        Array.isArray(stored)
-          ? stored.filter((item): item is string => typeof item === "string").slice(0, 10)
-          : [],
-      );
-    } catch {
-      setRecent([]);
-    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      try {
+        const stored: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
+        setRecent(
+          Array.isArray(stored)
+            ? stored.filter((item): item is string => typeof item === "string").slice(0, 10)
+            : [],
+        );
+      } catch {
+        setRecent([]);
+      }
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [recentKey]);
 
   useEffect(() => {
-    if (urlQuery !== syncedQuery.current) {
+    if (urlQuery === syncedQuery.current) return;
+    const timer = window.setTimeout(() => {
       syncedQuery.current = urlQuery;
       setQuery(urlQuery);
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [urlQuery]);
 
   const saveRecent = useCallback(
