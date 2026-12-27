@@ -83,11 +83,17 @@ export default function CompareView({
           setBrowseStoreSlug(store.slug);
           setBrowsePage(payload.page ?? 1);
           setBrowseHasMore(payload.hasMore === true);
+          setLoadingBrowseMore(false);
         }
       })
       .catch((error) => {
         console.error("Comparison catalog lookup failed:", error);
-        if (!cancelled) setBrowseProducts([]);
+        if (!cancelled) {
+          setBrowseProducts([]);
+          setBrowseStoreSlug("");
+          setBrowseHasMore(false);
+          setLoadingBrowseMore(false);
+        }
       });
     return () => { cancelled = true; };
   }, [store.slug]);
