@@ -11,7 +11,7 @@ export default async function Page({
   const { shop } = await params;
   const result = await getPublicCatalogPage(shop, { page: 1, pageSize: 60 });
   return (
-    <RouteCatalogProvider initialPage={result} shop={shop}>
+    <RouteCatalogProvider key={shop + ":home"} initialPage={result} shop={shop}>
       <HomeContent />
     </RouteCatalogProvider>
   );
