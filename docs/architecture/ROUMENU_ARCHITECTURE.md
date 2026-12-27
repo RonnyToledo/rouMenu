@@ -24,6 +24,14 @@ El inventario de Git del inicio de esta auditoría encontró aproximadamente 382
 
 ### Problemas concretos verificados
 
+Además, el inventario identificó archivos que requieren descomposición antes de una reorganización física masiva:
+- `src/components/home_UI/Home/Home.tsx` (~51 KB): separar composición de página, secciones de marketing y modelos de demostración.
+- `src/components/catalogo_UI/Specific/ProductDetailsPage.tsx` (~36 KB): separar selección de variante, disponibilidad, precio, acciones y contenido informativo.
+- `src/components/home_UI/Home/CatalogsPage.tsx` (~35 KB): separar carga/filtrado de la vista de catálogo y sus estados.
+- `src/components/catalogo_UI/About/ReviewCard.tsx` (~33 KB, más de 1.000 líneas): extraer hilo, respuestas, acciones de autor y validaciones.
+- `src/context/domainContexts.tsx` (~33 KB antes de extraer contratos; sigue siendo un orquestador grande): separar la lógica de cada provider, no solo sus tipos.
+- `src/lib/store/storeData.ts` (~30 KB): separar normalización de payloads, carga pública y ensamblado del modelo de tienda.
+
 1. `src/context/domainContexts.tsx` concentra los contextos de catálogo, moneda, carrito, comparación e interfaz en un archivo grande. Debe dividirse por dominio manteniendo un proveedor de composición.
 2. `src/types/InitialStatus.ts` es un contrato monolítico muy importado. Debe descomponerse por dominio y conservarse temporalmente como fachada de reexportación.
 3. `src/services/home-products.ts` y `src/services/home-products.tsx` contenían implementaciones paralelas. La variante `.tsx` antigua se eliminó; la implementación server-only `.ts` queda como canónica.
