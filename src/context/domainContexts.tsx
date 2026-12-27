@@ -13,7 +13,7 @@ import React, {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import type { AppState, Current, Product, ProductVariant } from "@/types/InitialStatus";
 import type { AppAction } from "@/reducer/reducerGeneral";
@@ -26,6 +26,22 @@ import {
   convertAndRoundCurrency,
   resolveForcedPrice,
 } from "@/lib/pricing/currency";
+import {
+  getCartLineKey,
+  getSafeQuantity,
+  isDefaultVariant,
+  mergeCartLine as mergeLines,
+} from "@/lib/cart/domainCart";
+import {
+  normalizeCompareIds,
+  setCompareSlotId,
+  swapCompareIds,
+  toggleCompareId,
+} from "@/lib/compare/domainCompare";
+import {
+  getCurrencyConversionFactor,
+  isCurrencyDisabled,
+} from "@/lib/pricing/domainCurrency";
 
 export interface StoreIdentityValue {
   storeId: string;
@@ -61,6 +77,7 @@ export interface CartValue {
 }
 export interface CompareValue {
   ids: string[];
+  products: Product[];
   toggle: (productId: string) => void;
   setSlot: (index: 0 | 1, productId: string | null) => void;
   swap: () => void;
@@ -90,7 +107,7 @@ export const CartContext = createContext<CartValue>({
   clear: () => undefined, setPurchaseUuid: () => undefined,
 });
 export const CompareContext = createContext<CompareValue>({
-  ids: [], toggle: () => undefined, setSlot: () => undefined,
+  ids: [], products: [], toggle: () => undefined, setSlot: () => undefined,
   swap: () => undefined, clear: () => undefined,
 });
 export const StoreUiContext = createContext<StoreUiValue>({
@@ -111,7 +128,7 @@ function readComparison(slug: string): string[] {
   try {
     const raw: unknown = JSON.parse(window.localStorage.getItem(comparisonKey(slug)) ?? "[]");
     const ids = Array.isArray(raw)
-      ? raw.filter((id): id is string => typeof id === "string").slice(0, 2)
+      ? normalizeCompareIds(raw)
       : EMPTY_IDS;
     comparisonCache.set(slug, ids);
     return ids;
@@ -122,7 +139,7 @@ function readComparison(slug: string): string[] {
 }
 function writeComparison(slug: string, ids: string[]) {
   if (!slug || typeof window === "undefined") return;
-  const normalized = ids.filter(Boolean).slice(0, 2);
+  const normalized = normalizeCompareIds(ids);
   comparisonCache.set(slug, normalized);
   try {
     window.localStorage.setItem(comparisonKey(slug), JSON.stringify(normalized));
@@ -134,19 +151,6 @@ function writeComparison(slug: string, ids: string[]) {
 function subscribeComparison(listener: () => void) {
   comparisonListeners.add(listener);
   return () => comparisonListeners.delete(listener);
-}
-function isDefaultVariant(variant: ProductVariant | undefined | null): boolean {
-  if (!variant?.id || variant.default_variant === true) return true;
-  const attributes = variant.attributes as Record<string, unknown> | undefined;
-  return attributes?.es_default === true || attributes?.tipo === "default";
-}
-export function getCartLineKey(productId: string, variant: ProductVariant | null | undefined) {
-  if (isDefaultVariant(variant)) return productId;
-  return productId + ":" + String(variant?.id ?? "");
-}
-function getSafeQuantity(value: unknown): number {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
 }
 function getVariantForProduct(product: Product, variantId: string | null): ProductVariant {
   if (variantId) {
@@ -179,15 +183,6 @@ function toSavedProducts(lines: Product[]): SavedProduct[] {
       if (variant?.id && !isDefaultVariant(variant)) saved.variantId = variant.id;
       return saved;
     });
-}
-function mergeLines(lines: Product[], nextLine: Product): Product[] {
-  const key = getCartLineKey(nextLine.product_id, nextLine.selected_variant);
-  const filtered = lines.filter(
-    (line) => getCartLineKey(line.product_id, line.selected_variant) !== key,
-  );
-  return getSafeQuantity(nextLine.selected_variant?.Cant) <= 0
-    ? filtered
-    : [...filtered, nextLine];
 }
 
 export function DomainContextsProvider({
@@ -416,7 +411,7 @@ export function DomainContextsProvider({
       const source = store.monedas.find((currency) => currency.id === sourceCurrencyId) ?? selectedCurrency;
       const sourceRate = Number(source.valor ?? 1) || 1;
       const targetRate = Number(selectedCurrency.valor ?? 1) || 1;
-      const factor = sourceRate / targetRate;
+      const factor = getCurrencyConversionFactor(sourceRate, targetRate);
       const force = variant.force_price?.[String(selectedCurrency.id)];
       const resolve = (value: number | null | undefined) =>
         resolveForcedPrice(
@@ -431,7 +426,7 @@ export function DomainContextsProvider({
         purchase_price: convertAndRoundCurrency(variant.purchase_price ?? 0, sourceRate, targetRate),
         packaging: convertAndRoundCurrency(variant.packaging ?? 0, sourceRate, targetRate),
         quantity_discounts: variant.quantity_discounts?.map((rule) => convertQuantityDiscount(rule, factor)) ?? [],
-        currencyDisabled: force?.mode === "disabled",
+        currencyDisabled: isCurrencyDisabled(variant.force_price, selectedCurrency.id),
       };
     },
     [selectedCurrency, store.monedas],
@@ -628,16 +623,45 @@ export function DomainContextsProvider({
     () => readComparison(store.slug),
     () => EMPTY_IDS,
   );
+  const [comparedProducts, setComparedProducts] = useState<Product[]>([]);
+  useEffect(() => {
+    if (!store.slug || storedCompareIds.length === 0) {
+      setComparedProducts([]);
+      return;
+    }
+    let cancelled = false;
+    void fetch(
+      "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productIds: storedCompareIds }),
+        cache: "no-store",
+      },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No se pudieron recuperar los productos comparados.");
+        return (await response.json()) as { products?: Product[] };
+      })
+      .then((payload) => {
+        if (!cancelled) {
+          setComparedProducts(Array.isArray(payload.products) ? payload.products : []);
+        }
+      })
+      .catch((error) => {
+        console.error("Comparison product lookup failed:", error);
+        if (!cancelled) setComparedProducts([]);
+      });
+    return () => { cancelled = true; };
+  }, [store.slug, storedCompareIds]);
+
   const toggle = useCallback(
     (productId: string) => {
       if (!productId || !store.slug) return;
       const current = readComparison(store.slug);
-      if (current.includes(productId)) {
-        writeComparison(store.slug, current.filter((id) => id !== productId));
-      } else if (current.length < 2) {
-        writeComparison(store.slug, [...current, productId]);
-      } else {
-        writeComparison(store.slug, [current[0], productId]);
+      const next = toggleCompareId(current, productId);
+      writeComparison(store.slug, next);
+      if (!current.includes(productId) && current.length >= 2) {
         toast.success("Comparación actualizada");
       }
     },
@@ -645,21 +669,20 @@ export function DomainContextsProvider({
   );
   const setSlot = useCallback(
     (index: 0 | 1, productId: string | null) => {
-      const next: (string | undefined)[] = [storedCompareIds[0], storedCompareIds[1]];
-      next[index] = productId ?? undefined;
-      writeComparison(store.slug, next.filter((id): id is string => Boolean(id)));
+      writeComparison(
+        store.slug,
+        setCompareSlotId(storedCompareIds, index, productId),
+      );
     },
     [store.slug, storedCompareIds],
   );
   const swap = useCallback(() => {
-    if (storedCompareIds.length === 2) {
-      writeComparison(store.slug, [storedCompareIds[1], storedCompareIds[0]]);
-    }
+    writeComparison(store.slug, swapCompareIds(storedCompareIds));
   }, [store.slug, storedCompareIds]);
   const clearComparison = useCallback(() => writeComparison(store.slug, []), [store.slug]);
   const compare = useMemo<CompareValue>(
-    () => ({ ids: storedCompareIds, toggle, setSlot, swap, clear: clearComparison }),
-    [storedCompareIds, toggle, setSlot, swap, clearComparison],
+    () => ({ ids: storedCompareIds, products: comparedProducts, toggle, setSlot, swap, clear: clearComparison }),
+    [storedCompareIds, comparedProducts, toggle, setSlot, swap, clearComparison],
   );
 
   const ui = useMemo(() => ({ cartOpen, setCartOpen }), [cartOpen, setCartOpen]);
@@ -683,9 +706,13 @@ export function RouteCatalogProvider({
   children, products,
 }: { children: ReactNode; products: Product[] }) {
   const parent = useContext(CatalogContext);
+  const currency = useContext(CurrencyContext);
   const value = useMemo(
-    () => ({ categories: parent.categories, products }),
-    [parent.categories, products],
+    () => ({
+      categories: parent.categories,
+      products: products.map(currency.convertProduct),
+    }),
+    [parent.categories, products, currency.convertProduct],
   );
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
