@@ -12,10 +12,10 @@ export default async function Page({
   const result = await getPublicCatalogPage(shop, {
     categoryId: uid,
     page: 1,
-    pageSize: 1500,
+    pageSize: 60,
   });
   return (
-    <RouteCatalogProvider products={result.products}>
+    <RouteCatalogProvider initialPage={result} shop={shop} categoryId={uid}>
       <Category categoria={uid} />
     </RouteCatalogProvider>
   );
