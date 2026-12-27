@@ -105,133 +105,6 @@ function parseMessages(value: unknown): ChatMessage[] | null {
   return messages.at(-1)?.role === "user" ? messages : null;
 }
 
-function selectCatalogProducts(
-  products: SalesAgentProduct[],
-  messages: ChatMessage[],
-) {
-  const stopWords = new Set([
-    "con",
-    "cual",
-    "cuales",
-    "como",
-    "cuanto",
-    "cuantos",
-    "de",
-    "del",
-    "desde",
-    "donde",
-    "el",
-    "ella",
-    "ellas",
-    "ellos",
-    "en",
-    "es",
-    "esta",
-    "este",
-    "estos",
-    "hay",
-    "la",
-    "las",
-    "lo",
-    "los",
-    "mas",
-    "me",
-    "mi",
-    "para",
-    "por",
-    "que",
-    "se",
-    "sin",
-    "su",
-    "te",
-    "tiene",
-    "tienen",
-    "un",
-    "una",
-    "uno",
-    "unos",
-    "unas",
-    "y",
-    "producto",
-    "productos",
-    "caracteristica",
-    "caracteristicas",
-    "propiedad",
-    "propiedades",
-    "recomienda",
-    "recomiendas",
-    "recomendar",
-    "combatir",
-    "ayudar",
-  ]);
-  const normalize = (value: string) =>
-    value
-      .toLocaleLowerCase("es")
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "");
-  const acneRelatedTerms = [
-    "acne",
-    "antiacne",
-    "barro",
-    "barros",
-    "espinilla",
-    "espinillas",
-    "grano",
-    "granos",
-    "granito",
-    "granitos",
-    "brote",
-    "brotes",
-  ];
-  const relatedTerms: Record<string, string[]> = {
-    acne: acneRelatedTerms,
-    antiacne: acneRelatedTerms,
-    barro: acneRelatedTerms,
-    barros: acneRelatedTerms,
-    grano: acneRelatedTerms,
-    granos: acneRelatedTerms,
-    granito: acneRelatedTerms,
-    granitos: acneRelatedTerms,
-    espinilla: acneRelatedTerms,
-    espinillas: acneRelatedTerms,
-    brote: acneRelatedTerms,
-    brotes: acneRelatedTerms,
-  };
-  const searchTerms = messages
-    .filter((message) => message.role === "user")
-    .slice(-3)
-    .flatMap(
-      (message) => normalize(message.content).match(/[\p{L}\p{N}]{3,}/gu) ?? [],
-    )
-    .filter((term) => !stopWords.has(term));
-  const uniqueTerms = [...new Set(searchTerms)];
-
-  return products
-    .map((product, index) => ({
-      product,
-      index,
-      score: uniqueTerms.reduce((score, term) => {
-        const title = normalize(product.title);
-        const details = normalize(`${product.description} ${product.category}`);
-        const searchVariants = relatedTerms[term] ?? [term];
-        const titleMatch = searchVariants.some((variant) =>
-          title.includes(variant),
-        );
-        const detailsMatch = searchVariants.some((variant) =>
-          details.includes(variant),
-        );
-        return (
-          score +
-          (titleMatch ? 4 : detailsMatch ? 2 : 0) +
-          (product.isFavorite && (titleMatch || detailsMatch) ? 0.5 : 0)
-        );
-      }, 0),
-    }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, MAX_CANDIDATE_PRODUCTS)
-    .map(({ product }) => product);
-}
-
 function toQuickProduct(product: SalesAgentProduct) {
   return {
     productId: product.productId,
@@ -522,11 +395,10 @@ export async function POST(
   const retrievedCandidates = [...productIdsFromKnowledge]
     .map((productId) => byProductId.get(productId))
     .filter((product): product is SalesAgentProduct => Boolean(product));
-  const candidates = (
-    retrievedCandidates.length > 0
-      ? retrievedCandidates
-      : selectCatalogProducts(catalog, messages)
-  ).slice(0, MAX_CANDIDATE_PRODUCTS);
+  // Solo se consideran candidatos recuperados por la búsqueda semántica/pública.
+  // Si no hay coincidencias, RouAI debe pedir precisión o responder sin productos,
+  // no improvisar recomendaciones a partir del orden del catálogo.
+  const candidates = retrievedCandidates.slice(0, MAX_CANDIDATE_PRODUCTS);
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
     console.error("Sales agent model name contains invalid characters.");

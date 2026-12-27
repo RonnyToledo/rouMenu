@@ -36,6 +36,20 @@ function numberValue(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function formatEventDate(value: string, timeZone: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat("es", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: timeZone || "UTC",
+    }).format(date);
+  } catch {
+    return date.toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
+  }
+}
+
 export default function KnowledgeSearchPage({ shop }: { shop: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -182,10 +196,12 @@ export default function KnowledgeSearchPage({ shop }: { shop: string }) {
     }
     if (record.entity_type === "event") {
       const startsAt = textValue(meta.starts_at);
+      const timeZone = textValue(meta.timezone_name, "UTC");
       return startsAt ? (
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           <CalendarDays className="size-3.5" />
-          {new Date(startsAt).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" })}
+          {formatEventDate(startsAt, timeZone)}
+          <span className="text-[10px]">({timeZone})</span>
         </span>
       ) : null;
     }
