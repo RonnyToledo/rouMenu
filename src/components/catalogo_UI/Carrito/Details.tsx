@@ -1,6 +1,7 @@
 "use client";
 
 import { MyContext } from "@/context/MyContext";
+import { useCurrency } from "@/context/domainContexts";
 import React, { useContext } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ export default function Details({
   mode = "detailed",
 }: Props) {
   const { store } = useContext(MyContext);
+  const { selectedCurrency } = useCurrency();
 
   const isQuickMode = mode === "quick";
   const needsDeliveryAddress = requiresDeliveryAddress(store, compra.lugar);
@@ -165,7 +167,7 @@ export default function Details({
                     {obj.precio === 0
                       ? "Sin costo"
                       : `${formatAmount(smartRound(obj.precio))} ${
-                          store.monedas.find((m) => m.defecto)?.nombre || ""
+                          selectedCurrency?.nombre || ""
                         }`}
                   </p>
                 </div>
