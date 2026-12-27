@@ -810,7 +810,13 @@ export function RouteCatalogProvider({
     } catch (error) {
       if (requestId !== searchRequestRef.current) return;
       console.error("Route catalog search failed:", error);
-      setRouteState((current) => ({ ...current, loadingMore: false }));
+      setRouteState((current) => ({
+        ...current,
+        products: [],
+        totalCount: 0,
+        hasMore: false,
+        loadingMore: false,
+      }));
     }
   }, [shop, categoryId, routeState.pageSize]);
 
