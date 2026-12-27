@@ -29,7 +29,6 @@ import { IoStorefrontOutline, IoSearch } from "react-icons/io5";
 import { IoIosHome } from "react-icons/io";
 import { FaBalanceScale } from "react-icons/fa";
 import { Separator } from "@/components/ui/separator";
-import { getCategoriesWithProducts } from "@/lib/catalog/categorySelectors";
 import { BsFileEarmarkPostFill } from "react-icons/bs";
 import { MdTravelExplore } from "react-icons/md";
 import { useRouter, usePathname } from "next/navigation";
@@ -605,11 +604,13 @@ function CategoriesView({
               "bg-emerald-500/5 border border-emerald-500/20 text-emerald-700",
           )}
         />
-        {getCategoriesWithProducts(
-          store?.categories,
-          store.products,
-          isPremiumMember,
-        ).map((category: Category) => {
+        {(store?.categories ?? [])
+          .filter(
+            (category) =>
+              (!category.premium || isPremiumMember) &&
+              Number(category.product_count ?? 0) > 0,
+          )
+          .map((category: Category) => {
           const isActive =
             pathname === `/t/${siteWeb}/category/${category.id}` ||
             blinkingCategoryId === category.id ||
