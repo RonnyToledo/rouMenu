@@ -10,7 +10,7 @@ import { CompraInterface } from "@/types/interfaces_Cart";
 import { MapPin, User, MessageSquare, Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import style from "./style.module.css";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { formatAmount } from "@/lib/pricing/currency";
 import { Sends } from "@/types/InitialStatus";
 import { requiresDeliveryAddress } from "@/lib/store/orderAvailability";
