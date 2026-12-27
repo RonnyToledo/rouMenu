@@ -65,7 +65,7 @@ export default function ProductDetailsPage({
   color: string;
 }) {
   const { store, dispatchStore } = useContext(MyContext);
-  const cart = useCart();
+  const { getQuantity, setQuantity } = useCart();
   const { products: routeProducts } = useCatalog();
   const { selectedCurrency } = useCurrency();
   const mainRef = useRef<HTMLDivElement>(null);
@@ -174,8 +174,8 @@ export default function ProductDetailsPage({
     activeVariant?.stock ?? initialProduct?.selected_variant?.stock ?? 0;
   const currentCartQuantity = useMemo(() => {
     if (!initialProduct || !activeVariant) return 0;
-    return cart.getQuantity(initialProduct.product_id, activeVariant.id ?? null);
-  }, [cart.getQuantity, initialProduct, activeVariant]);
+    return getQuantity(initialProduct.product_id, activeVariant.id ?? null);
+  }, [getQuantity, initialProduct, activeVariant]);
 
   const handleSelectDefault = () => {
     setAttrSelection({});
@@ -234,7 +234,7 @@ export default function ProductDetailsPage({
   );
 
   const handleToCart = (productToCart: ProductInterface) => {
-    cart.setQuantity(
+    setQuantity(
       productToCart.product_id,
       productToCart.selected_variant?.id ?? null,
       productToCart.selected_variant?.Cant ?? 0,
