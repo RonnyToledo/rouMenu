@@ -15,7 +15,7 @@ export default async function Page({
     pageSize: 60,
   });
   return (
-    <RouteCatalogProvider initialPage={result} shop={shop} categoryId={uid}>
+    <RouteCatalogProvider key={shop + ":category:" + uid} initialPage={result} shop={shop} categoryId={uid}>
       <Category categoria={uid} />
     </RouteCatalogProvider>
   );
