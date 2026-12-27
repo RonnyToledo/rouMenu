@@ -1,7 +1,7 @@
 "use client";
 
-import { useContext, useState } from "react";
-import { MyContext } from "@/context/MyContext";
+import { useState } from "react";
+import { useCart } from "@/context/domainContexts";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { syncCartPushActivity } from "@/lib/cart/cartPushActivity";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ interface CartReminderPromptProps {
 }
 
 export function CartReminderPrompt({ shopKey }: CartReminderPromptProps) {
-  const { store } = useContext(MyContext);
+  const cart = useCart();
   const { supported, permission, isSubscribed, requestPermission } =
     usePushNotifications({ shopKey });
   const [loading, setLoading] = useState(false);
@@ -30,7 +30,7 @@ export function CartReminderPrompt({ shopKey }: CartReminderPromptProps) {
         return;
       }
 
-      const itemCount = store.products.filter(
+      const itemCount = cart.sourceLines.filter(
         (product) => (product.selected_variant?.Cant ?? 0) > 0,
       ).length;
       await syncCartPushActivity(shopKey, itemCount);
