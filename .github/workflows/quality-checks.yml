@@ -35,3 +35,5 @@ jobs:
           src/components/catalogo_UI/Search/KnowledgeSearchPage.tsx
           src/components/home_UI/Search/SearchPage.tsx
           src/hooks/useCompare.ts
+      - name: TypeScript check
+        run: npx tsc --noEmit
