@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Product } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 import { MyContext } from "@/context/MyContext";
-import { useCart, useCurrency } from "@/context/domainContexts";
+import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
 import Link from "next/link";
 import AppImage from "@/components/ui/AppImage";
 import { ButtonOfCart } from "../ButtonOfCart";
@@ -513,8 +513,10 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
 }: FeaturedFooterProps) {
   const { store } = useContext(MyContext);
   const { getQuantity, setQuantity } = useCart();
+  const { sourceProducts } = useCatalog();
 
   const variantId = product.selected_variant?.id ?? null;
+  const sourceProduct = sourceProducts.find((item) => item.product_id === product.product_id) ?? product;
   const productCant = getQuantity(product.product_id, variantId);
   const productStock = product.selected_variant?.stock || 0;
   const displayPrice = useMemo(
@@ -533,17 +535,17 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
       e.preventDefault();
       if (isDisabled) return;
       ScrollTo(product.product_id, 120);
-      setQuantity(product.product_id, variantId, productCant + 1, product);
+      setQuantity(product.product_id, variantId, productCant + 1, sourceProduct);
     },
-    [setQuantity, product, variantId, productCant, isDisabled],
+    [setQuantity, product.product_id, variantId, productCant, isDisabled, sourceProduct],
   );
 
   const handleDecrement = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
-      setQuantity(product.product_id, variantId, Math.max(0, productCant - 1), product);
+      setQuantity(product.product_id, variantId, Math.max(0, productCant - 1), sourceProduct);
     },
-    [setQuantity, product, variantId, productCant],
+    [setQuantity, product.product_id, variantId, productCant, sourceProduct],
   );
 
   return (
