@@ -58,7 +58,10 @@ export interface CatalogPageData {
   hasMore: boolean;
 }
 export interface CatalogValue {
+  /** Productos normalizados en la moneda seleccionada, para renderizado. */
   products: Product[];
+  /** Datos originales sin conversión, fuente para mutaciones del carrito. */
+  sourceProducts: Product[];
   categories: AppState["categories"];
   totalCount: number;
   hasMore: boolean;
@@ -103,7 +106,7 @@ export const StoreIdentityContext = createContext<StoreIdentityValue>({
   storeId: "", slug: "", name: "", active: false, verified: false,
 });
 export const CatalogContext = createContext<CatalogValue>({
-  products: [], categories: [], totalCount: 0, hasMore: false,
+  products: [], sourceProducts: [], categories: [], totalCount: 0, hasMore: false,
   loadingMore: false, loadMore: async () => undefined,
 });
 export const CurrencyContext = createContext<CurrencyValue>({
@@ -268,6 +271,7 @@ export function DomainContextsProvider({
   const catalog = useMemo<CatalogValue>(
     () => ({
       products: routeProducts,
+      sourceProducts: routeProducts,
       categories: store.categories,
       totalCount: routeProducts.length,
       hasMore: false,
@@ -798,6 +802,7 @@ export function RouteCatalogProvider({
   const value = useMemo<CatalogValue>(
     () => ({
       categories: parent.categories,
+      sourceProducts: routeState.products,
       products: routeState.products.map(currency.convertProduct),
       totalCount: routeState.totalCount,
       hasMore: routeState.hasMore,
