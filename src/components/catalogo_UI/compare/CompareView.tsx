@@ -54,7 +54,7 @@ export default function CompareView({
 }) {
   const { store } = useContext(MyContext);
   const cart = useCart();
-  const { products: routeProducts, sourceProducts: routeSourceProducts } = useCatalog();
+  const { sourceProducts: routeSourceProducts } = useCatalog();
   const { convertProduct, selectedCurrency } = useCurrency();
   const { ids, setSlot, swap, products: savedComparedProducts } = useCompare();
   const [browseProducts, setBrowseProducts] = useState<Product[]>([]);
