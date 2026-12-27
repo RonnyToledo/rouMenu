@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MyContext } from "@/context/MyContext";
 import { useCart, useCurrency } from "@/context/domainContexts";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { formatAmount } from "@/lib/pricing/currency";
 import { Category, Product, ProductVariant } from "@/types/InitialStatus";
 import { MdOutlineShoppingCart } from "react-icons/md";
