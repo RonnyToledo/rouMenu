@@ -64,9 +64,9 @@ export default function ProductDetailsPage({
   initialProductData: ProductInterface;
   color: string;
 }) {
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
   const { getQuantity, setQuantity } = useCart();
-  const { products: routeProducts } = useCatalog();
+  const { products: routeProducts, sourceProducts } = useCatalog();
   const { selectedCurrency } = useCurrency();
   const mainRef = useRef<HTMLDivElement>(null);
 
@@ -234,11 +234,14 @@ export default function ProductDetailsPage({
   );
 
   const handleToCart = (productToCart: ProductInterface) => {
+    const sourceProduct = sourceProducts.find(
+      (item) => item.product_id === productToCart.product_id,
+    ) ?? productToCart;
     setQuantity(
       productToCart.product_id,
       productToCart.selected_variant?.id ?? null,
       productToCart.selected_variant?.Cant ?? 0,
-      productToCart,
+      sourceProduct,
     );
     setFeedbackMessage(
       countAddCart === 0
@@ -423,20 +426,6 @@ export default function ProductDetailsPage({
                         filter: effectiveStock
                           ? "initial"
                           : "grayscale(1) opacity(0.65)",
-                      }}
-                      onError={() => {
-                        if (index !== 0) return;
-                        dispatchStore({
-                          type: "Add",
-                          payload: {
-                            ...store,
-                            products: store.products.map((prod) =>
-                              product.product_id === prod.product_id
-                                ? { ...prod, image: "" }
-                                : prod,
-                            ),
-                          },
-                        });
                       }}
                     />
                   </div>
