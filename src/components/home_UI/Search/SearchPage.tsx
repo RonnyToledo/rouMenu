@@ -143,7 +143,7 @@ async function searchRpc(query: string): Promise<SearchResults | null> {
           type: "sitio", id: 0, UUID: record.store_id, name: record.store_name,
           sitioweb: record.store_slug,
           urlPoster: typeof metadata.poster_url === "string" ? metadata.poster_url : undefined,
-          parrrafo: record.summary,
+          parrrafo: record.summary ?? undefined,
           tipo: typeof metadata.category_type === "string" ? metadata.category_type : undefined,
           Provincia: typeof metadata.region_name === "string" ? metadata.region_name : undefined,
           municipio: typeof metadata.municipality === "string" ? metadata.municipality : undefined,
