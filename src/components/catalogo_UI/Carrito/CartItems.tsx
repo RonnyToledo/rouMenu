@@ -1,5 +1,6 @@
 "use client";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCurrency } from "@/context/domainContexts";
 import { Product, ProductVariant } from "@/types/InitialStatus";
 import React, { useContext, useCallback, memo, useMemo } from "react";
 import Image from "next/image";
@@ -13,7 +14,6 @@ import { cartKey } from "@/reducer/reducerGeneral";
 import { logoApp } from "@/lib/core/image";
 import { buildCartTitle } from "@/lib/cart/variantUtils";
 import {
-  repriceVariantForQuantity,
   getApplicableDiscount,
   discountLabel,
 } from "@/lib/cart/discountUtils";
@@ -37,16 +37,18 @@ type CartItemsProps = {
 };
 
 export default function CartItems({ compra }: CartItemsProps) {
-  const { dispatchStore } = useContext(MyContext);
+  const { setQuantity } = useCart();
 
-  const handleToCart = useCallback(
-    (productToCart: Product) => {
-      dispatchStore({
-        type: "AddCart",
-        payload: JSON.stringify(productToCart),
-      });
+  const handleQuantityChange = useCallback(
+    (product: Product, quantity: number) => {
+      setQuantity(
+        product.product_id,
+        product.selected_variant?.id ?? null,
+        quantity,
+        product,
+      );
     },
-    [dispatchStore],
+    [setQuantity],
   );
 
   const activeItems = compra.pedido.filter(
@@ -81,22 +83,16 @@ export default function CartItems({ compra }: CartItemsProps) {
                 cantidad={item.selected_variant?.Cant || 0}
                 price={smartRound(item.selected_variant?.price || 0)}
                 onIncrement={() =>
-                  handleToCart({
-                    ...item,
-                    selected_variant: repriceVariantForQuantity(
-                      item.selected_variant,
-                      (item.selected_variant?.Cant || 0) + 1,
-                    ) as ProductVariant,
-                  })
+                  handleQuantityChange(
+                    item,
+                    (item.selected_variant?.Cant || 0) + 1,
+                  )
                 }
                 onDecrement={() =>
-                  handleToCart({
-                    ...item,
-                    selected_variant: repriceVariantForQuantity(
-                      item.selected_variant,
-                      (item.selected_variant?.Cant || 0) - 1,
-                    ) as ProductVariant,
-                  })
+                  handleQuantityChange(
+                    item,
+                    Math.max(0, (item.selected_variant?.Cant || 0) - 1),
+                  )
                 }
               />
             </motion.div>
@@ -126,10 +122,8 @@ const CartItemRow = memo(function CartItemRow({
 }: CartItemRowProps) {
   const { store } = useContext(MyContext);
 
-  const moneda = useMemo(
-    () => store.monedas.find((m) => m.defecto)?.nombre || "",
-    [store.monedas],
-  );
+  const { selectedCurrency } = useCurrency();
+  const moneda = selectedCurrency?.nombre || "";
 
   const stockTop =
     stockLimit !== undefined ? stockLimit : item.selected_variant?.stock || 0;
