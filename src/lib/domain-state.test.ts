@@ -16,6 +16,7 @@ import {
   getCurrencyConversionFactor,
   isCurrencyDisabled,
 } from "./pricing/domainCurrency.ts";
+import { smartRound } from "./pricing/rounding.ts";
 
 test("cart: default variant keeps the legacy product key", () => {
   assert.equal(
@@ -89,4 +90,11 @@ test("currency: disabled override applies only to the selected currency", () => 
   assert.equal(isCurrencyDisabled(forcePrice, 2), true);
   assert.equal(isCurrencyDisabled(forcePrice, 1), false);
   assert.equal(isCurrencyDisabled(forcePrice, null), false);
+});
+
+
+test("pricing: decimal rounding uses half-up without binary floating-point drift", () => {
+  assert.equal(smartRound(1.005), 1.01);
+  assert.equal(smartRound(2.675), 2.68);
+  assert.equal(smartRound(12.344), 12.34);
 });
