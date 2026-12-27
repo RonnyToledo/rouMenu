@@ -1,7 +1,7 @@
 "use client";
 import { MyContext } from "@/context/MyContext";
 import { useCart, useCurrency } from "@/context/domainContexts";
-import { Product, ProductVariant } from "@/types/InitialStatus";
+import { Product } from "@/types/InitialStatus";
 import React, { useContext, useCallback, memo, useMemo } from "react";
 import Image from "next/image";
 import { smartRound } from "@/functions/precios";
