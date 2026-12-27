@@ -1,7 +1,6 @@
 "use client";
 
 import React, {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -9,9 +8,7 @@ import React, {
   useRef,
   useState,
   useSyncExternalStore,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -43,93 +40,22 @@ import {
   isCurrencyDisabled,
 } from "@/lib/pricing/domainCurrency";
 
-export interface StoreIdentityValue {
-  storeId: string;
-  slug: string;
-  name: string | null;
-  active: boolean;
-  verified: boolean;
-}
-export interface CatalogPageData {
-  products: Product[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  hasMore: boolean;
-}
-export interface CatalogValue {
-  /** Productos normalizados en la moneda seleccionada, para renderizado. */
-  products: Product[];
-  /** Datos originales sin conversión, fuente para mutaciones del carrito. */
-  sourceProducts: Product[];
-  categories: AppState["categories"];
-  totalCount: number;
-  hasMore: boolean;
-  loadingMore: boolean;
-  loadMore: () => Promise<void>;
-  searchCatalog: (query: string, categoryId: string | null, onlyAvailable: boolean) => Promise<void>;
-}
-export interface CurrencyValue {
-  currencies: Current[];
-  selectedCurrencyId: number | null;
-  selectedCurrency: Current | null;
-  selectCurrency: (id: number) => void;
-  convertProduct: (product: Product) => Product;
-  convertVariant: (variant: ProductVariant, sourceCurrencyId: number | null) => ProductVariant;
-}
-export interface CartValue {
-  lines: Product[];
-  sourceLines: Product[];
-  totalItems: number;
-  hydrated: boolean;
-  hydrationError: string | null;
-  purchaseUuid: string;
-  add: (product: Product) => void;
-  setQuantity: (productId: string, variantId: string | null, quantity: number, sourceProduct?: Product) => void;
-  getQuantity: (productId: string, variantId?: string | null) => number;
-  clear: () => void;
-  setPurchaseUuid: (uuid: string) => void;
-}
-export interface CompareValue {
-  ids: string[];
-  products: Product[];
-  toggle: (productId: string) => void;
-  setSlot: (index: 0 | 1, productId: string | null) => void;
-  swap: () => void;
-  clear: () => void;
-}
-export interface StoreUiValue {
-  cartOpen: boolean;
-  setCartOpen: Dispatch<SetStateAction<boolean>>;
-}
-
-export const StoreIdentityContext = createContext<StoreIdentityValue>({
-  storeId: "", slug: "", name: "", active: false, verified: false,
-});
-export const CatalogContext = createContext<CatalogValue>({
-  products: [], sourceProducts: [], categories: [], totalCount: 0, hasMore: false,
-  loadingMore: false, loadMore: async () => undefined,
-  searchCatalog: async () => undefined,
-});
-export const CurrencyContext = createContext<CurrencyValue>({
-  currencies: [], selectedCurrencyId: null, selectedCurrency: null,
-  selectCurrency: () => undefined,
-  convertProduct: (product) => product,
-  convertVariant: (variant) => variant,
-});
-export const CartContext = createContext<CartValue>({
-  lines: [], sourceLines: [], totalItems: 0, hydrated: false,
-  hydrationError: null, purchaseUuid: "", add: () => undefined,
-  setQuantity: () => undefined, getQuantity: () => 0,
-  clear: () => undefined, setPurchaseUuid: () => undefined,
-});
-export const CompareContext = createContext<CompareValue>({
-  ids: [], products: [], toggle: () => undefined, setSlot: () => undefined,
-  swap: () => undefined, clear: () => undefined,
-});
-export const StoreUiContext = createContext<StoreUiValue>({
-  cartOpen: false, setCartOpen: () => undefined,
-});
+import {
+  StoreIdentityContext,
+  CatalogContext,
+  CurrencyContext,
+  CartContext,
+  CompareContext,
+  StoreUiContext,
+  type StoreIdentityValue,
+  type CatalogPageData,
+  type CatalogValue,
+  type CurrencyValue,
+  type CartValue,
+  type CompareValue,
+  type StoreUiValue,
+} from "./domains";
+export * from "./domains";
 
 const EMPTY_IDS: string[] = [];
 const comparisonCache = new Map<string, string[]>();
