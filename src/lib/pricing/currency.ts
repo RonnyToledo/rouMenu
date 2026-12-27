@@ -1,4 +1,4 @@
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "./rounding";
 import type { ForcePriceMap } from "@/types/InitialStatus";
 
 export function formatAmount(value: number): string {
