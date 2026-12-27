@@ -1,0 +1,146 @@
+# Arquitectura de RouMenu
+
+## Propósito
+
+Este documento registra el estado arquitectónico observado en la rama `refactor/roumenu-experience-architecture`, las decisiones de esta fase y la ruta de refactorización. La reorganización debe ser incremental, verificable y compatible con las rutas públicas y los contratos de datos existentes.
+
+## Diagnóstico del estado actual
+
+El inventario de Git del inicio de esta auditoría encontró aproximadamente 382 archivos bajo `src/`: 177 componentes, 68 módulos bajo `lib/`, 15 hooks, 4 archivos de contexto, 9 funciones, 8 servicios y 9 archivos de tipos. Las cifras describen el snapshot previo a las limpiezas incluidas en esta fase, no una métrica permanente.
+
+### Hallazgos principales
+
+| Área | Estado observado | Riesgo |
+|---|---|---|
+| `app/` | App Router, páginas y Route Handlers conviven con loaders y adaptadores de dominio | Medio: las rutas pueden acumular lógica de negocio |
+| `components/` | `catalogo_UI` agrupa catálogo, carrito, opiniones, comparación, navegación y lógica de presentación | Alto: límites de módulo poco explícitos y componentes grandes |
+| `lib/` | Ya existen subdominios útiles (`cart`, `pricing`, `store`, `search`, `compare`, etc.), pero también utilidades genéricas en la raíz | Medio: parte del dominio está fuera de su módulo |
+| `context/` | `MyContext`, `AppContext`, `userContext` y `domainContexts` tienen responsabilidades diferentes; `domainContexts` concentra varios dominios en un único archivo | Alto: acoplamiento, tamaño y dificultad para probar cambios aislados |
+| `hooks/` | Mezcla hooks de dominio (pedidos, reseñas, notificaciones) y hooks visuales (header, dock, scroll) | Medio: ubicación y límites inconsistentes |
+| `types/` | `InitialStatus.ts` tiene alrededor de 530 líneas y funciona como contrato transversal para muchas áreas | Alto: cambios de un dominio pueden afectar a muchos consumidores |
+| `functions/` | Contiene lógica de negocio, helpers y componentes React; algunos archivos de lógica usan extensión `.tsx` | Medio/alto: responsabilidad y ubicación poco claras |
+| `services/` | Consultas de catálogo, acciones de servidor, localización y notificaciones conviven en una carpeta plana | Alto: no siempre queda clara la frontera server/client |
+| Pruebas | Existen pruebas de reducer, carrito, normalización y estado de dominio, pero no cubren aún todos los flujos de negocio | Alto: refactors amplios carecen de red de seguridad suficiente |
+
+### Problemas concretos verificados
+
+1. `src/context/domainContexts.tsx` concentra los contextos de catálogo, moneda, carrito, comparación e interfaz en un archivo grande. Debe dividirse por dominio manteniendo un proveedor de composición.
+2. `src/types/InitialStatus.ts` es un contrato monolítico muy importado. Debe descomponerse por dominio y conservarse temporalmente como fachada de reexportación.
+3. `src/services/home-products.ts` y `src/services/home-products.tsx` contenían implementaciones paralelas. La variante `.tsx` antigua se eliminó; la implementación server-only `.ts` queda como canónica.
+4. Había dos fachadas de `SeoClient` dentro de `src/lib/seo`; se eliminó la variante duplicada `.tsx`. Se conserva `src/lib/SeoClient.ts` como compatibilidad para consumidores existentes.
+5. `src/lib/store/storeApi.ts` y `src/scripts/copy-maplibre-worker.mjs` estaban vacíos y se eliminaron. El script real de build permanece en la carpeta raíz `scripts/`.
+6. `src/app/layout.tsx` importaba `navigation.css` directamente y también a través de `globals.css`; se eliminó la importación redundante del layout.
+7. `src/functions/precios.ts` contenía una operación pura de redondeo decimal. La implementación canónica se movió a `src/lib/pricing/rounding.ts`; el archivo antiguo queda como fachada de compatibilidad y los consumidores conocidos ya importan desde `lib/pricing`.
+8. `src/lib/core/supabase.ts` es el cliente browser y no debe actuar como cliente SSR autenticado. `src/lib/core/supabase-server.ts` contiene los clientes públicos/server con cookies.
+9. `src/services/querys.ts` importaba la función browser `createClient` y la nombraba `createServerClient`. Se corrigió para usar `createServerSupabaseClient` cuando `asUser` es true, reutilizar `createPublicSupabaseClient` para consultas anónimas y declarar `server-only`.
+10. `src/lib/core/supabase-server.ts` ahora declara `server-only`, para evitar que el módulo de cookies de Next se importe accidentalmente desde un bundle cliente.
+11. `src/services/actions.ts` usa el cliente público de servidor para la RPC pública de localización, no el cliente browser.
+
+## Arquitectura objetivo
+
+La arquitectura objetivo es modular por dominio, no una colección de carpetas técnicas desconectadas. No se deben mover cientos de archivos en una sola operación.
+
+```text
+src/
+  app/                         # rutas, layouts, metadata y adaptadores HTTP
+  modules/
+    catalog/
+      components/
+      hooks/
+      services/
+      types/
+      tests/
+    cart/
+    pricing/
+    compare/
+    store/
+    orders/
+    reviews/
+    content/
+    search/
+    rouai/
+    notifications/
+  components/
+    ui/                        # primitivas visuales reutilizables
+    shared/                    # componentes realmente transversales
+  context/
+    providers/                 # composición de proveedores
+  lib/
+    core/                      # utilidades técnicas realmente compartidas
+    supabase/                  # clientes con límites server/client explícitos
+  types/
+    shared/                    # contratos transversales residuales
+```
+
+La migración puede mantener las carpetas actuales mientras cada dominio se extrae. La estructura final debe evitar que `modules/*` dependa de `app/*`, y que un módulo importe implementaciones internas de otro módulo sin pasar por su API pública.
+
+## Reglas de dependencias
+
+1. `app/**` puede importar módulos y componentes compartidos; no debe contener reglas de precios, carrito o disponibilidad.
+2. `modules/<dominio>/**` puede depender de `shared/lib` y de contratos públicos de otros dominios, pero no de páginas ni Route Handlers.
+3. `components/ui/**` no consulta Supabase, no conoce la tienda y no importa contextos de negocio.
+4. Los componentes de presentación reciben datos y callbacks; la lógica de negocio reside en servicios, funciones puras o hooks del dominio.
+5. Las consultas de base de datos y los módulos que usan `next/headers`, cookies o credenciales privadas deben marcarse `server-only`.
+6. El cliente browser de Supabase no se importa en Route Handlers, Server Actions ni servicios server-only.
+7. Los Route Handlers validan entrada, autentican/autorizan y delegan; no duplican reglas de dominio.
+8. Los tipos pertenecen al dominio que los define. Los tipos compartidos solo contienen contratos genuinamente transversales.
+9. Se prohíben dependencias circulares entre dominios. Los contratos compartidos deben ser pequeños y explícitos.
+10. Las fachadas antiguas se mantienen durante la transición; se eliminan solo cuando el grafo de imports y CI confirman que no hay consumidores.
+
+## Plan de reestructuración por fases
+
+### Fase A — Límites técnicos y limpieza segura (esta fase)
+
+- Eliminar archivos vacíos y duplicados inequívocos.
+- Establecer el cliente Supabase público/server y el guard `server-only`.
+- Mover utilidades puras a su dominio canónico conservando fachadas.
+- Documentar reglas de dependencias y mantener CI verde.
+
+### Fase B — Contextos y estado
+
+- Dividir `domainContexts.tsx` en contextos pequeños por dominio.
+- Crear un proveedor de composición que preserve el orden y los límites actuales.
+- Mantener `MyContext` como adaptador temporal de configuración y estado legado.
+- Migrar consumidores de uno en uno, comenzando por carrito, moneda y comparación.
+- Reducir los efectos de sincronización y evitar que el contexto global provoque renders de rutas que no necesitan esos datos.
+
+### Fase C — Tipos y contratos
+
+- Extraer tipos de producto/variante, tienda/horario, carrito/pedido, moneda/precio, reseñas y contenido.
+- Mantener `InitialStatus.ts` como fachada de reexportación durante la migración.
+- Introducir tipos de DTO separados de los modelos de dominio y validar datos externos en los límites.
+
+### Fase D — Componentes y hooks
+
+- Extraer de los componentes grandes la lógica de consulta, transformación, estado y presentación.
+- Separar componentes de catálogo, ficha, carrito, comparación y reseñas por feature.
+- Mover hooks de dominio junto a su módulo y dejar en hooks compartidos solo comportamiento genérico de UI.
+- Corregir nombres y extensiones solo cuando se actualicen todos los imports y se compruebe el build.
+
+### Fase E — Servicios y API
+
+- Agrupar servicios por dominio y diferenciar claramente funciones server-only, browser y compartidas.
+- Reducir Route Handlers a adaptadores con validación, autenticación y delegación.
+- Unificar los clientes Supabase y eliminar accesos ambiguos tras verificar cada consumidor.
+
+### Fase F — Verificación y retiro del legado
+
+- Añadir pruebas unitarias de funciones puras y contratos.
+- Añadir pruebas de integración para RLS, RPC, carrito, moneda, pedidos y disponibilidad.
+- Ejecutar build y pruebas E2E de las rutas públicas y privadas.
+- Retirar fachadas antiguas solo después de que el grafo de imports esté limpio y las regresiones pasen.
+
+## Criterios de aceptación
+
+- No cambian las URLs públicas ni los contratos de API sin una migración explícita.
+- Ningún componente visual realiza consultas directas de negocio que correspondan al servidor.
+- No hay importaciones de módulos server-only desde componentes cliente.
+- El estado del carrito conserva variantes, stock, descuentos, moneda, embalaje y persistencia IndexedDB.
+- La moneda respeta `default`, `fixed` y `disabled`.
+- Comparación y catálogo están aislados por tienda y no dependen del catálogo global completo.
+- `npm ci`, ESLint, TypeScript, pruebas unitarias y `next build` pasan.
+- Las pruebas E2E críticas pasan antes de integrar en `main`.
+
+## Fuera de alcance de esta fase
+
+No se hace una reescritura total de componentes grandes, no se cambian contratos de Supabase ni se eliminan fachadas ampliamente importadas sin migración gradual. Tampoco se considera aprobada la integración por el mero hecho de que TypeScript compile.
