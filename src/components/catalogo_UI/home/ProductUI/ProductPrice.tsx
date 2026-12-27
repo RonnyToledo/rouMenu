@@ -1,5 +1,5 @@
 import React from "react";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { cn } from "@/lib/utils";
 
 type ProductPriceProps = {
