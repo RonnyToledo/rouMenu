@@ -1,6 +1,7 @@
 "use client";
 import { Input } from "@/components/ui/input";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog, useCurrency } from "@/context/domainContexts";
 import { Search, X, Clock, Star, TrendingUp, ArrowLeft } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, {
@@ -68,6 +69,8 @@ function readSuggestions(storageKey: string): string[] {
 export default function SearchPage() {
   const { smartBack } = useApp();
   const { store } = useContext(MyContext);
+  const { products } = useCatalog();
+  const { selectedCurrency } = useCurrency();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -85,7 +88,7 @@ export default function SearchPage() {
 
   const searchDocs = useMemo(() => {
     const catById = new Map((store.categories ?? []).map((c) => [c.id, c]));
-    return store.products.map((product) => {
+    return products.map((product) => {
       const cat = catById.get(product?.category_id || "");
       const variants = product.variants ?? [];
       return {
@@ -112,7 +115,7 @@ export default function SearchPage() {
         ),
       };
     });
-  }, [store.products, store.categories]);
+  }, [products, store.categories]);
 
   const fuse = useMemo(() => new Fuse(searchDocs, fuseOptions), [searchDocs]);
 
@@ -166,9 +169,9 @@ export default function SearchPage() {
         })
         .map((r) => r.item.product);
     }
-    const favorites = store.products.filter((p) => p.favorite);
-    return (favorites.length > 0 ? favorites : store.products).slice(0, 6);
-  }, [search, fuse, store.products]);
+    const favorites = products.filter((p) => p.favorite);
+    return (favorites.length > 0 ? favorites : products).slice(0, 6);
+  }, [search, fuse, products]);
 
   const isShowingFavorites =
     !search.trim() || search.trim().length < MIN_SEARCH_LENGTH;
