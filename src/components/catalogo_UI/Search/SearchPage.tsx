@@ -13,7 +13,7 @@ import React, {
   useCallback,
 } from "react";
 import Fuse from "fuse.js";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import Link from "next/link";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import { Button } from "@/components/ui/button";
