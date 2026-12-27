@@ -641,11 +641,19 @@ export function DomainContextsProvider({
     () => readComparison(store.slug),
     () => EMPTY_IDS,
   );
-  const [comparedProducts, setComparedProducts] = useState<Product[]>([]);
+  const compareIdsKey = storedCompareIds.join("|");
+  const compareProductsKey = store.slug + "::" + compareIdsKey;
+  const [comparedProductsState, setComparedProductsState] = useState<{
+    key: string;
+    products: Product[];
+  }>({ key: "", products: [] });
+  const comparedProducts =
+    !compareIdsKey || comparedProductsState.key !== compareProductsKey
+      ? []
+      : comparedProductsState.products;
+
   useEffect(() => {
-    if (!store.slug || storedCompareIds.length === 0) {
-      return;
-    }
+    if (!store.slug || storedCompareIds.length === 0) return;
     let cancelled = false;
     void fetch(
       "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
@@ -662,15 +670,20 @@ export function DomainContextsProvider({
       })
       .then((payload) => {
         if (!cancelled) {
-          setComparedProducts(Array.isArray(payload.products) ? payload.products : []);
+          setComparedProductsState({
+            key: compareProductsKey,
+            products: Array.isArray(payload.products) ? payload.products : [],
+          });
         }
       })
       .catch((error) => {
         console.error("Comparison product lookup failed:", error);
-        if (!cancelled) setComparedProducts([]);
+        if (!cancelled) {
+          setComparedProductsState({ key: compareProductsKey, products: [] });
+        }
       });
     return () => { cancelled = true; };
-  }, [store.slug, storedCompareIds]);
+  }, [store.slug, storedCompareIds, compareProductsKey]);
 
   const toggle = useCallback(
     (productId: string) => {
