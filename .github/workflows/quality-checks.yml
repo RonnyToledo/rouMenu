@@ -40,6 +40,8 @@ jobs:
           src/components/home_UI/Search/SearchPage.tsx
           src/hooks/useCompare.ts
           src/hooks/useSyncPurchaseWithStore.ts
+          src/components/CartPushActivitySync.tsx
+          src/components/CartReminderPrompt.tsx
           src/components/catalogo_UI/Carrito/CarritoPage.tsx
           src/components/catalogo_UI/Carrito/CartItems.tsx
           src/components/catalogo_UI/General/DrawerCart.tsx
