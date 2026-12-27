@@ -37,6 +37,7 @@ import DrawerCart from "@/components/catalogo_UI/General/DrawerCart";
 import { getSalesAgentTier } from "@/lib/agent/sales-agent";
 import { supabase } from "@/lib/core/supabase";
 import { decodeShareCart } from "@/lib/cart/shareCart";
+import { DomainContextsProvider } from "@/context/domainContexts";
 
 interface ContextType {
   store: AppState;
@@ -225,6 +226,14 @@ export default function MyProvider({
 
   return (
     <MyContext.Provider value={contextValue}>
+      <DomainContextsProvider
+        store={store}
+        dispatchStore={dispatchStore}
+        cartHydrated={!!store.slug && hydratedShop === store.slug}
+        cartHydrationError={cartHydrationError}
+        cartOpen={cartOpen}
+        setCartOpen={setCartOpen}
+      >
       <div ref={generalRef}>
         <DrawerProvider>
           {!isSearchPage && <Header />}
@@ -269,6 +278,7 @@ export default function MyProvider({
           ) : null}
         </DrawerProvider>
       </div>
+      </DomainContextsProvider>
     </MyContext.Provider>
   );
 }
