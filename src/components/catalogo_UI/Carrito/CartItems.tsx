@@ -37,18 +37,26 @@ type CartItemsProps = {
 };
 
 export default function CartItems({ compra }: CartItemsProps) {
-  const { setQuantity } = useCart();
+  const { setQuantity, sourceLines } = useCart();
 
   const handleQuantityChange = useCallback(
     (product: Product, quantity: number) => {
+      const variantId = product.selected_variant?.id ?? null;
+      const sourceProduct = sourceLines.find(
+        (line) =>
+          line.product_id === product.product_id &&
+          (variantId
+            ? line.selected_variant?.id === variantId
+            : !line.selected_variant?.id || line.selected_variant?.default_variant),
+      ) ?? product;
       setQuantity(
         product.product_id,
-        product.selected_variant?.id ?? null,
+        variantId,
         quantity,
-        product,
+        sourceProduct,
       );
     },
-    [setQuantity],
+    [setQuantity, sourceLines],
   );
 
   const activeItems = compra.pedido.filter(
