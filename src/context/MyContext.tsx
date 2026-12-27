@@ -35,7 +35,7 @@ import CatalogDock from "@/components/catalogo_UI/General/CatalogDock";
 import DrawerCart from "@/components/catalogo_UI/General/DrawerCart";
 import { getSalesAgentTier } from "@/lib/agent/sales-agent";
 import { supabase } from "@/lib/core/supabase";
-import { DomainContextsProvider } from "@/context/domainContexts";
+import { DomainContextsProvider, useCart } from "@/context/domainContexts";
 
 interface ContextType {
   store: AppState;
@@ -174,7 +174,6 @@ export default function MyProvider({
               }
             >
               <EditPurchaseDialog
-                dispatchStore={dispatchStore}
                 router={router}
                 offsetClass={
                   showDock
@@ -194,14 +193,13 @@ export default function MyProvider({
 }
 
 function EditPurchaseDialog({
-  dispatchStore,
   router,
   offsetClass = "bottom-16",
 }: {
-  dispatchStore: Dispatch<AppAction>;
   router: ReturnType<typeof useRouter>;
   offsetClass?: string;
 }) {
+  const cart = useCart();
   return (
     <AlertDialog>
       <AlertDialogTrigger>
@@ -225,8 +223,8 @@ function EditPurchaseDialog({
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              dispatchStore({ type: "SetPurchaseUuid", payload: "" });
-              dispatchStore({ type: "Clean" });
+              cart.setPurchaseUuid("");
+              cart.clear();
               router.push("/user");
             }}
           >
