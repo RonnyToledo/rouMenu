@@ -3,7 +3,6 @@
 import React, { useContext, useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
 import { useCatalog } from "@/context/domainContexts";
 import {
@@ -48,9 +47,12 @@ export default function Products() {
   );
 
   useEffect(() => {
-    setQuery(searchParams.get("q") ?? "");
-    setCategoryFilter(searchParams.get("cat") ?? "all");
-    setOnlyAvailable(searchParams.get("disp") === "1");
+    const timeout = window.setTimeout(() => {
+      setQuery(searchParams.get("q") ?? "");
+      setCategoryFilter(searchParams.get("cat") ?? "all");
+      setOnlyAvailable(searchParams.get("disp") === "1");
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [searchParams]);
 
   useEffect(() => {
@@ -97,9 +99,6 @@ export default function Products() {
   const normalizedQuery = query.trim().toLowerCase();
   const hasActiveFilters =
     normalizedQuery.length > 0 || categoryFilter !== "all" || onlyAvailable;
-  const isAvailable = (p: Product) =>
-    p.for_sale !== false &&
-    (!store.stock_enabled || (p.selected_variant?.stock ?? 0) > 0);
   const filteredProducts = useMemo(() => {
     if (!hasActiveFilters) return [];
     return deduplicateProductsByProductId(products ?? [])
@@ -107,7 +106,12 @@ export default function Products() {
       .filter((p) =>
         categoryFilter === "all" ? true : p.category_id === categoryFilter,
       )
-      .filter((p) => (onlyAvailable ? isAvailable(p) : true))
+      .filter(
+        (p) =>
+          !onlyAvailable ||
+          (p.for_sale !== false &&
+            (!store.stock_enabled || (p.selected_variant?.stock ?? 0) > 0)),
+      )
       .filter((p) => {
         if (!normalizedQuery) return true;
         const haystack =
