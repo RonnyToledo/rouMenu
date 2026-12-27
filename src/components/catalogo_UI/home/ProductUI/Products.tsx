@@ -155,8 +155,8 @@ export default function Products() {
               Resultados
             </h2>
             <span className="shrink-0 text-xs text-muted-foreground">
-              {filteredProducts.length}{" "}
-              {filteredProducts.length === 1 ? "producto" : "productos"}
+              {(totalCount || filteredProducts.length)}{" "}
+              {(totalCount || filteredProducts.length) === 1 ? "producto" : "productos"}
             </span>
           </div>
           {filteredProducts.length > 0 ? (
