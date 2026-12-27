@@ -431,7 +431,6 @@ export function DomainContextsProvider({
       const sourceRate = Number(source.valor ?? 1) || 1;
       const targetRate = Number(selectedCurrency.valor ?? 1) || 1;
       const factor = getCurrencyConversionFactor(sourceRate, targetRate);
-      const force = variant.force_price?.[String(selectedCurrency.id)];
       const resolve = (value: number | null | undefined) =>
         resolveForcedPrice(
           Number(value ?? 0), sourceRate, targetRate,
@@ -645,7 +644,6 @@ export function DomainContextsProvider({
   const [comparedProducts, setComparedProducts] = useState<Product[]>([]);
   useEffect(() => {
     if (!store.slug || storedCompareIds.length === 0) {
-      setComparedProducts([]);
       return;
     }
     let cancelled = false;
