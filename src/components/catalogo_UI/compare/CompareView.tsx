@@ -58,6 +58,7 @@ export default function CompareView({
   const { convertProduct, selectedCurrency } = useCurrency();
   const { ids, setSlot, swap, products: savedComparedProducts } = useCompare();
   const [browseProducts, setBrowseProducts] = useState<Product[]>([]);
+  const [browseStoreSlug, setBrowseStoreSlug] = useState("");
   const [browsePage, setBrowsePage] = useState(1);
   const [browseHasMore, setBrowseHasMore] = useState(false);
   const [loadingBrowseMore, setLoadingBrowseMore] = useState(false);
@@ -79,6 +80,7 @@ export default function CompareView({
       .then((payload) => {
         if (!cancelled) {
           setBrowseProducts(Array.isArray(payload.products) ? payload.products : []);
+          setBrowseStoreSlug(store.slug);
           setBrowsePage(payload.page ?? 1);
           setBrowseHasMore(payload.hasMore === true);
         }
@@ -91,7 +93,7 @@ export default function CompareView({
   }, [store.slug]);
 
   const loadMoreBrowseProducts = async () => {
-    if (!store.slug || !browseHasMore || loadingBrowseMore) return;
+    if (browseStoreSlug !== store.slug || !store.slug || !browseHasMore || loadingBrowseMore) return;
     const nextPage = browsePage + 1;
     setLoadingBrowseMore(true);
     try {
@@ -120,14 +122,15 @@ export default function CompareView({
     }
   };
 
+  const sourceBrowseProducts = browseStoreSlug === store.slug ? browseProducts : [];
   const sourceCatalog = useMemo(
     () =>
       uniqueProducts([
         ...routeSourceProducts,
-        ...browseProducts,
+        ...sourceBrowseProducts,
         ...savedComparedProducts,
       ]).filter((product) => product.visible !== false),
-    [routeSourceProducts, browseProducts, savedComparedProducts],
+    [routeSourceProducts, sourceBrowseProducts, savedComparedProducts],
   );
   const catalog = useMemo(
     () => sourceCatalog.map(convertProduct),
@@ -152,7 +155,7 @@ export default function CompareView({
       <ProductPicker
         catalog={catalog}
         exclude={ids}
-        hasMore={browseHasMore}
+        hasMore={browseStoreSlug === store.slug && browseHasMore}
         loadingMore={loadingBrowseMore}
         onLoadMore={() => void loadMoreBrowseProducts()}
         reference={columns[picking === 0 ? 1 : 0]?.product}
