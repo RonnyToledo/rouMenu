@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Current, Product } from "@/types/InitialStatus";
 import { getVariantBasePrice } from "@/lib/cart/discountUtils";
 
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { BannerApp, logoApp } from "@/lib/core/image";
 
 import { MyContext } from "@/context/MyContext";
