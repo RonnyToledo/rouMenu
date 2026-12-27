@@ -1,14 +1,15 @@
 "use client";
 
 import { useContext } from "react";
+import type { Product } from "@/types/InitialStatus";
 import { MyContext } from "@/context/MyContext";
 import { ReviewCard } from "../About/ReviewCard";
 import CommentsView from "../About/CommentsView";
 import { useReviewsFeed } from "@/hooks/useReviewsFeed";
 
-export default function CommentsPage({ id }: { id: string }) {
+export default function CommentsPage({ id, productData }: { id: string; productData?: Product | null }) {
   const { store } = useContext(MyContext);
-  const product = store.products.find((p) => p.product_id === id);
+  const product = productData ?? null;
 
   const feed = useReviewsFeed({
     table: "product_comments",
