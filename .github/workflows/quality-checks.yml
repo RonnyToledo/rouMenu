@@ -31,9 +31,30 @@ jobs:
           src/types/HomeContentInterface.ts
           src/context/MyContext.tsx
           src/context/domainContexts.tsx
+          src/lib/cart/domainCart.ts
+          src/lib/compare/domainCompare.ts
+          src/lib/pricing/domainCurrency.ts
+          src/lib/domain-state.test.ts
           src/lib/search/knowledge.ts
           src/components/catalogo_UI/Search/KnowledgeSearchPage.tsx
           src/components/home_UI/Search/SearchPage.tsx
           src/hooks/useCompare.ts
+          src/hooks/useSyncPurchaseWithStore.ts
+          src/components/catalogo_UI/Carrito/CarritoPage.tsx
+          src/components/catalogo_UI/Carrito/CartItems.tsx
+          src/components/catalogo_UI/General/DrawerCart.tsx
+          src/components/catalogo_UI/General/CatalogDock.tsx
+          src/components/catalogo_UI/General/DrawerComponent.tsx
+          src/components/catalogo_UI/compare/CompareView.tsx
+          src/components/catalogo_UI/compare/CompareDock.tsx
+          src/components/catalogo_UI/home/ButtonOfCart.tsx
+          src/components/catalogo_UI/home/ProductUI/Product-Grid.tsx
+          src/components/catalogo_UI/home/ProductUI/Products.tsx
+          src/components/catalogo_UI/Categorias/Category.tsx
+          src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
+          'src/app/t/[shop]/page.tsx'
+          'src/app/t/[shop]/category/[uid]/page.tsx'
+      - name: Domain state regression tests
+        run: npm run test:domain
       - name: TypeScript check
         run: npx tsc --noEmit
