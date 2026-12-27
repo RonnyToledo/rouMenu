@@ -1,7 +1,7 @@
 "use client";
 
-import { useContext, useEffect, useRef } from "react";
-import { MyContext } from "@/context/MyContext";
+import { useEffect, useRef } from "react";
+import { useCart } from "@/context/domainContexts";
 import { syncCartPushActivity } from "@/lib/cart/cartPushActivity";
 
 interface CartPushActivitySyncProps {
@@ -9,16 +9,25 @@ interface CartPushActivitySyncProps {
 }
 
 export function CartPushActivitySync({ shopKey }: CartPushActivitySyncProps) {
-  const { store } = useContext(MyContext);
-  const lastVersion = useRef(store.cartActivityVersion ?? 0);
-  const itemCount = store.products.filter(
+  const cart = useCart();
+  const lastSignature = useRef<string | null>(null);
+  const itemCount = cart.sourceLines.filter(
     (product) => (product.selected_variant?.Cant ?? 0) > 0,
   ).length;
+  const signature = cart.sourceLines
+    .map((product) => product.product_id + ":" + String(product.selected_variant?.id ?? "") + ":" + String(product.selected_variant?.Cant ?? 0))
+    .sort()
+    .join("|");
 
   useEffect(() => {
-    const currentVersion = store.cartActivityVersion ?? 0;
-    if (currentVersion === lastVersion.current) return;
-    lastVersion.current = currentVersion;
+    if (!cart.hydrated) return;
+    // La hidratación inicial no debe registrarse como una nueva interacción.
+    if (lastSignature.current === null) {
+      lastSignature.current = signature;
+      return;
+    }
+    if (signature === lastSignature.current) return;
+    lastSignature.current = signature;
 
     const timeout = window.setTimeout(() => {
       syncCartPushActivity(shopKey, itemCount).catch((error) => {
@@ -27,7 +36,7 @@ export function CartPushActivitySync({ shopKey }: CartPushActivitySyncProps) {
     }, 500);
 
     return () => window.clearTimeout(timeout);
-  }, [itemCount, shopKey, store.cartActivityVersion]);
+  }, [cart.hydrated, signature, itemCount, shopKey]);
 
   return null;
 }
