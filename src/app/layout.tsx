@@ -2,7 +2,6 @@ import React from "react";
 import { Metadata, Viewport } from "next";
 import { Inter, Geist, Fraunces } from "next/font/google";
 import "./globals.css";
-import "./navigation.css";
 import "react-phone-input-2/lib/style.css";
 import { Toaster } from "@/components/ui/sonner";
 import { GoogleAnalytics } from "@next/third-parties/google";
