@@ -11,6 +11,7 @@ import {
   CircleDollarSign,
 } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCurrency } from "@/context/domainContexts";
 import { useAuth } from "@/context/AppContext";
 import { useDrawer } from "./DrawerComponent";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -145,11 +146,13 @@ export default function CatalogDock({
   const slotActive = mode !== "nav";
   const pathname = usePathname();
   const { store } = useContext(MyContext);
+  const { totalItems } = useCart();
+  const { selectedCurrency } = useCurrency();
   const { user } = useAuth();
   const { open, openToView } = useDrawer();
   // cubre /compare y /comparar
   const isCompare = /\/compar(e|ar)(\/|$)/.test(pathname ?? "");
-  const currency = store.monedas?.find((m) => m.defecto) ?? store.monedas?.[0];
+  const currency = selectedCurrency ?? store.monedas?.find((m) => m.defecto) ?? store.monedas?.[0];
   const { ids: compareIds } = useCompare();
   const [compareOpen, setCompareOpen] = useState(false);
 
@@ -161,14 +164,7 @@ export default function CatalogDock({
   // /t/{sitio}/producto/{id}  (sin /coment): ahí la barra de compra vive dentro del dock
   const isProduct = /\/producto\/[^/]+\/?$/.test(pathname ?? "");
 
-  const totalItems = useMemo(
-    () =>
-      store.products.reduce(
-        (total, item) => total + (item.selected_variant?.Cant || 0),
-        0,
-      ),
-    [store.products],
-  );
+
 
   // En /compare la comparación ya está en pantalla; en RouAI manda el composer
   const showStrip = compareIds.length > 0 && !isCompare && mode !== "ai";
