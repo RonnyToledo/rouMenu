@@ -98,7 +98,9 @@ La migración puede mantener las carpetas actuales mientras cada dominio se extr
 
 ### Fase B — Contextos y estado
 
-- Dividir `domainContexts.tsx` en contextos pequeños por dominio.
+En esta rama ya se crearon contratos separados para identidad de tienda, catálogo, moneda, carrito, comparación e interfaz, con una fachada de reexportación para preservar los imports actuales. El proveedor orquestador sigue concentrado y se dividirá en la siguiente iteración.
+
+- Extraer los contratos y objetos Context a `src/context/domains/*` (ya realizado); dividir después la orquestación de proveedores que todavía permanece en `domainContexts.tsx`.
 - Crear un proveedor de composición que preserve el orden y los límites actuales.
 - Mantener `MyContext` como adaptador temporal de configuración y estado legado.
 - Migrar consumidores de uno en uno, comenzando por carrito, moneda y comparación.
