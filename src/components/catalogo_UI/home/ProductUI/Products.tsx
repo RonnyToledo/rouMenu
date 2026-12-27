@@ -127,19 +127,13 @@ export default function Products() {
           (p.for_sale !== false &&
             (!store.stock_enabled || (p.selected_variant?.stock ?? 0) > 0)),
       )
-      .filter((p) => {
-        if (!normalizedQuery) return true;
-        const haystack =
-          `${p.title ?? ""} ${p.description ?? ""}`.toLowerCase();
-        return haystack.includes(normalizedQuery);
-      })
+      // El servidor ya buscó en todo el catálogo, incluidos atributos y variantes.
       .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
   }, [
     products,
     hasActiveFilters,
     categoryFilter,
     onlyAvailable,
-    normalizedQuery,
     store.stock_enabled,
   ]);
 
