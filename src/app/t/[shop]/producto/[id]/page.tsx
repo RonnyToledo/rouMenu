@@ -51,7 +51,7 @@ export default async function Page({
     "";
 
   return (
-    <RouteCatalogProvider products={[product, ...related]}>
+    <RouteCatalogProvider key={shop + ":product:" + id} products={[product, ...related]}>
       <ProductDetailsPage
         id={id}
         initialProductData={product}
