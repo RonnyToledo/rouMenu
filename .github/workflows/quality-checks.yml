@@ -29,3 +29,9 @@ jobs:
           src/app/api/marketing/subscribe/route.ts
           'src/app/lugares/[location]/page.tsx'
           src/types/HomeContentInterface.ts
+          src/context/MyContext.tsx
+          src/context/domainContexts.tsx
+          src/lib/search/knowledge.ts
+          src/components/catalogo_UI/Search/KnowledgeSearchPage.tsx
+          src/components/home_UI/Search/SearchPage.tsx
+          src/hooks/useCompare.ts
