@@ -50,9 +50,20 @@ export interface StoreIdentityValue {
   active: boolean;
   verified: boolean;
 }
+export interface CatalogPageData {
+  products: Product[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
 export interface CatalogValue {
   products: Product[];
   categories: AppState["categories"];
+  totalCount: number;
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => Promise<void>;
 }
 export interface CurrencyValue {
   currencies: Current[];
@@ -92,7 +103,8 @@ export const StoreIdentityContext = createContext<StoreIdentityValue>({
   storeId: "", slug: "", name: "", active: false, verified: false,
 });
 export const CatalogContext = createContext<CatalogValue>({
-  products: [], categories: [],
+  products: [], categories: [], totalCount: 0, hasMore: false,
+  loadingMore: false, loadMore: async () => undefined,
 });
 export const CurrencyContext = createContext<CurrencyValue>({
   currencies: [], selectedCurrencyId: null, selectedCurrency: null,
@@ -254,7 +266,14 @@ export function DomainContextsProvider({
   }, [store.slug, store.products, productRouteId]);
 
   const catalog = useMemo<CatalogValue>(
-    () => ({ products: routeProducts, categories: store.categories }),
+    () => ({
+      products: routeProducts,
+      categories: store.categories,
+      totalCount: routeProducts.length,
+      hasMore: false,
+      loadingMore: false,
+      loadMore: async () => undefined,
+    }),
     [routeProducts, store.categories],
   );
 
@@ -703,16 +722,78 @@ export function DomainContextsProvider({
 }
 
 export function RouteCatalogProvider({
-  children, products,
-}: { children: ReactNode; products: Product[] }) {
+  children,
+  products = [],
+  initialPage,
+  shop,
+  categoryId,
+}: {
+  children: ReactNode;
+  products?: Product[];
+  initialPage?: CatalogPageData;
+  shop?: string;
+  categoryId?: string;
+}) {
   const parent = useContext(CatalogContext);
   const currency = useContext(CurrencyContext);
-  const value = useMemo(
+  const initialProducts = initialPage?.products ?? products;
+  const [routeState, setRouteState] = useState(() => ({
+    products: initialProducts,
+    page: initialPage?.page ?? 1,
+    pageSize: initialPage?.pageSize ?? Math.max(initialProducts.length, 1),
+    totalCount: initialPage?.totalCount ?? initialProducts.length,
+    hasMore: initialPage?.hasMore ?? false,
+    loadingMore: false,
+  }));
+
+  const loadMore = useCallback(async () => {
+    if (!shop || !routeState.hasMore || routeState.loadingMore) return;
+    const nextPage = routeState.page + 1;
+    setRouteState((current) => ({ ...current, loadingMore: true }));
+    try {
+      const query = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(routeState.pageSize),
+      });
+      if (categoryId) query.set("categoryId", categoryId);
+      const response = await fetch(
+        "/api/tienda/" + encodeURIComponent(shop) + "/products?" + query.toString(),
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("No se pudieron cargar más productos.");
+      const payload = (await response.json()) as CatalogPageData;
+      setRouteState((current) => {
+        const merged = new Map(
+          current.products.map((product) => [product.product_id, product]),
+        );
+        for (const product of payload.products ?? []) {
+          merged.set(product.product_id, product);
+        }
+        return {
+          ...current,
+          products: [...merged.values()],
+          page: payload.page ?? nextPage,
+          totalCount: payload.totalCount ?? current.totalCount,
+          hasMore: payload.hasMore === true,
+          loadingMore: false,
+        };
+      });
+    } catch (error) {
+      console.error("Route catalog pagination failed:", error);
+      setRouteState((current) => ({ ...current, loadingMore: false }));
+    }
+  }, [shop, categoryId, routeState.hasMore, routeState.loadingMore, routeState.page, routeState.pageSize]);
+
+  const value = useMemo<CatalogValue>(
     () => ({
       categories: parent.categories,
-      products: products.map(currency.convertProduct),
+      products: routeState.products.map(currency.convertProduct),
+      totalCount: routeState.totalCount,
+      hasMore: routeState.hasMore,
+      loadingMore: routeState.loadingMore,
+      loadMore,
     }),
-    [parent.categories, products, currency.convertProduct],
+    [parent.categories, routeState, currency.convertProduct, loadMore],
   );
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
