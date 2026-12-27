@@ -1,5 +1,5 @@
 import type { CompraInterface } from "@/types/interfaces_Cart";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { formatAmount } from "@/lib/pricing/currency";
 import {
   discountLabel,
