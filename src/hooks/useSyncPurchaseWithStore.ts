@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { AppState, Current, Product } from "@/types/InitialStatus";
 import type { CompraInterface } from "@/types/interfaces_Cart";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 
 /**
  * Sincroniza el checkout con las líneas canónicas del CartContext.
