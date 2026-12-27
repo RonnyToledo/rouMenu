@@ -18,6 +18,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/context/AppContext";
 import Link from "next/link";
 import { MyContext } from "@/context/MyContext";
+import { useCurrency } from "@/context/domainContexts";
 import {
   MdCategory,
   MdCurrencyExchange,
@@ -135,7 +136,8 @@ function DrawerComponent({
   highlightCategoryId,
   onHighlightComplete,
 }: DrawerComponentProps) {
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
+  const { selectedCurrencyId, selectCurrency } = useCurrency();
   const { user, loading, signOut, requireAuth, openLoginPopover } = useAuth();
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
@@ -168,9 +170,9 @@ function DrawerComponent({
   const handleCoinChange = useCallback(
     (coinId: number) => {
       closeDrawer();
-      dispatchStore({ type: "ChangeCurrent", payload: coinId });
+      selectCurrency(coinId);
     },
-    [closeDrawer, dispatchStore],
+    [closeDrawer, selectCurrency],
   );
 
   const homeItems = useMemo<HomeItem[]>(() => {
@@ -427,11 +429,7 @@ function DrawerComponent({
               {showState === "coins" && (
                 <CoinsView
                   coins={store?.monedas || []}
-                  activeCoinId={
-                    store?.monedas?.find((coin) => coin.defecto)?.id ??
-                    store?.monedas?.[0]?.id ??
-                    null
-                  }
+                  activeCoinId={selectedCurrencyId}
                   onBack={() => setShowState("home")}
                   onSelectCoin={handleCoinChange}
                 />
