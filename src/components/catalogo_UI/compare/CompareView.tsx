@@ -54,7 +54,7 @@ export default function CompareView({
 }) {
   const { store } = useContext(MyContext);
   const cart = useCart();
-  const { products: routeProducts } = useCatalog();
+  const { products: routeProducts, sourceProducts: routeSourceProducts } = useCatalog();
   const { convertProduct, selectedCurrency } = useCurrency();
   const { ids, setSlot, swap, products: savedComparedProducts } = useCompare();
   const [browseProducts, setBrowseProducts] = useState<Product[]>([]);
@@ -85,13 +85,18 @@ export default function CompareView({
     return () => { cancelled = true; };
   }, [store.slug]);
 
-  const catalog = useMemo(
+  const sourceCatalog = useMemo(
     () =>
-      uniqueProducts(
-        [...routeProducts, ...browseProducts, ...savedComparedProducts]
-          .map(convertProduct),
-      ).filter((product) => product.visible !== false),
-    [routeProducts, browseProducts, savedComparedProducts, convertProduct],
+      uniqueProducts([
+        ...routeSourceProducts,
+        ...browseProducts,
+        ...savedComparedProducts,
+      ]).filter((product) => product.visible !== false),
+    [routeSourceProducts, browseProducts, savedComparedProducts],
+  );
+  const catalog = useMemo(
+    () => sourceCatalog.map(convertProduct),
+    [sourceCatalog, convertProduct],
   );
 
   const columns = [0, 1].map((i) => {
@@ -102,9 +107,9 @@ export default function CompareView({
   }) as [Column | null, Column | null];
   const [a, b] = columns;
 
-  const currencyName = (_product: Product) =>
+  const currencyName = (product: Product) =>
     selectedCurrency?.nombre ||
-    store.monedas.find((currency) => currency.defecto)?.nombre ||
+    store.monedas.find((currency) => currency.id === product.default_currency_id)?.nombre ||
     "";
 
   if (picking !== null) {
@@ -186,7 +191,11 @@ export default function CompareView({
         <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-3 border-t border-border bg-background p-3">
           {columns.map((col, i) =>
             col ? (
-              <CartControl key={col.product.product_id} col={col} />
+              <CartControl
+                key={col.product.product_id}
+                col={col}
+                sourceProduct={sourceCatalog.find((item) => item.product_id === col.product.product_id) ?? col.product}
+              />
             ) : (
               <div key={i} />
             ),
@@ -575,7 +584,7 @@ function Chips({ list }: { list: string[] }) {
   );
 }
 
-function CartControl({ col }: { col: Column }) {
+function CartControl({ col, sourceProduct }: { col: Column; sourceProduct: Product }) {
   const { store } = useContext(MyContext);
   const { setQuantity } = useCart();
   const { product, variant, qty, stock, buyable } = col;
@@ -585,7 +594,7 @@ function CartControl({ col }: { col: Column }) {
       product.product_id,
       variant.id ?? null,
       next,
-      product,
+      sourceProduct,
     );
 
   // Si ya está en el carrito siempre se puede restar, aunque no sea comprable
