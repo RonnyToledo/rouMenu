@@ -34,7 +34,7 @@ type FlatItem =
 
 export default function Products() {
   const { store } = useContext(MyContext);
-  const { categories, products } = useCatalog();
+  const { categories, products, hasMore, loadingMore, loadMore } = useCatalog();
   const { sentinelRef } = useStickyHeader();
   const router = useRouter();
   const pathname = usePathname();
@@ -209,6 +209,18 @@ export default function Products() {
           ))}
         </div>
       )}
+      {hasMore ? (
+        <div className="mb-10 flex justify-center px-3">
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="min-h-11 rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground disabled:opacity-50"
+          >
+            {loadingMore ? "Cargando…" : "Cargar más productos"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
