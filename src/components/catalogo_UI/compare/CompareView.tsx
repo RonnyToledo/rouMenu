@@ -58,6 +58,9 @@ export default function CompareView({
   const { convertProduct, selectedCurrency } = useCurrency();
   const { ids, setSlot, swap, products: savedComparedProducts } = useCompare();
   const [browseProducts, setBrowseProducts] = useState<Product[]>([]);
+  const [browsePage, setBrowsePage] = useState(1);
+  const [browseHasMore, setBrowseHasMore] = useState(false);
+  const [loadingBrowseMore, setLoadingBrowseMore] = useState(false);
   const [picking, setPicking] = useState<0 | 1 | null>(null);
   const [variantIds, setVariantIds] = useState<Record<string, string>>({});
   const [onlyDiff, setOnlyDiff] = useState(false);
@@ -71,11 +74,13 @@ export default function CompareView({
     )
       .then(async (response) => {
         if (!response.ok) throw new Error("No se pudo cargar el catálogo para comparar.");
-        return (await response.json()) as { products?: Product[] };
+        return (await response.json()) as { products?: Product[]; page?: number; hasMore?: boolean };
       })
       .then((payload) => {
         if (!cancelled) {
           setBrowseProducts(Array.isArray(payload.products) ? payload.products : []);
+          setBrowsePage(payload.page ?? 1);
+          setBrowseHasMore(payload.hasMore === true);
         }
       })
       .catch((error) => {
@@ -84,6 +89,36 @@ export default function CompareView({
       });
     return () => { cancelled = true; };
   }, [store.slug]);
+
+  const loadMoreBrowseProducts = async () => {
+    if (!store.slug || !browseHasMore || loadingBrowseMore) return;
+    const nextPage = browsePage + 1;
+    setLoadingBrowseMore(true);
+    try {
+      const response = await fetch(
+        "/api/tienda/" + encodeURIComponent(store.slug) +
+          "/products?page=" + String(nextPage) + "&pageSize=60",
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("No se pudieron cargar más productos para comparar.");
+      const payload = (await response.json()) as {
+        products?: Product[];
+        page?: number;
+        hasMore?: boolean;
+      };
+      setBrowseProducts((current) => {
+        const merged = new Map(current.map((product) => [product.product_id, product]));
+        for (const product of payload.products ?? []) merged.set(product.product_id, product);
+        return [...merged.values()];
+      });
+      setBrowsePage(payload.page ?? nextPage);
+      setBrowseHasMore(payload.hasMore === true);
+    } catch (error) {
+      console.error("Comparison catalog pagination failed:", error);
+    } finally {
+      setLoadingBrowseMore(false);
+    }
+  };
 
   const sourceCatalog = useMemo(
     () =>
@@ -117,6 +152,9 @@ export default function CompareView({
       <ProductPicker
         catalog={catalog}
         exclude={ids}
+        hasMore={browseHasMore}
+        loadingMore={loadingBrowseMore}
+        onLoadMore={() => void loadMoreBrowseProducts()}
         reference={columns[picking === 0 ? 1 : 0]?.product}
         currencyName={currencyName}
         onBack={() => setPicking(null)}
@@ -643,6 +681,9 @@ function ProductPicker({
   exclude,
   reference,
   currencyName,
+  hasMore,
+  loadingMore,
+  onLoadMore,
   onBack,
   onSelect,
 }: {
@@ -650,6 +691,9 @@ function ProductPicker({
   exclude: string[];
   reference?: Product;
   currencyName: (p: Product) => string;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
   onBack: () => void;
   onSelect: (id: string) => void;
 }) {
@@ -709,6 +753,19 @@ function ProductPicker({
           </CommandGroup>
         </CommandList>
       </Command>
+      {hasMore ? (
+        <div className="flex justify-center pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loadingMore}
+            onClick={onLoadMore}
+          >
+            {loadingMore ? "Cargando…" : "Cargar más productos"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
