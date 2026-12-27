@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Star } from "lucide-react";
 import { Product, StarDistribution } from "@/types/InitialStatus";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import Link from "next/link";
 import { useAuth } from "@/context/AppContext";
 import { Separator } from "@/components/ui/separator";
@@ -22,14 +23,15 @@ export default function RatingSection({
   productData?: Product;
 }) {
   const { store } = useContext(MyContext);
+  const { products } = useCatalog();
   const { user, requireAuth } = useAuth();
   const [reviewOpen, setReviewOpen] = useState(false);
   const [rating, setRating] = useState<RatingInterface>(initialState);
 
   const product = useMemo(
     () =>
-      productData ?? store.products.find((item) => item.product_id === specific),
-    [productData, store.products, specific],
+      productData ?? products.find((item) => item.product_id === specific),
+    [productData, products, specific],
   );
 
   const handleStarClick = useCallback(
