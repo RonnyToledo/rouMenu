@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 // ⚠️ Ajusta al helper SSR de tu proyecto.
-import { createClient } from "@/lib/core/supabase";
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import { LOCATION_COOKIES } from "./location";
 
 const MAX_AGE = 60 * 60 * 24 * 180; // 180 días
@@ -40,7 +40,7 @@ export async function locateUser(lat: number, lng: number) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
 
-  const supabase = await createClient();
+  const supabase = createPublicSupabaseClient();
   const { data, error } = await supabase.rpc("nearest_region", {
     p_lat: lat,
     p_lng: lng,
