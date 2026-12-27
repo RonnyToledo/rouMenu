@@ -15,7 +15,7 @@ interface Props {
 
 export default function Category({ categoria }: Props) {
   const { store } = useContext(MyContext);
-  const { products } = useCatalog();
+  const { products, totalCount, hasMore, loadingMore, loadMore } = useCatalog();
   const finCategory = store?.categories?.find((obj) => obj.id === categoria);
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function Category({ categoria }: Props) {
           )}
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
             <FaBookmark className="size-3" />
-            {items.length} {items.length === 1 ? "producto" : "productos"}
+            {totalCount || items.length} {(totalCount || items.length) === 1 ? "producto" : "productos"}
           </span>
         </div>
       </section>
@@ -82,6 +82,18 @@ export default function Category({ categoria }: Props) {
             />
           ))}
         </div>
+        {hasMore ? (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => void loadMore()}
+              disabled={loadingMore}
+              className="min-h-11 rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground disabled:opacity-50"
+            >
+              {loadingMore ? "Cargando…" : "Cargar más productos"}
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );
