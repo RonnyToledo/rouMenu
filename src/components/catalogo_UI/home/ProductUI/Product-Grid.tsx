@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Product } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCurrency } from "@/context/domainContexts";
 import Link from "next/link";
 import AppImage from "@/components/ui/AppImage";
 import { ButtonOfCart } from "../ButtonOfCart";
@@ -19,7 +20,6 @@ import {
 } from "react-icons/tb";
 import {
   getVariantBasePrice,
-  repriceVariantForQuantity,
 } from "@/lib/cart/discountUtils";
 import StockAlertButton from "@/functions/StockAlertButton";
 import VariantImageCarousel from "./variantImageCarousel";
@@ -75,6 +75,7 @@ export default React.memo(function ProductGrid({
   categoryName,
 }: ProductGridInterface) {
   const { store } = useContext(MyContext);
+  const { selectedCurrency } = useCurrency();
   const router = useRouter();
 
   const isNew = useMemo(
@@ -83,9 +84,10 @@ export default React.memo(function ProductGrid({
   );
   const currentCurrency = useMemo(
     () =>
+      selectedCurrency?.nombre ||
       store.monedas.find((m) => m.id === product.default_currency_id)?.nombre ||
       "",
-    [store.monedas, product.default_currency_id],
+    [selectedCurrency?.nombre, store.monedas, product.default_currency_id],
   );
   const displayPrice = useMemo(
     () => getVariantBasePrice(product.selected_variant),
@@ -509,9 +511,11 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
   isInStock,
   currentCurrency,
 }: FeaturedFooterProps) {
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
+  const { getQuantity, setQuantity } = useCart();
 
-  const productCant = product.selected_variant?.Cant || 0;
+  const variantId = product.selected_variant?.id ?? null;
+  const productCant = getQuantity(product.product_id, variantId);
   const productStock = product.selected_variant?.stock || 0;
   const displayPrice = useMemo(
     () => getVariantBasePrice(product.selected_variant),
@@ -529,35 +533,17 @@ const FeaturedFooter = React.memo(function FeaturedFooter({
       e.preventDefault();
       if (isDisabled) return;
       ScrollTo(product.product_id, 120);
-      dispatchStore({
-        type: "AddCart",
-        payload: JSON.stringify({
-          ...product,
-          selected_variant: repriceVariantForQuantity(
-            product.selected_variant,
-            productCant + 1,
-          ),
-        }),
-      });
+      setQuantity(product.product_id, variantId, productCant + 1, product);
     },
-    [dispatchStore, product, productCant, isDisabled],
+    [setQuantity, product, variantId, productCant, isDisabled],
   );
 
   const handleDecrement = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
-      dispatchStore({
-        type: "AddCart",
-        payload: JSON.stringify({
-          ...product,
-          selected_variant: repriceVariantForQuantity(
-            product.selected_variant,
-            Math.max(0, productCant - 1),
-          ),
-        }),
-      });
+      setQuantity(product.product_id, variantId, Math.max(0, productCant - 1), product);
     },
-    [dispatchStore, product, productCant],
+    [setQuantity, product, variantId, productCant],
   );
 
   return (
