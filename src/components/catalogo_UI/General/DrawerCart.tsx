@@ -56,7 +56,7 @@ export default function DrawerCart({
   hideTrigger?: boolean;
 } = {}) {
   const { store } = useContext(MyContext);
-  const cart = useCart();
+  const { lines: cartLines, totalItems, setQuantity } = useCart();
   const { selectedCurrency } = useCurrency();
   const [internalOpen, setInternalOpen] = useState(false);
   const openDrawer = controlledOpen ?? internalOpen;
@@ -68,17 +68,17 @@ export default function DrawerCart({
 
   const handleToCart = useCallback(
     (productToCart: Product) => {
-      cart.setQuantity(
+      setQuantity(
         productToCart.product_id,
         productToCart.selected_variant?.id ?? null,
         productToCart.selected_variant?.Cant ?? 0,
         productToCart,
       );
     },
-    [cart.setQuantity],
+    [setQuantity],
   );
 
-  const totalItems = cart.totalItems;
+
 
   // FIX: derivar contentCart directo del store con useMemo en lugar de
   // useState+useEffect. El problema anterior: el componente no montaba cuando
@@ -86,19 +86,19 @@ export default function DrawerCart({
   // y el drawer permanecia oculto aunque hubiera productos en el carrito.
   const contentCart = useMemo(
     () =>
-      cart.lines.reduce((total, item) => {
+      cartLines.reduce((total, item) => {
         const effectivePrice = item.selected_variant?.price ?? 0;
         const productLine =
           (effectivePrice + (item.selected_variant?.packaging ?? 0)) *
           (item.selected_variant?.Cant ?? 0);
         return total + productLine;
       }, 0),
-    [cart.lines],
+    [cartLines],
   );
 
   const cartTotal = useMemo(
-    () => getTotalFinal(store, cart.lines),
-    [store, cart.lines],
+    () => getTotalFinal(store, cartLines),
+    [store, cartLines],
   );
   const cartCurrency = selectedCurrency?.nombre || store.monedas[0]?.nombre || "";
   const formattedCartTotal = `$${formatAmount(cartTotal)}${cartCurrency ? ` ${cartCurrency}` : ""}`;
@@ -134,7 +134,7 @@ export default function DrawerCart({
   ]);
 
   const handleShareCart = useCallback(() => {
-    const items = cart.lines
+    const items = cartLines
       .filter((p) => (p.selected_variant?.Cant ?? 0) > 0)
       .map((p) => ({
         id: p.product_id,
@@ -146,7 +146,7 @@ export default function DrawerCart({
 
     const url = buildShareCartUrl(store.slug || "", items);
     share({ title: "Mi carrito", url });
-  }, [cart.lines, store.slug, share]);
+  }, [cartLines, store.slug, share]);
 
   const isExcludedRoute = EXCLUDED_ROUTE_SEGMENTS.some((segment) =>
     pathname.includes(segment),
@@ -257,7 +257,7 @@ export default function DrawerCart({
           ) : (
             <ScrollArea className="h-full max-h-none">
               <div className="md:space-y-3 md:px-4 md:py-2">
-                {cart.lines.map((item) => (
+                {cartLines.map((item) => (
                   <div key={cartKey(item)}>
                     {item.selected_variant?.Cant !== 0 && (
                       <ListCard
