@@ -21,7 +21,7 @@ export async function generateMetadata({
 export default async function page({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ shop: string; id: string }>;
 }) {
   const { shop, id } = await params;
   const product = await getProductDetail(shop, id);
