@@ -12,6 +12,7 @@ import React, {
 import { createPortal } from "react-dom";
 import AppImage from "@/components/ui/AppImage";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
 import {
   Product as ProductInterface,
   ProductVariant,
@@ -37,7 +38,7 @@ import ProductSuggestions from "./ProductSuggestions";
 import StockAlertButton from "@/functions/StockAlertButton";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import { buildSuggestions } from "@/lib/cart/combosUtils";
-import { cartKey, isCurrencyDisabled } from "@/reducer/reducerGeneral";
+import { isCurrencyDisabled } from "@/reducer/reducerGeneral";
 import { formatAmount } from "@/lib/pricing/currency";
 
 import {
@@ -64,6 +65,9 @@ export default function ProductDetailsPage({
   color: string;
 }) {
   const { store, dispatchStore } = useContext(MyContext);
+  const cart = useCart();
+  const { products: routeProducts } = useCatalog();
+  const { selectedCurrency } = useCurrency();
   const mainRef = useRef<HTMLDivElement>(null);
 
   // Slot del dock donde se monta la barra de compra (ver CatalogDock)
@@ -74,8 +78,8 @@ export default function ProductDetailsPage({
 
   const initialProduct = useMemo(
     () =>
-      initialProductData ?? store.products.find((obj) => obj.product_id === id),
-    [initialProductData, store.products, id],
+      routeProducts.find((obj) => obj.product_id === id) ?? initialProductData,
+    [initialProductData, routeProducts, id],
   );
 
   const visibleVariants = useMemo(() => {
@@ -170,15 +174,8 @@ export default function ProductDetailsPage({
     activeVariant?.stock ?? initialProduct?.selected_variant?.stock ?? 0;
   const currentCartQuantity = useMemo(() => {
     if (!initialProduct || !activeVariant) return 0;
-    const activeCartKey = cartKey({
-      ...initialProduct,
-      selected_variant: activeVariant,
-    });
-    return (
-      store.products.find((item) => cartKey(item) === activeCartKey)
-        ?.selected_variant?.Cant ?? 0
-    );
-  }, [store.products, initialProduct, activeVariant]);
+    return cart.getQuantity(initialProduct.product_id, activeVariant.id ?? null);
+  }, [cart.getQuantity, initialProduct, activeVariant]);
 
   const handleSelectDefault = () => {
     setAttrSelection({});
@@ -237,7 +234,12 @@ export default function ProductDetailsPage({
   );
 
   const handleToCart = (productToCart: ProductInterface) => {
-    dispatchStore({ type: "AddCart", payload: JSON.stringify(productToCart) });
+    cart.setQuantity(
+      productToCart.product_id,
+      productToCart.selected_variant?.id ?? null,
+      productToCart.selected_variant?.Cant ?? 0,
+      productToCart,
+    );
     setFeedbackMessage(
       countAddCart === 0
         ? "Quitado del pedido"
@@ -330,11 +332,12 @@ export default function ProductDetailsPage({
     [visibleVariants, attrSelection],
   );
   const currentCurrency =
+    selectedCurrency?.nombre ||
     store.monedas.find((m) => m.id === product.default_currency_id)?.nombre ||
     "";
   const suggestions = useMemo(
-    () => buildSuggestions(initialProduct, store.products),
-    [initialProduct, store.products],
+    () => buildSuggestions(initialProduct, routeProducts),
+    [initialProduct, routeProducts],
   );
   const discountPct =
     effectiveOldPrice > effectivePrice
