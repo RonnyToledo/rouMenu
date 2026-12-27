@@ -137,6 +137,7 @@ export interface Category {
   is_substore: boolean | null;
   active: boolean | null;
   premium: boolean | null;
+  product_count?: number;
 
   visitas?: number;
   created_at?: string | null;

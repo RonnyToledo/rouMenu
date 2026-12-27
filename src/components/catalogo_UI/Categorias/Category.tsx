@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { useContext, useEffect, useMemo } from "react";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import { notFound } from "next/navigation";
 import { BannerApp, logoApp } from "@/lib/core/image";
 
@@ -14,6 +15,7 @@ interface Props {
 
 export default function Category({ categoria }: Props) {
   const { store } = useContext(MyContext);
+  const { products } = useCatalog();
   const finCategory = store?.categories?.find((obj) => obj.id === categoria);
 
   useEffect(() => {
@@ -24,12 +26,12 @@ export default function Category({ categoria }: Props) {
 
   const items = useMemo(
     () =>
-      (store?.products ?? [])
+      (products ?? [])
         .filter((obj) => obj.category_id == categoria)
         .sort(
           (a, b) => Number(a?.sort_order ?? 0) - Number(b?.sort_order ?? 0),
         ),
-    [store?.products, categoria],
+    [products, categoria],
   );
 
   const cover =

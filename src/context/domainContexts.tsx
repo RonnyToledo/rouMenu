@@ -3,15 +3,29 @@
 import React, {
   createContext,
   useCallback,
+  useContext,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
   useSyncExternalStore,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import type { AppState, Product } from "@/types/InitialStatus";
+import type { AppState, Current, Product, ProductVariant } from "@/types/InitialStatus";
 import type { AppAction } from "@/reducer/reducerGeneral";
+import { loadCartFromIDB, saveCartToIDB } from "@/lib/cart/indexedDBCart";
+import type { SavedProduct } from "@/lib/cart/indexedDBCart";
+import { decodeShareCart } from "@/lib/cart/shareCart";
+import { repriceVariantForQuantity, convertQuantityDiscount } from "@/lib/cart/discountUtils";
+import { canIncreaseProductQuantity } from "@/lib/cart/availability";
+import {
+  convertAndRoundCurrency,
+  resolveForcedPrice,
+} from "@/lib/pricing/currency";
 
 export interface StoreIdentityValue {
   storeId: string;
@@ -20,30 +34,31 @@ export interface StoreIdentityValue {
   active: boolean;
   verified: boolean;
 }
-
 export interface CatalogValue {
-  products: AppState["products"];
+  products: Product[];
   categories: AppState["categories"];
 }
-
 export interface CurrencyValue {
-  currencies: AppState["monedas"];
+  currencies: Current[];
   selectedCurrencyId: number | null;
-  selectedCurrency: AppState["monedas"][number] | null;
+  selectedCurrency: Current | null;
   selectCurrency: (id: number) => void;
+  convertProduct: (product: Product) => Product;
+  convertVariant: (variant: ProductVariant, sourceCurrencyId: number | null) => ProductVariant;
 }
-
 export interface CartValue {
   lines: Product[];
+  sourceLines: Product[];
   totalItems: number;
   hydrated: boolean;
   hydrationError: string | null;
   purchaseUuid: string;
   add: (product: Product) => void;
+  setQuantity: (productId: string, variantId: string | null, quantity: number, sourceProduct?: Product) => void;
+  getQuantity: (productId: string, variantId?: string | null) => number;
   clear: () => void;
   setPurchaseUuid: (uuid: string) => void;
 }
-
 export interface CompareValue {
   ids: string[];
   toggle: (productId: string) => void;
@@ -51,54 +66,35 @@ export interface CompareValue {
   swap: () => void;
   clear: () => void;
 }
-
 export interface StoreUiValue {
   cartOpen: boolean;
   setCartOpen: Dispatch<SetStateAction<boolean>>;
 }
 
 export const StoreIdentityContext = createContext<StoreIdentityValue>({
-  storeId: "",
-  slug: "",
-  name: "",
-  active: false,
-  verified: false,
+  storeId: "", slug: "", name: "", active: false, verified: false,
 });
-
 export const CatalogContext = createContext<CatalogValue>({
-  products: [],
-  categories: [],
+  products: [], categories: [],
 });
-
 export const CurrencyContext = createContext<CurrencyValue>({
-  currencies: [],
-  selectedCurrencyId: null,
-  selectedCurrency: null,
+  currencies: [], selectedCurrencyId: null, selectedCurrency: null,
   selectCurrency: () => undefined,
+  convertProduct: (product) => product,
+  convertVariant: (variant) => variant,
 });
-
 export const CartContext = createContext<CartValue>({
-  lines: [],
-  totalItems: 0,
-  hydrated: false,
-  hydrationError: null,
-  purchaseUuid: "",
-  add: () => undefined,
-  clear: () => undefined,
-  setPurchaseUuid: () => undefined,
+  lines: [], sourceLines: [], totalItems: 0, hydrated: false,
+  hydrationError: null, purchaseUuid: "", add: () => undefined,
+  setQuantity: () => undefined, getQuantity: () => 0,
+  clear: () => undefined, setPurchaseUuid: () => undefined,
 });
-
 export const CompareContext = createContext<CompareValue>({
-  ids: [],
-  toggle: () => undefined,
-  setSlot: () => undefined,
-  swap: () => undefined,
-  clear: () => undefined,
+  ids: [], toggle: () => undefined, setSlot: () => undefined,
+  swap: () => undefined, clear: () => undefined,
 });
-
 export const StoreUiContext = createContext<StoreUiValue>({
-  cartOpen: false,
-  setCartOpen: () => undefined,
+  cartOpen: false, setCartOpen: () => undefined,
 });
 
 const EMPTY_IDS: string[] = [];
@@ -108,16 +104,12 @@ const comparisonListeners = new Set<() => void>();
 function comparisonKey(slug: string) {
   return "compare_" + slug;
 }
-
 function readComparison(slug: string): string[] {
   if (!slug || typeof window === "undefined") return EMPTY_IDS;
   const cached = comparisonCache.get(slug);
   if (cached) return cached;
-
   try {
-    const raw: unknown = JSON.parse(
-      window.localStorage.getItem(comparisonKey(slug)) ?? "[]",
-    );
+    const raw: unknown = JSON.parse(window.localStorage.getItem(comparisonKey(slug)) ?? "[]");
     const ids = Array.isArray(raw)
       ? raw.filter((id): id is string => typeof id === "string").slice(0, 2)
       : EMPTY_IDS;
@@ -128,7 +120,6 @@ function readComparison(slug: string): string[] {
     return EMPTY_IDS;
   }
 }
-
 function writeComparison(slug: string, ids: string[]) {
   if (!slug || typeof window === "undefined") return;
   const normalized = ids.filter(Boolean).slice(0, 2);
@@ -136,107 +127,500 @@ function writeComparison(slug: string, ids: string[]) {
   try {
     window.localStorage.setItem(comparisonKey(slug), JSON.stringify(normalized));
   } catch {
-    // La selección conserva validez durante la sesión aunque storage falle.
+    // Sigue funcionando en memoria si el navegador bloquea el storage.
   }
   comparisonListeners.forEach((listener) => listener());
 }
-
 function subscribeComparison(listener: () => void) {
   comparisonListeners.add(listener);
   return () => comparisonListeners.delete(listener);
 }
+function isDefaultVariant(variant: ProductVariant | undefined | null): boolean {
+  if (!variant?.id || variant.default_variant === true) return true;
+  const attributes = variant.attributes as Record<string, unknown> | undefined;
+  return attributes?.es_default === true || attributes?.tipo === "default";
+}
+export function getCartLineKey(productId: string, variant: ProductVariant | null | undefined) {
+  if (isDefaultVariant(variant)) return productId;
+  return productId + ":" + String(variant?.id ?? "");
+}
+function getSafeQuantity(value: unknown): number {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
+}
+function getVariantForProduct(product: Product, variantId: string | null): ProductVariant {
+  if (variantId) {
+    const found = product.variants?.find((variant) => variant.id === variantId);
+    if (found) return found;
+    if (product.selected_variant?.id === variantId) return product.selected_variant;
+  }
+  return (
+    product.variants?.find((variant) => variant.default_variant) ??
+    product.selected_variant ??
+    product.variants?.[0] ?? {
+      id: "", product_id: product.product_id, label: "",
+      attributes: { es_default: true }, price: 0, old_price: 0,
+      purchase_price: 0, basePrice: 0, stock: 0, image: null,
+      color: null, default_variant: true, packaging: 0,
+      created_at: "", updated_at: "", Cant: 0,
+    }
+  );
+}
+function toSavedProducts(lines: Product[]): SavedProduct[] {
+  return lines
+    .filter((line) => getSafeQuantity(line.selected_variant?.Cant) > 0)
+    .map((line) => {
+      const variant = line.selected_variant;
+      const saved: SavedProduct = {
+        productId: line.product_id,
+        Cant: getSafeQuantity(variant?.Cant),
+        selected_variant: variant,
+      };
+      if (variant?.id && !isDefaultVariant(variant)) saved.variantId = variant.id;
+      return saved;
+    });
+}
+function mergeLines(lines: Product[], nextLine: Product): Product[] {
+  const key = getCartLineKey(nextLine.product_id, nextLine.selected_variant);
+  const filtered = lines.filter(
+    (line) => getCartLineKey(line.product_id, line.selected_variant) !== key,
+  );
+  return getSafeQuantity(nextLine.selected_variant?.Cant) <= 0
+    ? filtered
+    : [...filtered, nextLine];
+}
 
 export function DomainContextsProvider({
-  children,
-  store,
-  dispatchStore,
-  cartHydrated,
-  cartHydrationError,
-  cartOpen,
-  setCartOpen,
+  children, store, dispatchStore, cartOpen, setCartOpen,
 }: {
   children: ReactNode;
   store: AppState;
   dispatchStore: Dispatch<AppAction>;
-  cartHydrated: boolean;
-  cartHydrationError: string | null;
   cartOpen: boolean;
   setCartOpen: Dispatch<SetStateAction<boolean>>;
 }) {
-  const identity = useMemo<StoreIdentityValue>(
-    () => ({
-      storeId: store.store_id,
-      slug: store.slug,
-      name: store.name,
-      active: store.active,
-      verified: store.verified,
-    }),
-    [store.store_id, store.slug, store.name, store.active, store.verified],
-  );
+  const searchParams = useSearchParams();
+  const sharedCartParam = searchParams.get("cart");
+
+  const identity = useMemo<StoreIdentityValue>(() => ({
+    storeId: store.store_id, slug: store.slug, name: store.name,
+    active: store.active, verified: store.verified,
+  }), [store.store_id, store.slug, store.name, store.active, store.verified]);
+
+  const pathname = usePathname();
+  const productRouteId = useMemo(() => {
+    const match = pathname?.match(/\/producto\/([^/?#]+)/);
+    return match?.[1] ? decodeURIComponent(match[1]) : null;
+  }, [pathname]);
+  const [routeProducts, setRouteProducts] = useState<Product[]>(store.products ?? []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const current = productRouteId
+      ? (store.products ?? []).find((product) => product.product_id === productRouteId)
+      : null;
+
+    if (!productRouteId) {
+      setRouteProducts(store.products ?? []);
+      return;
+    }
+    if (current) {
+      setRouteProducts([current]);
+      return;
+    }
+
+    setRouteProducts([]);
+    void fetch(
+      "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productIds: [productRouteId] }),
+        cache: "no-store",
+      },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No se pudo resolver el producto actual.");
+        return (await response.json()) as { products?: Product[] };
+      })
+      .then((payload) => {
+        if (!cancelled) {
+          setRouteProducts(Array.isArray(payload.products) ? payload.products : []);
+        }
+      })
+      .catch((error) => {
+        console.error("Header product lookup failed:", error);
+        if (!cancelled) setRouteProducts([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [store.slug, store.products, productRouteId]);
 
   const catalog = useMemo<CatalogValue>(
-    () => ({ products: store.products, categories: store.categories }),
-    [store.products, store.categories],
+    () => ({ products: routeProducts, categories: store.categories }),
+    [routeProducts, store.categories],
   );
+
+  const [sourceLines, setSourceLines] = useState<Product[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
+  const [cartHydrationError, setCartHydrationError] = useState<string | null>(null);
+  const handledShareRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!store.slug) {
+      setSourceLines([]);
+      setCartHydrated(false);
+      setCartHydrationError(null);
+      return;
+    }
+    let cancelled = false;
+    setCartHydrated(false);
+    setCartHydrationError(null);
+    handledShareRef.current = null;
+
+    void (async () => {
+      try {
+        const saved = await loadCartFromIDB(store.slug);
+        if (cancelled) return;
+        if (saved?.purchaseUuid) {
+          dispatchStore({ type: "SetPurchaseUuid", payload: saved.purchaseUuid });
+        }
+
+        const entries = saved?.products ?? [];
+        const productIds = entries
+          .map((item) => item.productId)
+          .filter((id): id is string => typeof id === "string" && id.length > 0);
+
+        let restored: Product[] = [];
+        if (productIds.length > 0) {
+          const response = await fetch(
+            "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ productIds: [...new Set(productIds)] }),
+              cache: "no-store",
+            },
+          );
+          if (!response.ok) throw new Error("No se pudo recuperar el catálogo guardado.");
+          const payload = (await response.json()) as { products?: Product[] };
+          const currentProducts = Array.isArray(payload.products) ? payload.products : [];
+          const byId = new Map(currentProducts.map((product) => [product.product_id, product]));
+
+          restored = entries.flatMap((savedProduct) => {
+            const product = byId.get(savedProduct.productId);
+            if (!product) return [];
+            const variantId = savedProduct.variantId ?? savedProduct.selected_variant?.id ?? null;
+            const variant = getVariantForProduct(product, variantId);
+            const requested = getSafeQuantity(savedProduct.Cant ?? savedProduct.selected_variant?.Cant);
+            const stock = Math.max(0, Number(variant.stock ?? 0));
+            const safeQuantity = requested <= 0 || stock <= 0
+              ? 0
+              : store.stock_enabled ? Math.min(requested, stock) : requested;
+            if (safeQuantity <= 0) return [];
+            const repriced = repriceVariantForQuantity(variant, safeQuantity) ?? variant;
+            return [{
+              ...product,
+              selected_variant: { ...repriced, stock, Cant: safeQuantity },
+            }];
+          });
+        }
+        if (!cancelled) {
+          const deduped = new Map<string, Product>();
+          for (const line of restored) {
+            deduped.set(getCartLineKey(line.product_id, line.selected_variant), line);
+          }
+          setSourceLines([...deduped.values()]);
+          setCartHydrated(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Cart restoration failed:", error);
+          setCartHydrationError(
+            "No se pudo restaurar el carrito guardado. Vuelve a cargar la página para intentarlo de nuevo.",
+          );
+          setCartHydrated(true);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [store.slug, store.stock_enabled, dispatchStore]);
+
+  useEffect(() => {
+    if (!store.slug || !cartHydrated || !sharedCartParam) return;
+    if (handledShareRef.current === sharedCartParam) return;
+    const sharedItems = decodeShareCart(sharedCartParam);
+    handledShareRef.current = sharedCartParam;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("cart");
+    window.history.replaceState({}, "", url.toString());
+    if (!sharedItems?.length) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const productIds = [...new Set(sharedItems.map((item) => item.id))];
+        const response = await fetch(
+          "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productIds }),
+            cache: "no-store",
+          },
+        );
+        if (!response.ok) throw new Error("No se pudo resolver el carrito compartido.");
+        const payload = (await response.json()) as { products?: Product[] };
+        const byId = new Map((Array.isArray(payload.products) ? payload.products : []).map((item) => [item.product_id, item]));
+        if (cancelled) return;
+        setSourceLines((current) => {
+          const next = new Map(current.map((line) => [
+            getCartLineKey(line.product_id, line.selected_variant), line,
+          ]));
+          for (const shared of sharedItems) {
+            const product = byId.get(shared.id);
+            if (!product) continue;
+            const variant = getVariantForProduct(product, shared.vid ?? null);
+            const stock = Math.max(0, Number(variant.stock ?? 0));
+            const qty = getSafeQuantity(store.stock_enabled ? Math.min(shared.qty, stock) : shared.qty);
+            if (qty <= 0 || stock <= 0) continue;
+            const repriced = repriceVariantForQuantity(variant, qty) ?? variant;
+            const line: Product = {
+              ...product,
+              selected_variant: { ...repriced, stock, Cant: qty },
+            };
+            next.set(getCartLineKey(line.product_id, line.selected_variant), line);
+          }
+          return [...next.values()];
+        });
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Shared cart could not be restored:", error);
+          toast.error("No se pudo importar el carrito compartido.");
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [store.slug, store.stock_enabled, cartHydrated, sharedCartParam]);
 
   const selectedCurrency = useMemo(
-    () => store.monedas.find((currency) => currency.defecto) ?? null,
+    () => store.monedas.find((currency) => currency.defecto) ?? store.monedas[0] ?? null,
     [store.monedas],
   );
-  const selectCurrency = useCallback(
-    (id: number) => dispatchStore({ type: "ChangeCurrent", payload: id }),
-    [dispatchStore],
-  );
-  const currency = useMemo<CurrencyValue>(
-    () => ({
-      currencies: store.monedas,
-      selectedCurrencyId: selectedCurrency?.id ?? null,
-      selectedCurrency,
-      selectCurrency,
-    }),
-    [store.monedas, selectedCurrency, selectCurrency],
+
+  const convertVariant = useCallback(
+    (variant: ProductVariant, sourceCurrencyId: number | null): ProductVariant => {
+      if (!selectedCurrency) return variant;
+      const source = store.monedas.find((currency) => currency.id === sourceCurrencyId) ?? selectedCurrency;
+      const sourceRate = Number(source.valor ?? 1) || 1;
+      const targetRate = Number(selectedCurrency.valor ?? 1) || 1;
+      const factor = sourceRate / targetRate;
+      const force = variant.force_price?.[String(selectedCurrency.id)];
+      const resolve = (value: number | null | undefined) =>
+        resolveForcedPrice(
+          Number(value ?? 0), sourceRate, targetRate,
+          variant.force_price, selectedCurrency.id,
+        );
+      return {
+        ...variant,
+        price: resolve(variant.price),
+        old_price: resolve(variant.old_price),
+        basePrice: resolve(variant.basePrice ?? variant.price),
+        purchase_price: convertAndRoundCurrency(variant.purchase_price ?? 0, sourceRate, targetRate),
+        packaging: convertAndRoundCurrency(variant.packaging ?? 0, sourceRate, targetRate),
+        quantity_discounts: variant.quantity_discounts?.map((rule) => convertQuantityDiscount(rule, factor)) ?? [],
+        currencyDisabled: force?.mode === "disabled",
+      };
+    },
+    [selectedCurrency, store.monedas],
   );
 
-  const lines = useMemo(
-    () =>
-      (store.products ?? []).filter(
-        (product) => Number(product.selected_variant?.Cant ?? 0) > 0,
-      ),
-    [store.products],
+  const convertProduct = useCallback(
+    (product: Product): Product => {
+      const variants = (product.variants ?? []).map((variant) =>
+        convertVariant(variant, product.default_currency_id),
+      );
+      const selectedSource =
+        product.variants?.find((variant) => variant.id === product.selected_variant?.id) ??
+        product.selected_variant;
+      const selected_variant = selectedSource
+        ? convertVariant(selectedSource, product.default_currency_id)
+        : product.selected_variant;
+      return {
+        ...product,
+        default_currency_id: selectedCurrency?.id ?? product.default_currency_id,
+        variants,
+        selected_variant,
+      };
+    },
+    [convertVariant, selectedCurrency],
   );
-  const totalItems = useMemo(
-    () =>
-      lines.reduce(
-        (total, product) => total + Math.max(0, Number(product.selected_variant?.Cant ?? 0)),
-        0,
-      ),
-    [lines],
+
+  const selectCurrency = useCallback(
+    (id: number) => {
+      if (!store.monedas.some((currency) => currency.id === id)) return;
+      if (store.monedas.find((currency) => currency.defecto)?.id === id) return;
+      dispatchStore({ type: "ChangeCurrent", payload: id });
+      const removed = sourceLines.filter(
+        (line) => line.selected_variant?.force_price?.[String(id)]?.mode === "disabled",
+      );
+      if (removed.length > 0) {
+        setSourceLines((current) => current.filter(
+          (line) => line.selected_variant?.force_price?.[String(id)]?.mode !== "disabled",
+        ));
+        toast.error(
+          removed.length === 1
+            ? "Un producto se quitó del carrito porque no se vende en esa moneda."
+            : removed.length + " productos se quitaron del carrito porque no se venden en esa moneda.",
+        );
+      }
+    },
+    [store.monedas, dispatchStore, sourceLines],
   );
+
+  const currency = useMemo<CurrencyValue>(
+    () => ({
+      currencies: store.monedas, selectedCurrencyId: selectedCurrency?.id ?? null,
+      selectedCurrency, selectCurrency, convertProduct, convertVariant,
+    }),
+    [store.monedas, selectedCurrency, selectCurrency, convertProduct, convertVariant],
+  );
+
   const add = useCallback(
-    (product: Product) =>
-      dispatchStore({ type: "AddCart", payload: JSON.stringify(product) }),
-    [dispatchStore],
+    (product: Product) => {
+      setSourceLines((current) => {
+        const variant = getVariantForProduct(product, product.selected_variant?.id ?? null);
+        const quantity = getSafeQuantity(product.selected_variant?.Cant);
+        const key = getCartLineKey(product.product_id, variant);
+        const existing = current.find((line) =>
+          getCartLineKey(line.product_id, line.selected_variant) === key,
+        );
+        const currentQuantity = getSafeQuantity(existing?.selected_variant?.Cant);
+        if (quantity <= 0) return current.filter(
+          (line) => getCartLineKey(line.product_id, line.selected_variant) !== key,
+        );
+        if (!canIncreaseProductQuantity(product.for_sale, quantity, currentQuantity)) {
+          toast.error("No disponible para compra", {
+            description: (product.title || "Este producto") + " ya no está disponible para compra.",
+          });
+          return current;
+        }
+        const stock = Math.max(0, Number(variant.stock ?? 0));
+        if (stock <= 0) {
+          toast.error("Producto agotado");
+          return current;
+        }
+        const selectedId = store.monedas.find((currencyItem) => currencyItem.defecto)?.id ?? null;
+        if (selectedId !== null && variant.force_price?.[String(selectedId)]?.mode === "disabled") {
+          toast.error("No disponible en la moneda seleccionada");
+          return current;
+        }
+        const safeQuantity = store.stock_enabled ? Math.min(quantity, stock) : quantity;
+        const repriced = repriceVariantForQuantity(variant, safeQuantity) ?? variant;
+        return mergeLines(current, {
+          ...product,
+          selected_variant: { ...repriced, stock, Cant: safeQuantity },
+        });
+      });
+    },
+    [store.monedas, store.stock_enabled],
   );
-  const clear = useCallback(
-    () => dispatchStore({ type: "Clean" }),
-    [dispatchStore],
+
+  const setQuantity = useCallback(
+    (productId: string, variantId: string | null, quantity: number, sourceProduct?: Product) => {
+      setSourceLines((current) => {
+        const existing = current.find((line) =>
+          line.product_id === productId &&
+          (variantId
+            ? line.selected_variant?.id === variantId
+            : isDefaultVariant(line.selected_variant)),
+        );
+        const product = existing ?? sourceProduct;
+        if (!product) return current;
+        const variant = getVariantForProduct(product, variantId);
+        const key = getCartLineKey(productId, variant);
+        const requested = getSafeQuantity(quantity);
+        if (requested <= 0) return current.filter(
+          (line) => getCartLineKey(line.product_id, line.selected_variant) !== key,
+        );
+        if (!canIncreaseProductQuantity(product.for_sale, requested, getSafeQuantity(existing?.selected_variant?.Cant))) {
+          toast.error("No disponible para compra");
+          return current;
+        }
+        const stock = Math.max(0, Number(variant.stock ?? 0));
+        if (stock <= 0) {
+          toast.error("Producto agotado");
+          return current;
+        }
+        const selectedId = store.monedas.find((currencyItem) => currencyItem.defecto)?.id ?? null;
+        if (selectedId !== null && variant.force_price?.[String(selectedId)]?.mode === "disabled") {
+          toast.error("No disponible en la moneda seleccionada");
+          return current;
+        }
+        const safeQuantity = store.stock_enabled ? Math.min(requested, stock) : requested;
+        const repriced = repriceVariantForQuantity(variant, safeQuantity) ?? variant;
+        return mergeLines(current, {
+          ...product,
+          selected_variant: { ...repriced, stock, Cant: safeQuantity },
+        });
+      });
+    },
+    [store.monedas, store.stock_enabled],
   );
+
+  const getQuantity = useCallback(
+    (productId: string, variantId?: string | null) => {
+      const line = sourceLines.find((item) =>
+        item.product_id === productId &&
+        (variantId
+          ? item.selected_variant?.id === variantId
+          : isDefaultVariant(item.selected_variant)),
+      );
+      return getSafeQuantity(line?.selected_variant?.Cant);
+    },
+    [sourceLines],
+  );
+
+  const clear = useCallback(() => setSourceLines([]), []);
   const setPurchaseUuid = useCallback(
     (uuid: string) => dispatchStore({ type: "SetPurchaseUuid", payload: uuid }),
     [dispatchStore],
   );
+
+  useEffect(() => {
+    if (!cartHydrated || !store.slug) return;
+    void saveCartToIDB(
+      store.slug,
+      toSavedProducts(sourceLines),
+      store.compraUUID || undefined,
+    ).catch((error) => console.error("Unable to persist cart:", error));
+  }, [store.slug, store.compraUUID, cartHydrated, sourceLines]);
+
+  const displayLines = useMemo(
+    () => sourceLines.map(convertProduct),
+    [sourceLines, convertProduct],
+  );
+  const totalItems = useMemo(
+    () => sourceLines.reduce(
+      (total, line) => total + getSafeQuantity(line.selected_variant?.Cant),
+      0,
+    ),
+    [sourceLines],
+  );
+
   const cart = useMemo<CartValue>(
     () => ({
-      lines,
-      totalItems,
-      hydrated: cartHydrated,
-      hydrationError: cartHydrationError,
-      purchaseUuid: store.compraUUID ?? "",
-      add,
-      clear,
-      setPurchaseUuid,
+      lines: displayLines, sourceLines, totalItems,
+      hydrated: cartHydrated, hydrationError: cartHydrationError,
+      purchaseUuid: store.compraUUID || "",
+      add, setQuantity, getQuantity, clear, setPurchaseUuid,
     }),
-    [lines, totalItems, cartHydrated, cartHydrationError, store.compraUUID, add, clear, setPurchaseUuid],
+    [
+      displayLines, sourceLines, totalItems, cartHydrated, cartHydrationError,
+      store.compraUUID, add, setQuantity, getQuantity, clear, setPurchaseUuid,
+    ],
   );
 
   const storedCompareIds = useSyncExternalStore(
@@ -272,18 +656,9 @@ export function DomainContextsProvider({
       writeComparison(store.slug, [storedCompareIds[1], storedCompareIds[0]]);
     }
   }, [store.slug, storedCompareIds]);
-  const clearComparison = useCallback(
-    () => writeComparison(store.slug, []),
-    [store.slug],
-  );
+  const clearComparison = useCallback(() => writeComparison(store.slug, []), [store.slug]);
   const compare = useMemo<CompareValue>(
-    () => ({
-      ids: storedCompareIds,
-      toggle,
-      setSlot,
-      swap,
-      clear: clearComparison,
-    }),
+    () => ({ ids: storedCompareIds, toggle, setSlot, swap, clear: clearComparison }),
     [storedCompareIds, toggle, setSlot, swap, clearComparison],
   );
 
@@ -295,9 +670,7 @@ export function DomainContextsProvider({
         <CurrencyContext.Provider value={currency}>
           <CartContext.Provider value={cart}>
             <CompareContext.Provider value={compare}>
-              <StoreUiContext.Provider value={ui}>
-                {children}
-              </StoreUiContext.Provider>
+              <StoreUiContext.Provider value={ui}>{children}</StoreUiContext.Provider>
             </CompareContext.Provider>
           </CartContext.Provider>
         </CurrencyContext.Provider>
@@ -305,3 +678,19 @@ export function DomainContextsProvider({
     </StoreIdentityContext.Provider>
   );
 }
+
+export function RouteCatalogProvider({
+  children, products,
+}: { children: ReactNode; products: Product[] }) {
+  const parent = useContext(CatalogContext);
+  const value = useMemo(
+    () => ({ categories: parent.categories, products }),
+    [parent.categories, products],
+  );
+  return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
+}
+
+export function useCatalog() { return useContext(CatalogContext); }
+export function useCurrency() { return useContext(CurrencyContext); }
+export function useCart() { return useContext(CartContext); }
+export function useStoreIdentity() { return useContext(StoreIdentityContext); }

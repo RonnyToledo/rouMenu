@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import {
   deduplicateProductsByProductId,
   getCategoriesWithProducts,
@@ -33,8 +34,7 @@ type FlatItem =
 
 export default function Products() {
   const { store } = useContext(MyContext);
-  const categories = store.categories;
-  const products = store.products;
+  const { categories, products } = useCatalog();
   const { sentinelRef } = useStickyHeader();
   const router = useRouter();
   const pathname = usePathname();
@@ -188,6 +188,7 @@ export default function Products() {
           ) : (
             <ClassicLayout
               store={store}
+              products={products}
               sortedCategories={sortedCategories}
               uncategorizedProducts={uncategorizedProducts}
             />
@@ -221,17 +222,19 @@ export default function Products() {
 
 function ClassicLayout({
   store,
+  products,
   sortedCategories,
   uncategorizedProducts,
 }: {
   store: AppState;
+  products: Product[];
   sortedCategories: Category[];
   uncategorizedProducts: Product[];
 }) {
   return (
     <>
       {sortedCategories.map((categoria) => (
-        <CategoryItem key={categoria.id} categoria={categoria} store={store} />
+        <CategoryItem key={categoria.id} categoria={categoria} store={store} products={products} />
       ))}
 
       {uncategorizedProducts.length > 0 && (
@@ -247,16 +250,18 @@ function ClassicLayout({
 function CategoryItem({
   categoria,
   store,
+  products: allProducts,
 }: {
   categoria: Category;
   store: AppState;
+  products: Product[];
 }) {
   const products = useMemo(
     () =>
       deduplicateProductsByProductId(
-        store.products.filter((p) => p.category_id === categoria.id),
+        allProducts.filter((p) => p.category_id === categoria.id),
       ).sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0)),
-    [store.products, categoria.id],
+    [allProducts, categoria.id],
   );
 
   return (
