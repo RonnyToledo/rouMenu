@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useMemo, useState, useEffect } from "react";
+import React, { useContext, useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MyContext } from "@/context/MyContext";
@@ -44,6 +44,7 @@ export default function Products() {
   const [onlyAvailable, setOnlyAvailable] = useState(
     searchParams.get("disp") === "1",
   );
+  const initialCatalogSearchRef = useRef(false);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -55,6 +56,10 @@ export default function Products() {
   }, [searchParams]);
 
   useEffect(() => {
+    if (!initialCatalogSearchRef.current) {
+      initialCatalogSearchRef.current = true;
+      if (!query && categoryFilter === "all" && !onlyAvailable) return;
+    }
     const timeout = window.setTimeout(() => {
       void searchCatalog(
         query,
