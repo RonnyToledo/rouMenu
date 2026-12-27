@@ -2,6 +2,7 @@
 
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCurrency } from "@/context/domainContexts";
 import { v4 as uuidv4 } from "uuid";
 import { smartRound } from "@/functions/precios";
 import { useAuth } from "@/context/AppContext";
@@ -50,8 +51,11 @@ const stepVariants = {
 export default function CartPage() {
   const { user, loading } = useAuth();
 
-  const { store, dispatchStore, cartHydrated, cartHydrationError } =
-    useContext(MyContext);
+  const { store } = useContext(MyContext);
+  const cart = useCart();
+  const currency = useCurrency();
+  const cartHydrated = cart.hydrated;
+  const cartHydrationError = cart.hydrationError;
 
   const newUID = useMemo(() => uuidv4(), []);
 
@@ -87,7 +91,7 @@ export default function CartPage() {
 
   const { sentinelRef } = useStickyHeader();
 
-  useSyncPurchaseWithStore(store, setPurchase);
+  useSyncPurchaseWithStore(store, cart.lines, currency.selectedCurrency, setPurchase);
 
   useEffect(() => {
     setCartSyncReady(cartHydrated);
@@ -99,7 +103,10 @@ export default function CartPage() {
       store,
       userId: user?.id,
       newUID,
-      onOrderSent: () => dispatchStore({ type: "Clean" }),
+      onOrderSent: () => {
+        cart.clear();
+        cart.setPurchaseUuid("");
+      },
     });
 
   useEffect(() => {
@@ -188,7 +195,7 @@ export default function CartPage() {
     [purchase.total, purchase.shipping, discountAmount],
   );
 
-  const moneda = store.monedas.find((m) => m.defecto)?.nombre || "";
+  const moneda = currency.selectedCurrency?.nombre || "";
 
   if (loading || !cartHydrated || !cartSyncReady) {
     return (
