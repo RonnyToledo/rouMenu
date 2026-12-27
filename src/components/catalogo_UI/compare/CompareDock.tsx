@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useContext, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Plus, X } from "lucide-react";
-import { MyContext } from "@/context/MyContext";
 import AppImage from "@/components/ui/AppImage";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,11 +25,10 @@ export function CompareStrip({
   /** superficie del dock, para que ambos se vean iguales */
   className?: string;
 }) {
-  const { store } = useContext(MyContext);
-  const { ids, toggle, clear } = useCompare();
+  const { ids, toggle, clear, products } = useCompare();
   const catalog = useMemo(
-    () => uniqueProducts(store.products),
-    [store.products],
+    () => uniqueProducts(products),
+    [products],
   );
 
   if (ids.length === 0) return null;
