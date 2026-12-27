@@ -17,9 +17,8 @@ import {
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { TbShoppingCartPlus } from "react-icons/tb";
 import { MyContext } from "@/context/MyContext";
+import { useCart } from "@/context/domainContexts";
 import { Product } from "@/types/InitialStatus";
-import { cartKey } from "@/reducer/reducerGeneral";
-import { repriceVariantForQuantity } from "@/lib/cart/discountUtils";
 import { cn } from "@/lib/utils";
 
 /* ─── Medidas y tiempos ──────────────────────────────────────── */
@@ -104,7 +103,8 @@ export const ButtonOfCart = memo(function ButtonOfCart({
   product,
   variant = "default",
 }: ButtonOfCartProps) {
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
+  const { getQuantity, setQuantity } = useCart();
   const reduceMotion = useReducedMotion();
   const shake = useAnimationControls();
 
@@ -113,13 +113,9 @@ export const ButtonOfCart = memo(function ButtonOfCart({
   const [pulse, setPulse] = useState(0);
   const collapseTimer = useRef<number | null>(null);
 
-  // Cantidad real de este producto+variante en el carrito
-  const productInStore = useMemo(() => {
-    const key = cartKey(product);
-    return store.products.find((p) => cartKey(p) === key);
-  }, [store.products, product]);
-
-  const count = productInStore?.selected_variant?.Cant ?? 0;
+  // La cantidad se consulta por tienda, producto y variante en el CartContext.
+  const variantId = product.selected_variant?.id ?? null;
+  const count = getQuantity(product.product_id, variantId);
   const stock = product.selected_variant?.stock ?? 0;
   const currencyDisabled = !!product.selected_variant?.currencyDisabled;
   const atLimit = !!store.stock_enabled && count >= stock;
@@ -148,18 +144,9 @@ export const ButtonOfCart = memo(function ButtonOfCart({
   /* ── Carrito ── */
   const commit = useCallback(
     (next: number) => {
-      dispatchStore({
-        type: "AddCart",
-        payload: JSON.stringify({
-          ...product,
-          selected_variant: repriceVariantForQuantity(
-            product.selected_variant,
-            next,
-          ),
-        }),
-      });
+      setQuantity(product.product_id, variantId, next, product);
     },
-    [dispatchStore, product],
+    [setQuantity, product, variantId],
   );
 
   // Tope de stock: sacudida corta + vibración en vez de un botón muerto
