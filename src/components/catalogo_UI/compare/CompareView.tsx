@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
 import { Product } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 import AppImage from "@/components/ui/AppImage";
@@ -29,7 +30,6 @@ import { useCompare } from "@/hooks/useCompare";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import {
   getVariantBasePrice,
-  repriceVariantForQuantity,
 } from "@/lib/cart/discountUtils";
 import { formatAmount } from "@/lib/pricing/currency";
 import { fixMojibake } from "@/components/catalogo_UI/Specific/productDetailUtils";
@@ -53,26 +53,59 @@ export default function CompareView({
   onNavigate?: () => void;
 }) {
   const { store } = useContext(MyContext);
-  const { ids, setSlot, swap } = useCompare();
+  const cart = useCart();
+  const { products: routeProducts } = useCatalog();
+  const { convertProduct, selectedCurrency } = useCurrency();
+  const { ids, setSlot, swap, products: savedComparedProducts } = useCompare();
+  const [browseProducts, setBrowseProducts] = useState<Product[]>([]);
   const [picking, setPicking] = useState<0 | 1 | null>(null);
   const [variantIds, setVariantIds] = useState<Record<string, string>>({});
   const [onlyDiff, setOnlyDiff] = useState(false);
 
+  useEffect(() => {
+    if (!store.slug) return;
+    let cancelled = false;
+    void fetch(
+      "/api/tienda/" + encodeURIComponent(store.slug) + "/products?page=1&pageSize=60",
+      { cache: "no-store" },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No se pudo cargar el catálogo para comparar.");
+        return (await response.json()) as { products?: Product[] };
+      })
+      .then((payload) => {
+        if (!cancelled) {
+          setBrowseProducts(Array.isArray(payload.products) ? payload.products : []);
+        }
+      })
+      .catch((error) => {
+        console.error("Comparison catalog lookup failed:", error);
+        if (!cancelled) setBrowseProducts([]);
+      });
+    return () => { cancelled = true; };
+  }, [store.slug]);
+
   const catalog = useMemo(
-    () => uniqueProducts(store.products).filter((p) => p.visible !== false),
-    [store.products],
+    () =>
+      uniqueProducts(
+        [...routeProducts, ...browseProducts, ...savedComparedProducts]
+          .map(convertProduct),
+      ).filter((product) => product.visible !== false),
+    [routeProducts, browseProducts, savedComparedProducts, convertProduct],
   );
 
   const columns = [0, 1].map((i) => {
     const product = catalog.find((p) => p.product_id === ids[i]);
     return product
-      ? buildColumn(product, variantIds[product.product_id], store.products)
+      ? buildColumn(product, variantIds[product.product_id], cart.lines)
       : null;
   }) as [Column | null, Column | null];
   const [a, b] = columns;
 
-  const currencyName = (p: Product) =>
-    store.monedas.find((m) => m.id === p.default_currency_id)?.nombre || "";
+  const currencyName = (_product: Product) =>
+    selectedCurrency?.nombre ||
+    store.monedas.find((currency) => currency.defecto)?.nombre ||
+    "";
 
   if (picking !== null) {
     return (
@@ -543,23 +576,17 @@ function Chips({ list }: { list: string[] }) {
 }
 
 function CartControl({ col }: { col: Column }) {
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
+  const { setQuantity } = useCart();
   const { product, variant, qty, stock, buyable } = col;
 
   const setQty = (next: number) =>
-    dispatchStore({
-      type: "AddCart",
-      payload: JSON.stringify({
-        ...product,
-        selected_variant: {
-          ...(repriceVariantForQuantity(
-            variant as Product["selected_variant"],
-            next,
-          ) ?? variant),
-          Cant: next,
-        },
-      }),
-    });
+    setQuantity(
+      product.product_id,
+      variant.id ?? null,
+      next,
+      product,
+    );
 
   // Si ya está en el carrito siempre se puede restar, aunque no sea comprable
   if (qty > 0) {
