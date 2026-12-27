@@ -16,7 +16,7 @@ import {
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { TbShoppingCartPlus } from "react-icons/tb";
 import { MyContext } from "@/context/MyContext";
-import { useCart } from "@/context/domainContexts";
+import { useCart, useCatalog } from "@/context/domainContexts";
 import { Product } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 
@@ -104,6 +104,8 @@ export const ButtonOfCart = memo(function ButtonOfCart({
 }: ButtonOfCartProps) {
   const { store } = useContext(MyContext);
   const { getQuantity, setQuantity } = useCart();
+  const { sourceProducts } = useCatalog();
+  const sourceProduct = sourceProducts.find((item) => item.product_id === product.product_id) ?? product;
   const reduceMotion = useReducedMotion();
   const shake = useAnimationControls();
 
@@ -143,9 +145,9 @@ export const ButtonOfCart = memo(function ButtonOfCart({
   /* ── Carrito ── */
   const commit = useCallback(
     (next: number) => {
-      setQuantity(product.product_id, variantId, next, product);
+      setQuantity(product.product_id, variantId, next, sourceProduct);
     },
-    [setQuantity, product, variantId],
+    [setQuantity, product.product_id, variantId, sourceProduct],
   );
 
   // Tope de stock: sacudida corta + vibración en vez de un botón muerto
