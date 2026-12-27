@@ -105,7 +105,27 @@ async function searchRpc(query: string): Promise<SearchResults | null> {
         productos.push({
           type: "producto", id: 0, productId: getProductIdFromKnowledge(record) ?? record.entity_id, title: record.title,
           price: typeof metadata.price === "number" ? metadata.price : null,
-          image, descripcion: record.summary ?? undefined, storeId: record.store_id,
+          image,
+          descripcion: [
+            record.summary,
+            ...(Array.isArray(metadata.quantity_discounts)
+              ? metadata.quantity_discounts
+                  .filter((rule): rule is Record<string, unknown> => !!rule && typeof rule === "object")
+                  .slice(0, 2)
+                  .map((rule) => {
+                    const minimum = Number(rule.min_qty ?? 1);
+                    const value = Number(rule.value);
+                    const kind = String(rule.type ?? "");
+                    if (!Number.isFinite(value)) return "";
+                    if (kind === "percentage") return `${value}% desde ${minimum} unidades`;
+                    if (kind === "fixed") return `-${value} desde ${minimum} unidades`;
+                    if (kind === "quantity") return `${value} por unidad desde ${minimum} unidades`;
+                    return "";
+                  })
+                  .filter(Boolean)
+              : []),
+          ].filter(Boolean).join(" · "),
+          storeId: record.store_id,
           storeName: record.store_name,
           available: typeof metadata.available === "boolean" ? metadata.available : null,
           currency: typeof metadata.currency === "string" ? metadata.currency : null,

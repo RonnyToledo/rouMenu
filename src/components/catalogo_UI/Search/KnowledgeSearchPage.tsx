@@ -176,6 +176,12 @@ export default function KnowledgeSearchPage({ shop }: { shop: string }) {
       const price = numberValue(meta.price);
       const currency = textValue(meta.currency);
       const available = meta.available === true;
+      const discounts = Array.isArray(meta.quantity_discounts)
+        ? meta.quantity_discounts.filter(
+            (rule): rule is Record<string, unknown> =>
+              !!rule && typeof rule === "object" && !Array.isArray(rule),
+          )
+        : [];
       return (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {price !== null && currency && (
@@ -191,6 +197,22 @@ export default function KnowledgeSearchPage({ shop }: { shop: string }) {
               {textValue(meta.category)}
             </span>
           )}
+          {discounts.slice(0, 2).map((rule, index) => {
+            const minimum = numberValue(rule.min_qty) ?? 1;
+            const value = numberValue(rule.value);
+            const kind = textValue(rule.type);
+            if (value === null) return null;
+            const detail =
+              kind === "percentage" ? `${value}% desde ${minimum} uds.` :
+              kind === "fixed" ? `-${value} desde ${minimum} uds.` :
+              kind === "quantity" ? `${value} c/u desde ${minimum} uds.` :
+              null;
+            return detail ? (
+              <span key={String(rule.variant_id ?? index)} className="text-emerald-700">
+                {detail}
+              </span>
+            ) : null;
+          })}
         </div>
       );
     }
