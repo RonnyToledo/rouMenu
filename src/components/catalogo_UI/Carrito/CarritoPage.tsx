@@ -4,7 +4,7 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import { MyContext } from "@/context/MyContext";
 import { useCart, useCurrency } from "@/context/domainContexts";
 import { v4 as uuidv4 } from "uuid";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { useAuth } from "@/context/AppContext";
 import PreviewRatingGeneral from "../General/PreviewRatingGeneral";
 import { motion, AnimatePresence } from "framer-motion";
