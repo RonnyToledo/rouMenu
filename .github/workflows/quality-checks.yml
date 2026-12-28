@@ -55,6 +55,7 @@ jobs:
           src/components/catalogo_UI/Categorias/Category.tsx
           src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
           src/components/catalogo_UI/Specific/ProductGallery.tsx
+          src/components/catalogo_UI/Specific/ProductSummary.tsx
           src/components/catalogo_UI/About/ReviewCard.tsx
           src/components/catalogo_UI/About/ReviewCardParts.tsx
           src/components/catalogo_UI/About/ReviewReplyItem.tsx
