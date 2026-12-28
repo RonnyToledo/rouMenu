@@ -8,6 +8,13 @@ import { isOwnerAuthor, type Review } from "@/lib/catalog/reviews";
 
 export type RepliesTable = "replies" | "replies_coment";
 
+export function countReplies(replies: Review[] = []): number {
+  return replies.reduce(
+    (total, reply) => total + 1 + countReplies(reply.replies ?? []),
+    0,
+  );
+}
+
 export function dbBigintId(value: string | undefined, label: string): number {
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
