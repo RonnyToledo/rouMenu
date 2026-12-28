@@ -196,15 +196,15 @@ export default function RatingSection({
 
       {reviewOpen ? (
         <Rating
-        rating={rating}
-        setRating={setRating}
-        isOpen={reviewOpen}
-        onClose={setReviewOpen}
-        userName={user?.user_metadata?.full_name || "Tu perfil"}
-        imageUser={user?.user_metadata?.avatar_url}
-        handleSubmit={handleSubmit}
-        canSubmit={!!user?.id}
-        continueLabel="Cancelar"
+          rating={rating}
+          setRating={setRating}
+          isOpen={reviewOpen}
+          onClose={setReviewOpen}
+          userName={user?.user_metadata?.full_name || "Tu perfil"}
+          imageUser={user?.user_metadata?.avatar_url}
+          handleSubmit={handleSubmit}
+          canSubmit={!!user?.id}
+          continueLabel="Cancelar"
         />
       ) : null}
     </div>
