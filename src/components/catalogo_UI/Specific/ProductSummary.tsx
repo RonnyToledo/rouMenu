@@ -8,6 +8,7 @@ import type { Product as ProductInterface } from "@/types/domains/catalog";
 import EclipseTag from "./EclipseTag";
 import CompareToggle from "@/components/catalogo_UI/compare/CompareToggle";
 import ShareProductDrawer from "./ShareProductDrawer";
+import ProductBreadcrumbs from "./ProductBreadcrumbs";
 import { logoApp } from "@/lib/core/image";
 import { fixMojibake } from "./productDetailUtils";
 import { formatAmount } from "@/lib/pricing/currency";
@@ -25,6 +26,7 @@ interface ProductSummaryProps {
   discountPct: number | null;
   cartTitle: string;
   infoSections: NonNullable<ProductInterface["info_sections"]>;
+  links: { name: string; link: string }[];
 }
 
 export default function ProductSummary({
@@ -40,8 +42,10 @@ export default function ProductSummary({
   discountPct,
   cartTitle,
   infoSections,
+  links,
 }: ProductSummaryProps) {
   return (
+    <>
 <div className="flex items-center justify-between gap-2">
   <div className="min-w-0 flex-1">
     <ProductBreadcrumbs items={links} />
@@ -131,5 +135,6 @@ export default function ProductSummary({
     />
   </div>
 </motion.div>
+    </>
   );
 }
