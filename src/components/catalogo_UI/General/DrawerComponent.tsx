@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, {
   useState,
   useEffect,
@@ -32,7 +33,9 @@ import { Separator } from "@/components/ui/separator";
 import { BsFileEarmarkPostFill } from "react-icons/bs";
 import { MdTravelExplore } from "react-icons/md";
 import { useRouter, usePathname } from "next/navigation";
-import PreviewRatingGeneral from "./PreviewRatingGeneral";
+const PreviewRatingGeneral = dynamic(() => import("./PreviewRatingGeneral"), {
+  ssr: false,
+});
 import { CompareDrawer } from "@/components/catalogo_UI/compare/CompareDock";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Category, Current } from "@/types/InitialStatus";
@@ -441,11 +444,15 @@ function DrawerComponent({
           {!isMobile && sessionBlock}
         </ResponsiveDrawerContent>
       </ResponsiveDrawer>
-      <PreviewRatingGeneral
-        reviewOpen={reviewOpen}
-        onClose={() => setReviewOpen(false)}
-      />
-      <CompareDrawer open={compareOpen} onOpenChange={setCompareOpen} />
+      {reviewOpen ? (
+        <PreviewRatingGeneral
+          reviewOpen={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+        />
+      ) : null}
+      {compareOpen ? (
+        <CompareDrawer open={compareOpen} onOpenChange={setCompareOpen} />
+      ) : null}
     </>
   );
 }
