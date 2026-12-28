@@ -11,7 +11,10 @@ import React, {
 import { createPortal } from "react-dom";
 import { MyContext } from "@/context/MyContext";
 import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
-import type { Product as ProductInterface } from "@/types/domains/catalog";
+import type {
+  Product as ProductInterface,
+  ProductVariant,
+} from "@/types/domains/catalog";
 import RatingSection from "./RatingSection";
 import { notFound } from "next/navigation";
 import { Minus, Plus, Check } from "lucide-react";
