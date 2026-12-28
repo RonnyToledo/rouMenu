@@ -86,6 +86,7 @@ jobs:
           src/hooks/useReviewsFeed.tsx
           src/lib/store/orderAvailability.ts
           src/types/domains/index.ts
+          src/types/domains/appState.ts
           src/types/domains/catalog.ts
           src/types/domains/pricing.ts
           src/types/domains/discount.ts
