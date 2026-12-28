@@ -162,6 +162,46 @@ Estado en esta rama:
 - Ejecutar build y pruebas E2E de las rutas públicas y privadas.
 - Retirar fachadas antiguas solo después de que el grafo de imports esté limpio y las regresiones pasen.
 
+
+## Carga progresiva automática por prioridad
+
+La carga progresiva se aplica en límites declarativos de ruta y de componente. No se debe convertir todo el catálogo en una aplicación cliente ni retrasar datos que determinan contenido indexable, precio, disponibilidad o una acción iniciada por el usuario.
+
+### Niveles de carga
+
+| Nivel | Contenido | Política |
+|---|---|---|
+| P0 — shell | Identidad, estado activo de la tienda, tema, navegación y configuración pública mínima | Resolver en servidor antes de mostrar la tienda. No cargar el catálogo completo aquí. |
+| P1 — estado personal | Carrito persistido, moneda elegida y comparación | Hidratar en paralelo en el cliente, aislado por dominio. No bloquear el primer render del catálogo. |
+| P2 — contenido de ruta | Primera página del catálogo, categoría o producto solicitado | Resolver en el servidor de la ruta. Mantener HTML inicial y metadatos útiles para SEO. Paginar el resto bajo demanda. |
+| P3 — contenido secundario | Reseñas, contenido editorial, recomendaciones no esenciales y actividad realtime | Cargar en límites independientes; un error o latencia no debe bloquear P0/P2. |
+| P4 — interacción diferida | Drawer de carrito, selectores pesados y módulos que el usuario todavía no abrió | Separar el bundle con importación dinámica y cargar al primer uso. |
+
+### Límites y reglas de implementación
+
+1. `src/app/t/[shop]/layout.tsx` obtiene únicamente `getStorePublicContext`; no añadir allí una consulta del catálogo completo.
+2. `src/app/t/[shop]/loading.tsx` es el fallback del segmento de tienda. Debe preservar el layout (identidad, cabecera y navegación) y sustituir solo el contenido de la ruta mientras se resuelve la página.
+3. Las rutas de inicio y categoría entregan su primera página desde servidor a `RouteCatalogProvider`. `loadMore` y `searchCatalog` consultan páginas posteriores; no duplicar la consulta inicial si no hay filtros.
+4. La hidratación del carrito y la recuperación de comparación son tareas independientes. Sus estados de carga y error no deben condicionar la disponibilidad del shell.
+5. Los módulos exclusivos del navegador, como la suscripción realtime, no deben bloquear SSR. Los drawers y diálogos de interacción se importan cuando el usuario los necesita.
+6. Para reseñas, blog y módulos secundarios, crear un `Suspense` local con fallback propio. No envolver toda la tienda en un único fallback por una consulta secundaria.
+7. Usar `next/dynamic` para separar JavaScript de módulos de interacción; usar `IntersectionObserver` solo cuando exista una relación real con visibilidad y una estrategia de accesibilidad. No retrasar contenido principal solo por estar debajo del pliegue.
+8. Las políticas de caché deben ser explícitas por dominio. Carrito, disponibilidad, inventario y precios variables no deben heredar caché estática por conveniencia.
+9. Toda carga diferida debe tener estado vacío, error recuperable y protección contra respuestas obsoletas al cambiar de tienda o ruta.
+10. Añadir una regresión de navegación lenta: shell visible primero, fallback de ruta durante la consulta, contenido al resolverse y ninguna duplicación de petición inicial.
+
+### Aplicación en esta rama
+
+- El layout público ya usa `getStorePublicContext` y no precarga el catálogo.
+- Inicio y categoría resuelven 60 productos iniciales por ruta.
+- `RouteCatalogProvider` gestiona búsqueda y paginación posteriores.
+- `useCartDomain` restaura IndexedDB y recupera por ID solo los productos del carrito.
+- `useCompareDomain` recupera como máximo los productos seleccionados, sin exigir el catálogo global.
+- Se añadió el fallback segmentado `src/app/t/[shop]/loading.tsx`.
+- `SitioRealtime` y `DrawerCart` se separaron del bundle inicial; el drawer se monta cuando se abre.
+
+La siguiente fase debe añadir límites locales para reseñas/recomendaciones y medir con navegador real LCP, INP, TTFB y tamaño de chunks. No se considerará terminada por el mero hecho de que aparezca un skeleton.
+
 ## Criterios de aceptación
 
 - No cambian las URLs públicas ni los contratos de API sin una migración explícita.
