@@ -1,6 +1,7 @@
 ﻿import { isOpenNow } from "@/lib/time/storeHours";
 import { DEFAULT_STORE_TIME_ZONE } from "@/lib/time";
-import type { AppState, ScheduleEntry } from "@/types/InitialStatus";
+import type { AppState } from "@/types/domains/appState";
+import type { ScheduleEntry } from "@/types/domains/schedule";
 
 export function isAcceptingOrdersNow(
   store: AppState & { timezone_name?: string | null },
