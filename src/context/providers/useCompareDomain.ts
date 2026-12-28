@@ -57,10 +57,13 @@ export function useCompareDomain(slug: string): CompareValue {
     key: string;
     products: Product[];
   }>({ key: "", products: [] });
-  const comparedProducts =
-    !compareIdsKey || comparedProductsState.key !== compareProductsKey
-      ? []
-      : comparedProductsState.products;
+  const comparedProducts = useMemo(
+    () =>
+      !compareIdsKey || comparedProductsState.key !== compareProductsKey
+        ? []
+        : comparedProductsState.products,
+    [compareIdsKey, comparedProductsState, compareProductsKey],
+  );
 
   useEffect(() => {
     if (!slug || storedCompareIds.length === 0) return;
