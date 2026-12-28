@@ -6,11 +6,7 @@ import {
   ChevronUp,
   Loader,
   MessageCircle,
-  Pencil,
   Send,
-  Star,
-  Store,
-  Trash2,
 } from "lucide-react";
 import {
   Dialog,
@@ -33,16 +29,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/core/supabase";
 import { useAuth } from "@/context/AppContext";
-import { MyContext } from "@/context/MyContext";
 import { type Review } from "@/lib/catalog/reviews";
-import { AuthorActions, AuthorRow, dbBigintId, getErrorMessage, StarRating } from "./ReviewCardParts";
+import { AuthorActions, AuthorRow, countReplies, dbBigintId, getErrorMessage, StarRating, type RepliesTable } from "./ReviewCardParts";
 import ReplyItem from "./ReviewReplyItem";
 import AnimatedStarPicker from "./AnimatedStarPicker";
 import { toast } from "sonner";
 
 const MAX_REPLY_LENGTH = 500;
 const MAX_REVIEW_LENGTH = 500;
-type RepliesTable = "replies" | "replies_coment";
 type ReviewTable = "store_comments" | "product_comments";
 
 /** Botones de edición/borrado reservados al autor del contenido. */
