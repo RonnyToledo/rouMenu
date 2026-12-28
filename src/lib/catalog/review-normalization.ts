@@ -1,7 +1,7 @@
 import type { Review } from "@/lib/catalog/reviews";
 import { applyOwnerIdentity } from "@/lib/catalog/reviews";
 import { logoUser } from "@/lib/core/image";
-import type { AppState } from "@/types/InitialStatus";
+import type { AppState } from "@/types/domains/appState";
 
 /**
  * Normaliza la identidad visual de los autores.
