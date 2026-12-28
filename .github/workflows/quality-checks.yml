@@ -67,6 +67,24 @@ jobs:
           src/context/providers/useCompareDomain.ts
           src/context/providers/useCurrencyDomain.ts
           src/context/providers/useCartDomain.ts
+          src/lib/store/businessInfo.ts
+          src/lib/pricing/getTotalFinal.ts
+          src/lib/catalog/review-normalization.ts
+          src/lib/time/storeHours.ts
+          src/lib/navigation/scroll.ts
+          src/components/catalogo_UI/General/StockAlertButton.tsx
+          src/components/catalogo_UI/home/BussinessInfo.tsx
+          src/components/catalogo_UI/General/DrawerCart.tsx
+          src/components/catalogo_UI/General/DrawerComponent.tsx
+          src/components/catalogo_UI/General/Hours-TIme.jsx
+          src/components/catalogo_UI/General/RealTime.tsx
+          src/components/catalogo_UI/home/Hero/Premium.tsx
+          src/components/catalogo_UI/home/ProductUI/CategoryStories.tsx
+          src/components/catalogo_UI/home/ProductUI/CategoryStickyBar.tsx
+          src/components/catalogo_UI/home/ProductUI/Product-Grid.tsx
+          src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
+          src/hooks/useReviewsFeed.tsx
+          src/lib/store/orderAvailability.ts
           src/types/domains/index.ts
           src/types/domains/catalog.ts
           src/types/domains/pricing.ts
