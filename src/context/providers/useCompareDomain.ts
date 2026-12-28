@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { Product } from "@/types/InitialStatus";
 import { normalizeCompareIds, setCompareSlotId, swapCompareIds, toggleCompareId } from "@/lib/compare/domainCompare";
