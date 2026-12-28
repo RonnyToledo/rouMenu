@@ -122,11 +122,6 @@ export default function ProductDetailsPage({
     return getQuantity(initialProduct.product_id, activeVariant.id ?? null);
   }, [getQuantity, initialProduct, activeVariant]);
 
-  const handleSelectDefault = () => {
-    setAttrSelection({});
-    setMode("default");
-  };
-
   const initialCount = useMemo(() => {
     if (currentCartQuantity > 0) return currentCartQuantity;
     return selectedVariantStock > 0 ? 1 : 0;
@@ -164,19 +159,7 @@ export default function ProductDetailsPage({
     [],
   );
 
-  const handleAttrChange = useCallback(
-    (key: string, value: unknown) => {
-      const nextSelection = { ...attrSelection, [key]: value };
 
-      const matched = findVariantByAttributes(visibleVariants, nextSelection);
-      if (matched) {
-        setAttrSelection(getVisibleAttributes(matched));
-      } else {
-        setAttrSelection(nextSelection);
-      }
-    },
-    [attrSelection, visibleVariants],
-  );
 
   const handleToCart = (productToCart: ProductInterface) => {
     const sourceProduct = sourceProducts.find(
