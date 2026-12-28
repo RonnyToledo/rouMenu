@@ -17,6 +17,17 @@ import {
   isCurrencyDisabled,
 } from "./pricing/domainCurrency.ts";
 import { smartRound } from "./pricing/rounding.ts";
+import {
+  convertAndRoundCurrency,
+  resolveForcedPrice,
+} from "./pricing/currency.ts";
+import {
+  getStoreDateKey,
+  getStoreDayRange,
+  getStoreParts,
+  parseStoreWallDateTime,
+  toUTC,
+} from "./time/index.ts";
 import { pickInitialVariant } from "./catalog/initial-variant.ts";
 import { isProductVariantSelectionValid } from "./cart/variantUtils.ts";
 import type { ProductVariant } from "@/types/domains/catalog";
@@ -171,5 +182,46 @@ test("variants: only in-stock variants satisfy the selected attribute combinatio
   assert.equal(
     isProductVariantSelectionValid(variants, { color: "Verde" }),
     false,
+  );
+});
+
+
+test("currency: conversion applies source/target rates before monetary rounding", () => {
+  assert.equal(convertAndRoundCurrency(100, 2, 4), 50);
+  assert.equal(convertAndRoundCurrency(1.005, 1, 1), 1.01);
+  assert.equal(convertAndRoundCurrency(12.2, 1, 1), 10);
+});
+
+test("currency: fixed price applies only to the selected target currency", () => {
+  const forcePrice = {
+    "1": { mode: "fixed" as const, value: 23 },
+    "2": { mode: "disabled" as const },
+  };
+  assert.equal(resolveForcedPrice(100, 2, 4, forcePrice, 1), 25);
+  assert.equal(resolveForcedPrice(100, 2, 4, forcePrice, 2), 50);
+  assert.equal(resolveForcedPrice(100, 2, 4, undefined, 1), 50);
+});
+
+test("store time: civil date keys and day ranges use the store timezone", () => {
+  const beforeMidnightUtc = new Date("2026-01-15T04:30:00.000Z");
+  assert.equal(getStoreDateKey(beforeMidnightUtc, "America/Havana"), "2026-01-14");
+  assert.equal(getStoreParts(beforeMidnightUtc, "America/Havana")?.hour, 23);
+
+  const range = getStoreDayRange("2026-01-15", "America/Havana");
+  assert.ok(range);
+  assert.equal(range.startUtc, "2026-01-15T05:00:00.000Z");
+  assert.equal(range.endUtc, "2026-01-16T05:00:00.000Z");
+});
+
+test("store time: wall-clock parsing uses the store timezone and rejects ambiguous date-only instants", () => {
+  const parsed = parseStoreWallDateTime(
+    "2026-01-15T00:30",
+    "America/Havana",
+  );
+  assert.equal(parsed?.toISOString(), "2026-01-15T05:30:00.000Z");
+  assert.equal(toUTC("2026-01-15"), null);
+  assert.equal(
+    toUTC("2026-01-15T05:30:00.000Z")?.toISOString(),
+    "2026-01-15T05:30:00.000Z",
   );
 });
