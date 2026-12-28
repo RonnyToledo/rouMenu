@@ -51,6 +51,10 @@ for (const file of files) {
     }
   }
 
+  if (relative.startsWith("app/api/") && imports.includes("@/lib/core/supabase")) {
+    report(file, 'Route Handler imports the browser Supabase client; use the SSR or public server client');
+  }
+
   if (isClient) {
     for (const specifier of imports) {
       if (
@@ -85,6 +89,8 @@ const requiredServerOnly = [
   ["lib/store/storeData.ts", 'import "server-only"'],
   ["services/querys.ts", 'import "server-only"'],
   ["services/home-products.ts", 'import "server-only"'],
+  ["services/blogService.tsx", 'import "server-only"'],
+  ["app/api/blog/[shop]/service.ts", 'import "server-only"'],
 ];
 for (const [relative, marker] of requiredServerOnly) {
   const fullPath = path.join(root, relative);
