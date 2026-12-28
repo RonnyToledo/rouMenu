@@ -41,40 +41,6 @@ const MAX_REPLY_LENGTH = 500;
 const MAX_REVIEW_LENGTH = 500;
 type ReviewTable = "store_comments" | "product_comments";
 
-/** Botones de edición/borrado reservados al autor del contenido. */
-function AuthorActions({
-  onEdit,
-  onDelete,
-  disabled,
-}: {
-  onEdit: () => void;
-  onDelete: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <>
-      <button
-        type="button"
-        onClick={onEdit}
-        disabled={disabled}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Pencil aria-hidden="true" className="size-3.5" />
-        Editar
-      </button>
-      <button
-        type="button"
-        onClick={onDelete}
-        disabled={disabled}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Trash2 aria-hidden="true" className="size-3.5" />
-        Eliminar
-      </button>
-    </>
-  );
-}
-
 type ReviewCardProps = Review & {
   /** Se conserva para compatibilidad con los dos consumidores existentes. */
   setReviews: React.Dispatch<React.SetStateAction<Review[]>>;
