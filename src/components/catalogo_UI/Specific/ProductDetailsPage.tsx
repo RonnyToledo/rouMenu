@@ -76,7 +76,7 @@ export default function ProductDetailsPage({
     handleSelectDefault,
     handleAttrChange,
     currentSelectionValid,
-  } = useProductVariants(initialProduct?.variants);
+  } = useProductVariants(initialProduct?.variants, id);
 
   // Color de énfasis del producto: viene de product_variants.color (predefinido
   // en el admin). Cambia con la variante activa y, si no hay, usa el color de
