@@ -39,7 +39,7 @@ import { Category, Current } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 
 type DrawerView = "home" | "categories" | "coins";
 
