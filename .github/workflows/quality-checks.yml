@@ -135,6 +135,8 @@ jobs:
           src/components/home_UI/Home/CatalogsDiscoverySections.tsx
           src/components/ui/DeferredViewport.tsx
           scripts/check-architecture-boundaries.mjs
+          playwright.config.ts
+          e2e/public-site.spec.ts
       - name: Architecture boundary checks
         run: npm run check:architecture
       - name: Domain state regression tests
@@ -146,3 +148,21 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+
+      - name: Install Playwright test tooling
+        run: npm install --no-save --package-lock=false @playwright/test@1.66.1
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser regression tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: .playwright-results/
+          if-no-files-found: ignore
+          retention-days: 7
