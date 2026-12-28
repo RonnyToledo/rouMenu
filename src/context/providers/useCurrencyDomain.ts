@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, type Dispatch } from "react";
+import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
 import { toast } from "sonner";
 import type { AppState, Current, Product, ProductVariant } from "@/types/InitialStatus";
 import type { AppAction } from "@/reducer/reducerGeneral";
@@ -13,7 +13,7 @@ export function useCurrencyDomain(
   store: AppState,
   dispatchStore: Dispatch<AppAction>,
   sourceLines: Product[],
-  setSourceLines: Dispatch<React.SetStateAction<Product[]>>,
+  setSourceLines: Dispatch<SetStateAction<Product[]>>,
 ): CurrencyValue {
 const selectedCurrency = useMemo(
     () => store.monedas.find((currency) => currency.defecto) ?? store.monedas[0] ?? null,
