@@ -137,7 +137,14 @@ Estado en esta rama:
 
 ### Fase D — Componentes y hooks
 
-- Extraer de los componentes grandes la lógica de consulta, transformación, estado y presentación.
+Estado en esta rama:
+- `DomainContextsProvider` quedó reducido a la composición de proveedores, identidad, catálogo raíz y estado de interfaz.
+- La hidratación/persistencia/mutación del carrito se aisló en `src/context/providers/useCartDomain.ts`; la moneda y comparación tienen hooks separados.
+- `src/functions/StockAlertButton.tsx` quedó como fachada y el componente real pasó a `components/catalogo_UI/General`.
+- Los helpers de negocio de horarios, tienda, reseñas, precios y navegación se trasladaron a sus dominios canónicos bajo `lib/`; se conservan fachadas antiguas mientras se completa la migración de consumidores.
+- Se migraron consumidores principales de esos módulos a sus rutas canónicas.
+
+- Extraer de los componentes grandes la lógica de consulta, transformación, estado y presentación. Prioridad: `Home.tsx`, `ProductDetailsPage.tsx`, `ReviewCard.tsx` y `CatalogsPage.tsx`.
 - Separar componentes de catálogo, ficha, carrito, comparación y reseñas por feature.
 - Mover hooks de dominio junto a su módulo y dejar en hooks compartidos solo comportamiento genérico de UI.
 - Corregir nombres y extensiones solo cuando se actualicen todos los imports y se compruebe el build.
