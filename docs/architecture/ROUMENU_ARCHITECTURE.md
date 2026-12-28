@@ -192,7 +192,7 @@ La carga progresiva se aplica en límites declarativos de ruta y de componente. 
 
 ### Aplicación en esta rama
 
-- El layout público ya usa `getStorePublicContext` y no precarga el catálogo.
+- El layout público ya usa `getStorePublicContext` y no precarga el catálogo; su fallback de arranque es estático y server-rendered, sin cargar Framer Motion ni lógica de reseñas.
 - Inicio y categoría resuelven 60 productos iniciales por ruta.
 - `RouteCatalogProvider` gestiona búsqueda y paginación posteriores.
 - `useCartDomain` restaura IndexedDB y recupera por ID solo los productos del carrito.
