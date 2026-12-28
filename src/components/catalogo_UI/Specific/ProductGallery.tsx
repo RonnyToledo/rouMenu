@@ -9,6 +9,7 @@ import StockPill from "./StockPill";
 interface ProductGalleryProps {
   activeVariantId?: string | null;
   fallbackImage?: string | null;
+  storePosterUrl?: string | null;
   galleryImages: string[];
   productTitle: string;
   effectiveStock: number;
@@ -20,6 +21,7 @@ interface ProductGalleryProps {
 export default function ProductGallery({
   activeVariantId,
   fallbackImage,
+  storePosterUrl,
   galleryImages,
   productTitle,
   effectiveStock,
@@ -64,7 +66,7 @@ export default function ProductGallery({
               className="h-full w-full object-cover"
               src={[
                 img,
-                store.poster_url || "",
+                storePosterUrl || "",
                 BannerApp,
                 logoApp,
               ]}
