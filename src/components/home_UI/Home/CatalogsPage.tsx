@@ -6,6 +6,7 @@ import CatalogsGridSection from "./CatalogsGridSection";
 import { CatalogsHighlights, type CategoryChip } from "./CatalogsHighlights";
 import type {
   HomeContentData,
+  AllCatalogItem,
   ProductItem,
   SpotlightItem,
   TopPostItem,
