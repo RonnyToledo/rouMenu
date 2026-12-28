@@ -379,6 +379,7 @@ export default function ProductDetailsPage({
         <ProductGallery
           activeVariantId={activeVariant?.id}
           fallbackImage={product.selected_variant?.image}
+          storePosterUrl={store.poster_url}
           galleryImages={galleryImages}
           productTitle={product.title || "Producto"}
           effectiveStock={effectiveStock}
