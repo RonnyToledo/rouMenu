@@ -1,8 +1,5 @@
-import { ProductVariant } from "@/types/InitialStatus";
-import {
-  getVisibleAttributes,
-  normalizeAttrValue,
-} from "@/lib/cart/variantUtils";
+import type { ProductVariant } from "@/types/domains/catalog";
+import { isProductVariantSelectionValid } from "@/lib/catalog/variant-selection";
 
 export function isColorLight(hexColor: string): boolean {
   if (!hexColor || hexColor === "#171717") return false;
@@ -62,14 +59,7 @@ export function isSelectionValid(
   variants: ProductVariant[],
   selection: Record<string, unknown>,
 ): boolean {
-  return variants.some((v) => {
-    if ((v.stock ?? 0) <= 0) return false;
-    const attrs = getVisibleAttributes(v);
-    return Object.entries(selection).every(
-      ([k, val]) =>
-        k in attrs && normalizeAttrValue(attrs[k]) === normalizeAttrValue(val),
-    );
-  });
+  return isProductVariantSelectionValid(variants, selection);
 }
 
 /**
