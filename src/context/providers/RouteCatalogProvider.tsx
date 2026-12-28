@@ -2,7 +2,7 @@
 
 import React, { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { CatalogContext, CurrencyContext, type CatalogPageData, type CatalogValue } from "@/context/domains";
-import type { Product } from "@/types/InitialStatus";
+import type { Product } from "@/types/domains/catalog";
 
 export function RouteCatalogProvider({
   children,
