@@ -125,6 +125,11 @@ jobs:
           src/services/blogService.tsx
           'src/app/api/blog/[shop]/service.ts'
           'src/app/api/subscribe-push/route.ts'
+          src/components/catalogo_UI/About/RatingModal.tsx
+          src/components/catalogo_UI/About/ratingTypes.ts
+          src/components/catalogo_UI/compare/CompareDock.tsx
+          src/components/catalogo_UI/General/PreviewRatingGeneral.tsx
+          src/components/catalogo_UI/Specific/RatingSection.tsx
           scripts/check-architecture-boundaries.mjs
       - name: Architecture boundary checks
         run: npm run check:architecture
