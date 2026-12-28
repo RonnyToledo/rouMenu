@@ -1,10 +1,63 @@
 "use client";
 
 import React, { useContext, useMemo } from "react";
-import { Star, Store } from "lucide-react";
+import { Pencil, Star, Store, Trash2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { MyContext } from "@/context/MyContext";
 import { isOwnerAuthor, type Review } from "@/lib/catalog/reviews";
+
+export type RepliesTable = "replies" | "replies_coment";
+
+export function dbBigintId(value: string | undefined, label: string): number {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw new Error(`El identificador de ${label} no es válido.`);
+  }
+  return parsed;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return "No se pudo completar la acción. Inténtalo de nuevo.";
+}
+
+/** Botones de edición/borrado reservados al autor del contenido. */
+export function AuthorActions({
+  onEdit,
+  onDelete,
+  disabled,
+}: {
+  onEdit: () => void;
+  onDelete: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={disabled}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <Pencil aria-hidden="true" className="size-3.5" />
+        Editar
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        disabled={disabled}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <Trash2 aria-hidden="true" className="size-3.5" />
+        Eliminar
+      </button>
+    </>
+  );
+}
+
+
 
 function formatDate(dateString: string): string {
   const date = new Date(dateString);
