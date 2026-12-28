@@ -46,7 +46,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ScrollTo } from "@/lib/navigation/scroll";
 import dynamic from "next/dynamic";
-import type { DrawerPanelProps, DrawerView } from "./drawerTypes";
+import type { DrawerPanelProps } from "./drawerTypes";
 
 const PreviewRatingGeneral = dynamic(() => import("./PreviewRatingGeneral"), {
   ssr: false,
