@@ -1,4 +1,4 @@
-﻿import { isOpenNow } from "@/functions/time";
+﻿import { isOpenNow } from "@/lib/time/storeHours";
 import { DEFAULT_STORE_TIME_ZONE } from "@/lib/time";
 import type { AppState, ScheduleEntry } from "@/types/InitialStatus";
 
