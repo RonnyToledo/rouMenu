@@ -282,3 +282,33 @@ La división de chunks se considera una optimización estructural; el tamaño re
 - El panel visual se extrajo a `DrawerPanel.tsx` y se importa con `next/dynamic` solo después de la primera apertura.
 - Tras la primera carga, el panel permanece montado aunque esté cerrado. Esto preserva los estados internos de reseñas y comparación cuando el menú se cierra para continuar esas acciones.
 - Los tipos compartidos del panel se encuentran en `drawerTypes.ts`. El cambio no modifica rutas ni la API pública del contexto.
+
+
+## Regresión E2E en navegador
+
+La suite de Playwright cubre los flujos públicos que no requieren una tienda real ni operaciones persistentes:
+
+- Render e hidratación de la portada y navegación de escritorio hacia planes.
+- Apertura del menú móvil, navegación a funcionalidades y cierre del panel.
+- Búsqueda global: sincronización del término con `?buscar=` y estado vacío con una respuesta RPC simulada.
+- Render del contenido informativo de funcionalidades.
+- Apertura de la comparación completa de planes.
+
+Las peticiones Supabase de los tests se interceptan en el navegador. La prueba de búsqueda devuelve una lista vacía determinista; el resto de peticiones Supabase se bloquean. Ningún test crea pedidos, modifica carritos persistidos ni escribe en el proyecto de producción.
+
+### Ejecución local
+
+```bash
+npm ci
+npm run test:e2e:install
+npx playwright install chromium
+npm run test:e2e
+```
+
+En local, Playwright inicia el servidor de desarrollo. En CI, el servidor usa el build de producción ya validado por el workflow.
+
+La herramienta `@playwright/test` se instala con versión exacta como herramienta de QA sin modificar las dependencias de runtime ni el lockfile de la aplicación. El workflow instala Chromium y conserva los diagnósticos de fallos como artifact.
+
+### Cobertura que sigue dependiendo de una tienda de prueba
+
+Estos cinco tests no sustituyen la regresión de tienda/checkout. Para probar carrito, variantes, inventario, moneda, descuentos, envío, checkout, comparación ligada a una tienda, reseñas autenticadas y realtime hacen falta fixtures aislados de Supabase y una identidad de prueba. No se envían pedidos ni se prueban mutaciones contra la base de datos de producción.
