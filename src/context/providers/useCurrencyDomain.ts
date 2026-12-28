@@ -4,7 +4,6 @@ import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react"
 import { toast } from "sonner";
 import type { AppState } from "@/types/InitialStatus";
 import type { Product, ProductVariant } from "@/types/domains/catalog";
-import type { Current } from "@/types/domains/pricing";
 import type { AppAction } from "@/reducer/reducerGeneral";
 import type { CurrencyValue } from "@/context/domains";
 import { convertAndRoundCurrency, resolveForcedPrice } from "@/lib/pricing/currency";
@@ -88,7 +87,7 @@ const selectedCurrency = useMemo(
         );
       }
     },
-    [store.monedas, dispatchStore, sourceLines],
+    [store.monedas, dispatchStore, sourceLines, setSourceLines],
   );
 
   const currency = useMemo<CurrencyValue>(
