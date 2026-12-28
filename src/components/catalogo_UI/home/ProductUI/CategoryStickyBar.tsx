@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Category } from "@/types/InitialStatus";
 import { Button } from "@/components/ui/button";
 import { MdNavigateNext, MdNavigateBefore } from "react-icons/md";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { cn } from "@/lib/utils";
 
 const SCROLL_STEP_PX = 320;
