@@ -1,4 +1,4 @@
-import type { AppState } from "@/types/InitialStatus";
+import type { AppState } from "@/types/domains/appState";
 import type { Product } from "@/types/domains/catalog";
 import type { Current } from "@/types/domains/pricing";
 import { smartRound } from "@/lib/pricing/rounding";
