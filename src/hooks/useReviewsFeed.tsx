@@ -3,7 +3,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/core/supabase";
 import { MyContext } from "@/context/MyContext";
-import { ReordenateData } from "@/functions/ReordenateDataReviews";
+import { ReordenateData } from "@/lib/catalog/review-normalization";
 import {
   PAGE_SIZE,
   type Review,
