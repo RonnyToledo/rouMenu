@@ -24,7 +24,7 @@ import { MdOutlineShoppingCart } from "react-icons/md";
 import { usePathname, useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Image from "next/image";
-import { getTotalFinal } from "@/functions/getTotalPedido";
+import { getTotalFinal } from "@/lib/pricing/getTotalFinal";
 import { toast } from "sonner";
 import { ScrollTo } from "@/functions/ScrollTo";
 import { logoApp, BannerApp } from "@/lib/core/image";
