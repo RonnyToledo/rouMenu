@@ -67,6 +67,7 @@ jobs:
           src/components/catalogo_UI/About/ReviewCardParts.tsx
           src/components/catalogo_UI/About/ReviewReplyItem.tsx
           src/components/home_UI/Home/CatalogsGridSection.tsx
+          src/components/home_UI/Home/CatalogsHighlights.tsx
           'src/app/t/[shop]/page.tsx'
           'src/app/t/[shop]/loading.tsx'
           'src/app/t/[shop]/layout.tsx'
