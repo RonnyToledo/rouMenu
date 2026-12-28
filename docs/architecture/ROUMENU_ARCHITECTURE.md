@@ -202,6 +202,28 @@ La carga progresiva se aplica en límites declarativos de ruta y de componente. 
 
 La siguiente fase debe añadir límites locales para reseñas/recomendaciones y medir con navegador real LCP, INP, TTFB y tamaño de chunks. No se considerará terminada por el mero hecho de que aparezca un skeleton.
 
+
+## Descomposición de componentes de alto impacto
+
+La extracción debe preservar el contrato externo de cada pantalla y mover responsabilidades completas, no fragmentos arbitrarios de JSX.
+
+### Extracciones aplicadas
+
+- `CatalogsPage.tsx` conserva la composición y el estado de búsqueda de la página; el grid, filtros por tipo, ordenación y tarjetas viven en `CatalogsGridSection.tsx`.
+- `ProductDetailsPage.tsx` conserva el controlador de producto, selección de variantes y operaciones de carrito; la galería y sus controles visuales viven en `ProductGallery.tsx`, con referencias y setters pasados explícitamente.
+- `ReviewCard.tsx` conserva el ciclo de vida de la opinión; los elementos de autor/estrellas, acciones y validación se comparten desde `ReviewCardParts.tsx`; la gestión de respuestas se aisló en `ReviewReplyItem.tsx`.
+- `HomeContent.tsx` ya funciona como compositor de secciones y no necesita dividirse más hasta que una sección requiera carga diferida independiente.
+
+### Siguiente descomposición, en orden de riesgo
+
+1. Extraer el controlador de selección de variantes y cantidad de `ProductDetailsPage` a un hook puro de dominio/UI, sin mover reglas de precio ni stock a componentes visuales.
+2. Dividir `CatalogsPage` en secciones autónomas (hero, spotlight, trending, municipios y productos) y mantener la consulta/estado en el compositor.
+3. Añadir pruebas de render y comportamiento para autoría de reseñas, respuestas anidadas, cambio de variante, disponibilidad y actualización del carrito.
+4. Medir bundles por ruta antes de aplicar `dynamic()` adicional; una extracción de archivo no garantiza por sí sola un chunk separado.
+5. Mantener las acciones de Supabase y las reglas de autorización fuera de componentes puramente visuales en una fase separada, con pruebas de regresión de RLS y RPC.
+
+No se debe convertir cada subcomponente en un provider ni fragmentar JSX sin una frontera de responsabilidad clara. Los contextos se reservan para estado compartido; los props tipados son preferibles para estado local de una sección.
+
 ## Criterios de aceptación
 
 - No cambian las URLs públicas ni los contratos de API sin una migración explícita.
