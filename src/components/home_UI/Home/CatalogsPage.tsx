@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useApp } from "@/context/AppContext";
 import CatalogsGridSection from "./CatalogsGridSection";
 import type {
@@ -13,7 +14,7 @@ import type {
   TopSalesCatalogItem,
   TrendingCatalogItem,
 } from "@/types/HomeContentInterface";
-import { FaFire, FaMapMarkerAlt, FaSearch, FaTools } from "react-icons/fa";
+import { FaFire, FaMapMarkerAlt, FaSearch } from "react-icons/fa";
 import { MdOutlineTrendingUp } from "react-icons/md";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 /* ─── tokens (tema white) ────────────────────────────────
