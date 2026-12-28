@@ -1,4 +1,8 @@
-import { supabase } from "@/lib/core/supabase";
+import "server-only";
+
+import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
+
+const supabase = createPublicSupabaseClient();
 import { Post } from "@/types/blog";
 
 type PublicBlogStore = {
