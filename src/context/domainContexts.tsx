@@ -25,7 +25,6 @@ import {
   StoreUiContext,
   type StoreIdentityValue,
   type CatalogValue,
-  type StoreUiValue,
 } from "./domains";
 export * from "./domains";
 
@@ -51,24 +50,25 @@ export function DomainContextsProvider({
     const match = pathname?.match(/\/producto\/([^/?#]+)/);
     return match?.[1] ? decodeURIComponent(match[1]) : null;
   }, [pathname]);
-  const [routeProducts, setRouteProducts] = useState<Product[]>(store.products ?? []);
+  const currentRouteProduct = productRouteId
+    ? (store.products ?? []).find((product) => product.product_id === productRouteId) ?? null
+    : null;
+  const [resolvedRoute, setResolvedRoute] = useState<{
+    key: string;
+    products: Product[];
+  } | null>(null);
+  const routeKey = productRouteId ? store.slug + ":" + productRouteId : "";
+  const routeProducts = !productRouteId
+    ? (store.products ?? [])
+    : currentRouteProduct
+      ? [currentRouteProduct]
+      : resolvedRoute?.key === routeKey
+        ? resolvedRoute.products
+        : [];
 
   useEffect(() => {
+    if (!productRouteId || currentRouteProduct) return;
     let cancelled = false;
-    const current = productRouteId
-      ? (store.products ?? []).find((product) => product.product_id === productRouteId)
-      : null;
-
-    if (!productRouteId) {
-      setRouteProducts(store.products ?? []);
-      return;
-    }
-    if (current) {
-      setRouteProducts([current]);
-      return;
-    }
-
-    setRouteProducts([]);
     void fetch(
       "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
       {
@@ -84,18 +84,19 @@ export function DomainContextsProvider({
       })
       .then((payload) => {
         if (!cancelled) {
-          setRouteProducts(Array.isArray(payload.products) ? payload.products : []);
+          setResolvedRoute({
+            key: routeKey,
+            products: Array.isArray(payload.products) ? payload.products : [],
+          });
         }
       })
       .catch((error) => {
         console.error("Header product lookup failed:", error);
-        if (!cancelled) setRouteProducts([]);
       });
-
     return () => {
       cancelled = true;
     };
-  }, [store.slug, store.products, productRouteId]);
+  }, [store.slug, store.products, productRouteId, currentRouteProduct, routeKey]);
 
   const catalog = useMemo<CatalogValue>(
     () => ({
