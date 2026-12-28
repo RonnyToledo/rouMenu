@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ProductVariant } from "@/types/domains/catalog";
 import {
   findVariantByAttributes,
@@ -14,23 +14,56 @@ import {
 
 export type ProductVariantMode = "default" | "custom";
 
-export function useProductVariants(variants: ProductVariant[] | undefined) {
+interface SelectionState {
+  sourceVariants: ProductVariant[] | undefined;
+  scopeKey: string;
+  value: Record<string, unknown>;
+}
+
+interface ModeState {
+  sourceVariants: ProductVariant[] | undefined;
+  scopeKey: string;
+  value: ProductVariantMode;
+}
+
+/**
+ * Keeps selection state scoped to the product/variant source. When the route
+ * changes, the initial selection is derived during render instead of syncing
+ * it through an effect and causing an avoidable cascading render.
+ */
+export function useProductVariants(
+  variants: ProductVariant[] | undefined,
+  scopeKey: string,
+) {
   const visibleVariants = useMemo(
     () => (variants ?? []).filter((variant) => variant.sold_out !== false),
     [variants],
   );
 
-  const [attrSelection, setAttrSelection] = useState<Record<string, unknown>>(
-    () => {
-      const initial = pickInitialVariant(visibleVariants);
-      return initial ? getVisibleAttributes(initial) : {};
-    },
-  );
-
-  useEffect(() => {
+  const initialSelection = useMemo(() => {
     const initial = pickInitialVariant(visibleVariants);
-    if (initial) setAttrSelection(getVisibleAttributes(initial));
+    return initial ? getVisibleAttributes(initial) : {};
   }, [visibleVariants]);
+
+  const [selectionState, setSelectionState] = useState<SelectionState>(() => ({
+    sourceVariants: variants,
+    scopeKey,
+    value: initialSelection,
+  }));
+
+  const selectionMatchesCurrentSource =
+    selectionState.sourceVariants === variants &&
+    selectionState.scopeKey === scopeKey;
+  const attrSelection = selectionMatchesCurrentSource
+    ? selectionState.value
+    : initialSelection;
+
+  const updateSelection = useCallback(
+    (value: Record<string, unknown>) => {
+      setSelectionState({ sourceVariants: variants, scopeKey, value });
+    },
+    [variants, scopeKey],
+  );
 
   const secondaryVariants = useMemo(
     () => visibleVariants.filter((variant) => !variant.default_variant),
@@ -44,13 +77,27 @@ export function useProductVariants(variants: ProductVariant[] | undefined) {
     [secondaryVariants],
   );
 
-  const [mode, setMode] = useState<ProductVariantMode>("default");
+  const [modeState, setModeState] = useState<ModeState>(() => ({
+    sourceVariants: variants,
+    scopeKey,
+    value: "default",
+  }));
 
-  useEffect(() => {
-    setMode(
-      Object.keys(attrSelection).length === 0 ? "default" : "custom",
-    );
-  }, [attrSelection]);
+  const modeMatchesCurrentSource =
+    modeState.sourceVariants === variants && modeState.scopeKey === scopeKey;
+  const mode: ProductVariantMode =
+    Object.keys(attrSelection).length > 0
+      ? "custom"
+      : modeMatchesCurrentSource
+        ? modeState.value
+        : "default";
+
+  const setMode = useCallback(
+    (value: ProductVariantMode) => {
+      setModeState({ sourceVariants: variants, scopeKey, value });
+    },
+    [variants, scopeKey],
+  );
 
   const activeVariant = useMemo(() => {
     if (visibleVariants.length === 0) return null;
@@ -72,19 +119,19 @@ export function useProductVariants(variants: ProductVariant[] | undefined) {
   }, [visibleVariants, attrSelection]);
 
   const handleSelectDefault = useCallback(() => {
-    setAttrSelection({});
+    updateSelection({});
     setMode("default");
-  }, []);
+  }, [updateSelection, setMode]);
 
   const handleAttrChange = useCallback(
     (key: string, value: unknown) => {
       const nextSelection = { ...attrSelection, [key]: value };
       const matched = findVariantByAttributes(visibleVariants, nextSelection);
-      setAttrSelection(
+      updateSelection(
         matched ? getVisibleAttributes(matched) : nextSelection,
       );
     },
-    [attrSelection, visibleVariants],
+    [attrSelection, visibleVariants, updateSelection],
   );
 
   const currentSelectionValid = useMemo(
