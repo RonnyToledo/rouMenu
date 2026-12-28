@@ -1,7 +1,6 @@
 import type { AppState } from "./domains/appState";
 
 export * from "./domains";
-export type { AppState } from "./domains/appState";
 
 export const initialState: AppState = {
   id: 0,
