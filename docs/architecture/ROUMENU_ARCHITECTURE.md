@@ -210,7 +210,7 @@ La extracción debe preservar el contrato externo de cada pantalla y mover respo
 ### Extracciones aplicadas
 
 - `CatalogsPage.tsx` conserva la composición y el estado de búsqueda de la página; el grid, filtros por tipo, ordenación y tarjetas viven en `CatalogsGridSection.tsx`.
-- `ProductDetailsPage.tsx` conserva el controlador de producto, selección de variantes y operaciones de carrito; la galería y sus controles visuales viven en `ProductGallery.tsx`, con referencias y setters pasados explícitamente.
+- `ProductDetailsPage.tsx` conserva el controlador de producto, selección de variantes y operaciones de carrito; la galería vive en `ProductGallery.tsx` y el encabezado/precio/acciones de producto en `ProductSummary.tsx`, con estado y datos pasados mediante props tipadas.
 - `ReviewCard.tsx` conserva el ciclo de vida de la opinión; los elementos de autor/estrellas, acciones y validación se comparten desde `ReviewCardParts.tsx`; la gestión de respuestas se aisló en `ReviewReplyItem.tsx`.
 - `HomeContent.tsx` ya funciona como compositor de secciones y no necesita dividirse más hasta que una sección requiera carga diferida independiente.
 
