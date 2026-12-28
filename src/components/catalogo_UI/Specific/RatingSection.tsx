@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useContext, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
 import { Star } from "lucide-react";
 import { Product, StarDistribution } from "@/types/InitialStatus";
@@ -11,8 +12,20 @@ import { useAuth } from "@/context/AppContext";
 import { Separator } from "@/components/ui/separator";
 import axios from "axios";
 import { toast } from "sonner";
-import { initialState, Rating, RatingInterface } from "../About/RatingModal";
+import { initialState, type RatingInterface } from "../About/ratingTypes";
 import AnimatedStarPicker from "../About/AnimatedStarPicker";
+
+const Rating = dynamic(
+  () => import("../About/RatingModal").then((module) => module.Rating),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" aria-live="polite" className="sr-only">
+        Cargando formulario de reseña…
+      </div>
+    ),
+  },
+);
 
 export default function RatingSection({
   specific,
@@ -181,7 +194,8 @@ export default function RatingSection({
         </div>
       </div>
 
-      <Rating
+      {reviewOpen ? (
+        <Rating
         rating={rating}
         setRating={setRating}
         isOpen={reviewOpen}
@@ -191,7 +205,8 @@ export default function RatingSection({
         handleSubmit={handleSubmit}
         canSubmit={!!user?.id}
         continueLabel="Cancelar"
-      />
+        />
+      ) : null}
     </div>
   );
 }
