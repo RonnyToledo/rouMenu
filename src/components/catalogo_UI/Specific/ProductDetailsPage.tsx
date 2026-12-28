@@ -10,6 +10,7 @@ import React, {
   useMemo,
 } from "react";
 import { createPortal } from "react-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import { MyContext } from "@/context/MyContext";
 import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
 import {
