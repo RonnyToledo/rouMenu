@@ -6,7 +6,6 @@ import type { Metadata } from "next";
 import { buildShopMetadata } from "@/lib/seo/shopMeta";
 import { getStorePublicContext } from "@/lib/store/storeData";
 import { ShopMonitoringWrapper } from "@/components/ShopMonitoringWrapper";
-import { LoadingScreen } from "@/components/catalogo_UI/General/LoadingScreen";
 import { CatalogMain } from "@/components/catalogo_UI/General/CatalogMain";
 
 export async function generateMetadata({
@@ -27,9 +26,28 @@ export default async function RootLayout({
 }) {
   const { shop } = await params;
   return (
-    <React.Suspense fallback={<LoadingScreen commentsPromise={Promise.resolve([])} />}>
+    <React.Suspense fallback={<StoreBootstrapFallback />}>
       <StoreContent shop={shop}>{children}</StoreContent>
     </React.Suspense>
+  );
+}
+
+function StoreBootstrapFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      className="fixed inset-0 z-50 grid min-h-dvh place-items-center bg-background px-6"
+    >
+      <span className="sr-only">Preparando la tienda…</span>
+      <div aria-hidden="true" className="w-full max-w-xs space-y-4">
+        <div className="mx-auto size-12 animate-pulse rounded-xl bg-muted" />
+        <div className="mx-auto h-5 w-3/4 animate-pulse rounded bg-muted" />
+        <div className="mx-auto h-3 w-full animate-pulse rounded bg-muted" />
+        <div className="mx-auto h-3 w-2/3 animate-pulse rounded bg-muted" />
+      </div>
+    </div>
   );
 }
 
