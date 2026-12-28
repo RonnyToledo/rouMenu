@@ -26,7 +26,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import Image from "next/image";
 import { getTotalFinal } from "@/lib/pricing/getTotalFinal";
 import { toast } from "sonner";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { logoApp, BannerApp } from "@/lib/core/image";
 import { buildCartTitle } from "@/lib/cart/variantUtils";
 import { getApplicableDiscount, discountLabel } from "@/lib/cart/discountUtils";
