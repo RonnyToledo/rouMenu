@@ -7,7 +7,7 @@ import {
   getVisibleAttributes,
   groupVariantsByAttribute,
 } from "@/lib/cart/variantUtils";
-import { isSelectionValid } from "@/components/catalogo_UI/Specific/productDetailUtils";
+import { isProductVariantSelectionValid } from "@/lib/catalog/variant-selection";
 import { pickInitialVariant } from "@/lib/catalog/variant-selection";
 
 export type ProductVariantMode = "default" | "custom";
@@ -86,7 +86,7 @@ export function useProductVariants(variants: ProductVariant[] | undefined) {
   );
 
   const currentSelectionValid = useMemo(
-    () => isSelectionValid(visibleVariants, attrSelection),
+    () => isProductVariantSelectionValid(visibleVariants, attrSelection),
     [visibleVariants, attrSelection],
   );
 
