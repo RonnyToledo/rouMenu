@@ -238,3 +238,11 @@ No se debe convertir cada subcomponente en un provider ni fragmentar JSX sin una
 ## Fuera de alcance de esta fase
 
 No se hace una reescritura total de componentes grandes, no se cambian contratos de Supabase ni se eliminan fachadas ampliamente importadas sin migración gradual. Tampoco se considera aprobada la integración por el mero hecho de que TypeScript compile.
+
+
+### Continuación: separación de presentación y lógica de variantes
+
+- `CatalogsPage.tsx` queda como compositor de datos y estado de búsqueda; las secciones editoriales y de descubrimiento se agrupan en `CatalogsHighlights.tsx`, mientras que el grid filtrable conserva su frontera en `CatalogsGridSection.tsx`.
+- `ProductDetailsPage.tsx` delega selección, validación y resolución de variantes en `useProductVariants`; las reglas puras de variante viven en `lib/catalog/variant-selection.ts`.
+- Se añadieron pruebas de regresión para la elección inicial de variante disponible, la variante por defecto y los casos sin stock.
+- La extracción mantiene el contrato visual de las páginas; no convierte todavía las secciones en chunks dinámicos. La carga diferida se aplicará después de medir el bundle y confirmar las dependencias de cada sección.
