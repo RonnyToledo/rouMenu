@@ -61,6 +61,7 @@ jobs:
           src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
           src/components/catalogo_UI/Specific/ProductGallery.tsx
           src/components/catalogo_UI/Specific/ProductSummary.tsx
+          src/components/catalogo_UI/Specific/ProductVariantSelector.tsx
           src/hooks/useProductVariants.ts
           src/lib/catalog/variant-selection.ts
           src/components/catalogo_UI/About/ReviewCard.tsx
