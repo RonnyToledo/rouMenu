@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { toast } from "sonner";
-import type { AppState } from "@/types/InitialStatus";
+import type { AppState } from "@/types/domains/appState";
 import type { Product, ProductVariant } from "@/types/domains/catalog";
 import type { AppAction } from "@/reducer/reducerGeneral";
 import type { CartValue, CurrencyValue } from "@/context/domains";
