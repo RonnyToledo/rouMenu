@@ -1,12 +1,25 @@
 "use client";
 
 import React, { useCallback, useContext, useState } from "react";
+import dynamic from "next/dynamic";
 import axios from "axios";
 import { toast } from "sonner";
-import { initialState, Rating, RatingInterface } from "../About/RatingModal";
+import { initialState, type RatingInterface } from "../About/ratingTypes";
 import { useAuth } from "@/context/AppContext";
 import { logoUser } from "@/lib/core/image";
 import { MyContext } from "@/context/MyContext";
+
+const Rating = dynamic(
+  () => import("../About/RatingModal").then((module) => module.Rating),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" aria-live="polite" className="sr-only">
+        Cargando formulario de reseña…
+      </div>
+    ),
+  },
+);
 
 export default function PreviewRatingGeneral({
   reviewOpen,
@@ -60,6 +73,8 @@ export default function PreviewRatingGeneral({
   }, [rating.description, rating.selectedRating, store.slug, user?.id]);
 
   const closeReview = useCallback(() => onClose(), [onClose]);
+
+  if (!reviewOpen) return null;
 
   return (
     <Rating
