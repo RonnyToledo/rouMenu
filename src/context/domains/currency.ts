@@ -1,5 +1,6 @@
 import { createContext } from "react";
-import type { Current, Product, ProductVariant } from "@/types/InitialStatus";
+import type { Product, ProductVariant } from "@/types/domains/catalog";
+import type { Current } from "@/types/domains/pricing";
 
 export interface CurrencyValue {
   currencies: Current[];
