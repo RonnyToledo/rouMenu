@@ -13,11 +13,8 @@ import type {
   TopSalesCatalogItem,
   TrendingCatalogItem,
 } from "@/types/HomeContentInterface";
-import { FaFire, FaMapMarkerAlt, FaSearch, FaComment, FaTools } from "react-icons/fa";
-import {
-  MdLocalShipping,
-  MdOutlineTrendingUp,
-} from "react-icons/md";
+import { FaFire, FaMapMarkerAlt, FaSearch, FaTools } from "react-icons/fa";
+import { MdOutlineTrendingUp } from "react-icons/md";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 /* ─── tokens (tema white) ────────────────────────────────
    Paleta propia de esta página (coral/gold), llevada a claro.
