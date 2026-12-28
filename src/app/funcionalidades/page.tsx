@@ -337,9 +337,27 @@ function BusinessPreview({ store }: { store: FeaturedStore }) {
 
 export default async function FeaturesPage() {
   const [products, store, weekly] = await Promise.all([
-    getSampleProducts(3),
-    getFeaturedStore(),
-    getWeeklyVisits(),
+    getSampleProducts(3).catch((error: unknown) => {
+      console.error(
+        "[funcionalidades] No se pudieron cargar productos de muestra.",
+        error,
+      );
+      return [];
+    }),
+    getFeaturedStore().catch((error: unknown) => {
+      console.error(
+        "[funcionalidades] No se pudo cargar la tienda destacada.",
+        error,
+      );
+      return null;
+    }),
+    getWeeklyVisits().catch((error: unknown) => {
+      console.error(
+        "[funcionalidades] No se pudieron cargar las visitas semanales.",
+        error,
+      );
+      return null;
+    }),
   ]);
 
   const place = store
