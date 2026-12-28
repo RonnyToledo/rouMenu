@@ -252,3 +252,16 @@ No se hace una reescritura total de componentes grandes, no se cambian contratos
 - Las sugerencias de `/buscar` son datos auxiliares: si falla su consulta, la página conserva el buscador operativo con listas vacías y registra el error. Esto evita que una indisponibilidad temporal del backend bloquee la generación estática o la revalidación.
 
 - La página pública `/funcionalidades` trata productos de muestra, tienda destacada y visitas como contenido ilustrativo opcional; si el backend no responde, mantiene el contenido informativo y omite solo esos módulos dinámicos.
+
+
+## Carga bajo demanda de interacciones secundarias
+
+Implementación añadida en la fase de optimización progresiva:
+
+- `CompareView` se importa mediante `next/dynamic` y no se monta hasta abrir el drawer de comparación desde el dock o el menú. El drawer muestra un estado accesible mientras se prepara el módulo.
+- El formulario de reseñas (`RatingModal`) se separó del contrato ligero `ratingTypes.ts` y se carga dinámicamente solo después de que el usuario inicia el flujo de reseña.
+- `PreviewRatingGeneral` también se monta bajo demanda desde el menú; su modal interno conserva su propio límite dinámico.
+- Los drawers de comparación y reseñas se desmontan cuando están cerrados. Esto evita montar contenido interactivo pesado durante la navegación normal.
+- No se difieren el catálogo inicial, los datos de producto, el carrito canónico, la moneda ni los precios. Esos datos determinan contenido, disponibilidad o acciones inmediatas y permanecen disponibles en el primer render.
+
+La división de chunks se considera una optimización estructural; el tamaño real y el comportamiento de carga deben confirmarse en el build y en una sesión de navegador. No se atribuye una reducción numérica de JavaScript hasta disponer de mediciones comparables.
