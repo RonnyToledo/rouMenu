@@ -1,6 +1,6 @@
 "use client";
 
-import React, { type Dispatch, type RefObject, type SetStateAction } from "react";
+import { type Dispatch, type RefObject, type SetStateAction } from "react";
 import AppImage from "@/components/ui/AppImage";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import { motion, AnimatePresence } from "framer-motion";
