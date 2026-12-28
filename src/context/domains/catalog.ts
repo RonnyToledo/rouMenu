@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { AppState, Product } from "@/types/InitialStatus";
+import type { Category, Product } from "@/types/domains/catalog";
 
 export interface CatalogPageData {
   products: Product[];
@@ -14,7 +14,7 @@ export interface CatalogValue {
   products: Product[];
   /** Datos originales sin conversión, fuente para mutaciones del carrito. */
   sourceProducts: Product[];
-  categories: AppState["categories"];
+  categories: Category[];
   totalCount: number;
   hasMore: boolean;
   loadingMore: boolean;
