@@ -66,6 +66,7 @@ jobs:
           src/context/providers/RouteCatalogProvider.tsx
           src/context/providers/useCompareDomain.ts
           src/context/providers/useCurrencyDomain.ts
+          src/context/providers/useCartDomain.ts
           src/types/domains/index.ts
           src/types/domains/catalog.ts
           src/types/domains/pricing.ts
