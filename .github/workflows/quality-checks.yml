@@ -55,6 +55,7 @@ jobs:
           src/components/catalogo_UI/Categorias/Category.tsx
           src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
           'src/app/t/[shop]/page.tsx'
+          'src/app/t/[shop]/loading.tsx'
           'src/app/t/[shop]/category/[uid]/page.tsx'
           src/context/domains/index.ts
           src/context/domains/storeIdentity.ts
