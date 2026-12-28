@@ -6,7 +6,7 @@ import {
   estadoCierre,
   estadoApertura,
   minutosParaCierre,
-} from "@/functions/time";
+} from "@/lib/time/storeHours";
 import "@github/relative-time-element";
 
 const CIERRE_PROXIMO_MIN = 60; // avisa "Cierra…" solo dentro de esta ventana
