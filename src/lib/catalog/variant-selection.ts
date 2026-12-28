@@ -1,4 +1,5 @@
 import type { ProductVariant } from "@/types/domains/catalog";
+import { getVisibleAttributes, normalizeAttrValue } from "@/lib/cart/variantUtils";
 
 /**
  * Selects the initial variant without coupling the rule to React state.
@@ -16,4 +17,20 @@ export function pickInitialVariant<T extends Pick<ProductVariant, "id" | "defaul
     variants.find((variant) => variant.default_variant) ??
     variants[0]
   );
+}
+
+/** Returns true only when the selected attribute combination has stock. */
+export function isProductVariantSelectionValid(
+  variants: ProductVariant[],
+  selection: Record<string, unknown>,
+): boolean {
+  return variants.some((variant) => {
+    if ((variant.stock ?? 0) <= 0) return false;
+    const attributes = getVisibleAttributes(variant);
+    return Object.entries(selection).every(
+      ([key, value]) =>
+        key in attributes &&
+        normalizeAttrValue(attributes[key]) === normalizeAttrValue(value),
+    );
+  });
 }
