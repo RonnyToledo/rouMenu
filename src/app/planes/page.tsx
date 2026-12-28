@@ -1,6 +1,6 @@
 import { PageHero, CTASection } from "@/components/home_UI/General/public-site";
 import { supabase } from "@/lib/core/supabase";
-import { notFound } from "next/navigation";
+import Link from "next/link";
 import { PricingSection } from "@/components/home_UI/Home/PricingSection";
 import {
   PlansFaq,
@@ -33,7 +33,54 @@ export default async function PlansPage() {
   const { data: catalog, error } = await fetchPublicPlanCatalog(supabase);
 
   if (error || !catalog) {
-    return notFound();
+    console.error("[planes] Public plan catalog unavailable:", error);
+
+    return (
+      <>
+        <PageHero
+          eyebrow="Para negocios"
+          title="Haz crecer tu negocio con RouMenu."
+          description="Desde un catálogo digital profesional hasta herramientas para gestionar productos, pedidos, ventas y clientes. Conoce las herramientas de RouMenu para tu negocio."
+        />
+        <main className="mx-auto max-w-7xl px-5 py-12 sm:py-16 lg:px-8">
+          <section
+            role="status"
+            aria-live="polite"
+            aria-labelledby="plans-unavailable-title"
+            className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          >
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-slate-500">
+              Planes RouMenu
+            </p>
+            <h2
+              id="plans-unavailable-title"
+              className="mt-3 text-2xl font-semibold tracking-tight text-slate-950"
+            >
+              Los planes no están disponibles temporalmente.
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+              No pudimos consultar el catálogo de precios. Para evitar mostrar
+              importes o condiciones desactualizados, vuelve a intentarlo más
+              tarde o contacta con nuestro equipo.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/contacto"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                Contactar con RouMenu
+              </Link>
+              <Link
+                href="/funcionalidades"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+              >
+                Ver funcionalidades
+              </Link>
+            </div>
+          </section>
+        </main>
+      </>
+    );
   }
   const { plans, usdToCupRate, featureCatalog } = catalog;
 
