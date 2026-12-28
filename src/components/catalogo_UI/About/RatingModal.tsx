@@ -16,6 +16,10 @@ import { logoUser } from "@/lib/core/image";
 import { IoIosSend } from "react-icons/io";
 import { Spinner } from "@/components/ui/spinner";
 import AnimatedStarPicker from "./AnimatedStarPicker";
+import type { RatingInterface } from "./ratingTypes";
+
+export { initialState } from "./ratingTypes";
+export type { RatingInterface } from "./ratingTypes";
 
 interface RatingModalProps {
   isOpen: boolean;
@@ -29,16 +33,6 @@ interface RatingModalProps {
   canSubmit?: boolean;
   continueLabel?: string;
 }
-
-export interface RatingInterface {
-  description: string;
-  selectedRating: number;
-}
-
-export const initialState: RatingInterface = {
-  description: "",
-  selectedRating: 0,
-};
 
 export const Rating: FC<RatingModalProps> = ({
   isOpen,
