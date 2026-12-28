@@ -389,19 +389,26 @@ export function CatalogsHighlights({
     <>
       <HeroHeader total={total} randomTitle={randomTitle} search={search} onSearch={onSearch} />
       <SpotlightSection spotlight={spotlight} />
-      <DeferredViewport
-        rootMargin="500px 0px"
-        fallback={<DiscoverySectionsSkeleton />}
-      >
-        <CatalogsDiscoverySections
-          trending={trending}
-          topSales={topSales}
-          municipio={municipio}
-          featuredCategories={featuredCategories}
-          popularCategories={popularCategories}
-          suggestedCategories={suggestedCategories}
-        />
-      </DeferredViewport>
+      {(trending.length > 0 ||
+        topSales.length > 0 ||
+        municipio.length > 0 ||
+        featuredCategories.length > 0 ||
+        popularCategories.length > 0 ||
+        suggestedCategories.length > 0) && (
+        <DeferredViewport
+          rootMargin="500px 0px"
+          fallback={<DiscoverySectionsSkeleton />}
+        >
+          <CatalogsDiscoverySections
+            trending={trending}
+            topSales={topSales}
+            municipio={municipio}
+            featuredCategories={featuredCategories}
+            popularCategories={popularCategories}
+            suggestedCategories={suggestedCategories}
+          />
+        </DeferredViewport>
+      )}
       <TopProductsSection items={topPosts.length > 0 ? topPosts : products} />
     </>
   );
