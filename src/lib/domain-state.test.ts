@@ -17,10 +17,8 @@ import {
   isCurrencyDisabled,
 } from "./pricing/domainCurrency.ts";
 import { smartRound } from "./pricing/rounding.ts";
-import {
-  isProductVariantSelectionValid,
-  pickInitialVariant,
-} from "./catalog/variant-selection.ts";
+import { pickInitialVariant } from "./catalog/initial-variant.ts";
+import { isProductVariantSelectionValid } from "./cart/variantUtils.ts";
 import type { ProductVariant } from "@/types/domains/catalog";
 
 test("cart: default variant keeps the legacy product key", () => {
