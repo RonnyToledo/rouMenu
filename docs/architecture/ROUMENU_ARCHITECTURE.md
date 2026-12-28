@@ -126,7 +126,7 @@ En esta rama ya se crearon contratos separados para identidad de tienda, catálo
 ### Fase C — Tipos y contratos
 
 Estado en esta rama:
-- `InitialStatus.ts` se ha reducido a la interfaz `AppState`, el valor `initialState` y reexportaciones compatibles.
+- `InitialStatus.ts` se ha reducido al valor `initialState` y reexportaciones compatibles; el agregado `AppState` vive en `src/types/domains/appState.ts`.
 - Los tipos de catálogo, moneda, descuentos, reseñas, horarios, contenido y tienda están separados bajo `src/types/domains/*`.
 - `Product` conserva su relación tipada con `ComentGeneral` a través del contrato de reseñas.
 - La migración de consumidores desde la fachada antigua todavía es progresiva; se irán usando imports de dominio directos al tocar cada feature.
