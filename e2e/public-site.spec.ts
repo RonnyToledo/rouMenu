@@ -66,6 +66,11 @@ test("la portada carga y navega a los planes desde el menú principal", async ({
       name: "Haz crecer tu negocio con RouMenu.",
     }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Los planes no están disponibles temporalmente.",
+    }),
+  ).toBeVisible();
 });
 
 test("el menú móvil abre, navega y se cierra al cambiar de sección", async ({
@@ -117,25 +122,26 @@ test("la página de funcionalidades conserva su contenido público", async ({
   ).toHaveAttribute("href", "/registrar-negocio");
 });
 
-test("la comparación completa de planes se puede desplegar", async ({
+test("planes conserva una página útil si no se puede cargar el catálogo de precios", async ({
   page,
 }) => {
   await page.goto("/planes");
 
   await expect(
     page.getByRole("heading", {
-      level: 2,
-      name: "Lo que cambia de un plan a otro",
+      level: 1,
+      name: "Haz crecer tu negocio con RouMenu.",
     }),
   ).toBeVisible();
-
-  const comparison = page.locator("#comparacion-completa");
-  await expect(comparison).toBeVisible();
-  await comparison.locator("summary").click();
-  await expect(comparison).toHaveAttribute("open", "");
   await expect(
-    comparison.getByText(
-      "Cada plan incluye todo lo del anterior. Aquí ves el detalle de lo que se desbloquea en cada nivel.",
-    ),
+    page.getByRole("heading", {
+      name: "Los planes no están disponibles temporalmente.",
+    }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Contactar con RouMenu" }),
+  ).toHaveAttribute("href", "/contacto");
+  await expect(
+    page.getByRole("link", { name: "Ver funcionalidades" }),
+  ).toHaveAttribute("href", "/funcionalidades");
 });
