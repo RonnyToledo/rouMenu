@@ -6,28 +6,21 @@ import React, {
   useLayoutEffect,
   useState,
   useRef,
-  useCallback,
   useMemo,
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { MyContext } from "@/context/MyContext";
 import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
-import {
-  Product as ProductInterface,
-  ProductVariant,
-} from "@/types/InitialStatus";
+import type { Product as ProductInterface } from "@/types/domains/catalog";
 import RatingSection from "./RatingSection";
 import { notFound } from "next/navigation";
 import { Minus, Plus, Check } from "lucide-react";
 import { isNewProduct } from "../home/ProductUI/Product-Grid";
 import {
-  groupVariantsByAttribute,
-  findVariantByAttributes,
   isAttributeValueAvailable,
   buildCartTitle,
   capitalize,
-  getVisibleAttributes,
   isLightColor,
   normalizeAttrValue,
   extractColorHex,
@@ -41,13 +34,13 @@ import { formatAmount } from "@/lib/pricing/currency";
 import {
   fixMojibake,
   isColorLight,
-  isSelectionValid,
 } from "./productDetailUtils";
 import InfoSectionsDrawer from "./InfoSectionDrawer";
 import EclipseQtyButton from "./EclipseQtyButton";
 import ExpandableText from "../Specific/truncateText";
 import ProductGallery from "./ProductGallery";
 import ProductSummary from "./ProductSummary";
+import { useProductVariants } from "@/hooks/useProductVariants";
 
 export default function ProductDetailsPage({
   id,
@@ -76,61 +69,19 @@ export default function ProductDetailsPage({
     [initialProductData, routeProducts, id],
   );
 
-  const visibleVariants = useMemo(() => {
-    if (!initialProduct?.variants) return [];
-    return initialProduct.variants.filter((v) => v.sold_out !== false);
-  }, [initialProduct]);
-
-  const hasRealVariants = visibleVariants.length > 1;
-
-  // reemplaza el useState y el useEffect gigantes
-  const [attrSelection, setAttrSelection] = useState<Record<string, unknown>>(
-    () => {
-      const v = pickInitialVariant(visibleVariants);
-      return v ? getVisibleAttributes(v) : {};
-    },
-  );
-
-  useEffect(() => {
-    const v = pickInitialVariant(visibleVariants);
-    if (v) setAttrSelection(getVisibleAttributes(v));
-  }, [visibleVariants]);
-
-  const secondaryVariants = useMemo(
-    () => visibleVariants.filter((v) => !v.default_variant),
-    [visibleVariants],
-  );
-  const hasSecondaryVariants = secondaryVariants.length > 0;
-
-  const groupedAttributes = useMemo(
-    () => groupVariantsByAttribute(secondaryVariants),
-    [secondaryVariants],
-  );
-
-  const [mode, setMode] = useState<"default" | "custom">("default");
-
-  useEffect(() => {
-    if (Object.keys(attrSelection).length === 0) {
-      setMode("default");
-    } else {
-      setMode("custom");
-    }
-  }, [attrSelection]);
-
-  const activeVariant = useMemo(() => {
-    if (visibleVariants.length === 0) return null;
-    if (Object.keys(attrSelection).length === 0) {
-      const defaultVar = visibleVariants.find(
-        (v) => v.default_variant && (v.stock ?? 0) > 0,
-      );
-      if (defaultVar) return defaultVar;
-    }
-    const found = findVariantByAttributes(visibleVariants, attrSelection);
-    if (found) return found;
-    return (
-      visibleVariants.find((v) => (v.stock ?? 0) > 0) ?? visibleVariants[0]
-    );
-  }, [visibleVariants, attrSelection]);
+  const {
+    visibleVariants,
+    attrSelection,
+    mode,
+    setMode,
+    activeVariant,
+    hasRealVariants,
+    hasSecondaryVariants,
+    groupedAttributes,
+    handleSelectDefault,
+    handleAttrChange,
+    currentSelectionValid,
+  } = useProductVariants(initialProduct?.variants);
 
   // Color de énfasis del producto: viene de product_variants.color (predefinido
   // en el admin). Cambia con la variante activa y, si no hay, usa el color de
@@ -323,10 +274,6 @@ export default function ProductDetailsPage({
   const cartTitle = buildCartTitle(
     product.title || "",
     activeVariant || undefined,
-  );
-  const currentSelectionValid = useMemo(
-    () => isSelectionValid(visibleVariants, attrSelection),
-    [visibleVariants, attrSelection],
   );
   const currentCurrency =
     selectedCurrency?.nombre ||
@@ -737,11 +684,3 @@ export default function ProductDetailsPage({
     </main>
   );
 }
-// helper fuera del componente
-const pickInitialVariant = (variants: ProductVariant[]) =>
-  variants.length === 1
-    ? variants[0]
-    : (variants.find((v) => v.default_variant && (v.stock ?? 0) > 0) ??
-      variants.find((v) => (v.stock ?? 0) > 0) ??
-      variants.find((v) => v.default_variant) ??
-      variants[0]);
