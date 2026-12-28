@@ -18,6 +18,8 @@ import type { AppAction } from "@/reducer/reducerGeneral";
 import { loadCartFromIDB, saveCartToIDB } from "@/lib/cart/indexedDBCart";
 import type { SavedProduct } from "@/lib/cart/indexedDBCart";
 import { decodeShareCart } from "@/lib/cart/shareCart";
+import { useCompareDomain } from "./providers/useCompareDomain";
+import { useCurrencyDomain } from "./providers/useCurrencyDomain";
 import { repriceVariantForQuantity } from "@/lib/cart/discountUtils";
 import { canIncreaseProductQuantity } from "@/lib/cart/availability";
 import {
