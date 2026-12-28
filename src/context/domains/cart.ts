@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { Product } from "@/types/InitialStatus";
+import type { Product } from "@/types/domains/catalog";
 
 export interface CartValue {
   lines: Product[];
