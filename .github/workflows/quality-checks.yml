@@ -56,6 +56,33 @@ jobs:
           src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
           'src/app/t/[shop]/page.tsx'
           'src/app/t/[shop]/category/[uid]/page.tsx'
+          src/context/domains/index.ts
+          src/context/domains/storeIdentity.ts
+          src/context/domains/catalog.ts
+          src/context/domains/currency.ts
+          src/context/domains/cart.ts
+          src/context/domains/compare.ts
+          src/context/domains/storeUi.ts
+          src/context/providers/RouteCatalogProvider.tsx
+          src/context/providers/useCompareDomain.ts
+          src/context/providers/useCurrencyDomain.ts
+          src/types/domains/index.ts
+          src/types/domains/catalog.ts
+          src/types/domains/pricing.ts
+          src/types/domains/discount.ts
+          src/types/domains/reviews.ts
+          src/types/domains/schedule.ts
+          src/types/domains/content.ts
+          src/types/domains/store.ts
+          src/types/InitialStatus.ts
+          src/lib/pricing/rounding.ts
+          src/lib/core/supabase-server.ts
+          src/lib/store/storeData.ts
+          src/services/querys.ts
+          src/services/actions.ts
+          scripts/check-architecture-boundaries.mjs
+      - name: Architecture boundary checks
+        run: npm run check:architecture
       - name: Domain state regression tests
         run: npm run test:domain
       - name: TypeScript check
