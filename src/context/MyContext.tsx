@@ -1,5 +1,6 @@
 "use client";
 // MyContextProvider.tsx
+import dynamic from "next/dynamic";
 import React, {
   createContext,
   useReducer,
@@ -13,7 +14,6 @@ import React, {
 } from "react";
 import { reducerStore, AppAction } from "@/reducer/reducerGeneral";
 import { AppState, initialState } from "../types/InitialStatus";
-import SitioRealtime from "@/components/catalogo_UI/General/RealTime";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
@@ -32,10 +32,19 @@ import {
 import { DrawerProvider } from "@/components/catalogo_UI/General/DrawerComponent";
 import Header from "@/components/catalogo_UI/General/Header";
 import CatalogDock from "@/components/catalogo_UI/General/CatalogDock";
-import DrawerCart from "@/components/catalogo_UI/General/DrawerCart";
 import { getSalesAgentTier } from "@/lib/agent/sales-agent";
 import { supabase } from "@/lib/core/supabase";
 import { DomainContextsProvider, useCart } from "@/context/domainContexts";
+
+const SitioRealtime = dynamic(
+  () => import("@/components/catalogo_UI/General/RealTime"),
+  { ssr: false },
+);
+
+const DrawerCart = dynamic(
+  () => import("@/components/catalogo_UI/General/DrawerCart"),
+  { ssr: false },
+);
 
 interface ContextType {
   store: AppState;
@@ -159,11 +168,11 @@ export default function MyProvider({
                 canUseRouAI={Boolean(agentTier)}
               />
 
-              <DrawerCart
+              {cartOpen ? <DrawerCart
                 open={cartOpen}
                 onOpenChange={setCartOpen}
                 hideTrigger
-              />
+              /> : null}
             </>
           ) : null}
 
