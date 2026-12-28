@@ -19,6 +19,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      - name: Install isolated Playwright test tooling
+        run: |
+          npm install --prefix /tmp/roumenu-e2e-tools --no-audit --no-fund @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s /tmp/roumenu-e2e-tools/node_modules/@playwright/test node_modules/@playwright/test
+          ln -s /tmp/roumenu-e2e-tools/node_modules/.bin/playwright node_modules/.bin/playwright
       - name: Lint changed subscription and catalog code
         run: >-
           npx eslint
@@ -149,8 +156,12 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
 
-      - name: Install Playwright test tooling
-        run: npm install --no-save --package-lock=false @playwright/test@1.66.1
+      - name: Install isolated Playwright test tooling
+        run: |
+          npm install --prefix /tmp/roumenu-e2e-tools --no-audit --no-fund @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s /tmp/roumenu-e2e-tools/node_modules/@playwright/test node_modules/@playwright/test
+          ln -s /tmp/roumenu-e2e-tools/node_modules/.bin/playwright node_modules/.bin/playwright
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
