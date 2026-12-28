@@ -44,7 +44,6 @@ import {
   isSelectionValid,
 } from "./productDetailUtils";
 import InfoSectionsDrawer from "./InfoSectionDrawer";
-import ProductBreadcrumbs from "./ProductBreadcrumbs";
 import EclipseQtyButton from "./EclipseQtyButton";
 import ExpandableText from "../Specific/truncateText";
 import ProductGallery from "./ProductGallery";
@@ -401,6 +400,7 @@ export default function ProductDetailsPage({
             discountPct={discountPct}
             cartTitle={cartTitle}
             infoSections={infoSections}
+            links={links}
           />
 
           {hasRealVariants && Object.keys(groupedAttributes).length > 0 && (
