@@ -10,7 +10,7 @@ import React, {
   type SetStateAction,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { AppState } from "@/types/InitialStatus";
+import type { AppState } from "@/types/domains/appState";
 import type { Product } from "@/types/domains/catalog";
 import type { AppAction } from "@/reducer/reducerGeneral";
 import { useCompareDomain } from "./providers/useCompareDomain";
