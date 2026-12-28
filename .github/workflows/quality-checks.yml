@@ -54,6 +54,11 @@ jobs:
           src/components/catalogo_UI/home/ProductUI/Products.tsx
           src/components/catalogo_UI/Categorias/Category.tsx
           src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
+          src/components/catalogo_UI/Specific/ProductGallery.tsx
+          src/components/catalogo_UI/About/ReviewCard.tsx
+          src/components/catalogo_UI/About/ReviewCardParts.tsx
+          src/components/catalogo_UI/About/ReviewReplyItem.tsx
+          src/components/home_UI/Home/CatalogsGridSection.tsx
           'src/app/t/[shop]/page.tsx'
           'src/app/t/[shop]/loading.tsx'
           'src/app/t/[shop]/layout.tsx'
