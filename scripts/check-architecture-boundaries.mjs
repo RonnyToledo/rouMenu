@@ -18,8 +18,14 @@ async function walk(directory) {
 
 function importsOf(source) {
   const imports = [];
-  const pattern = /(?:from\s*|import\s*)["']([^"']+)["']/g;
-  for (const match of source.matchAll(pattern)) imports.push(match[1]);
+  const statements = /(?:^|\n)\s*import\s+([\s\S]*?)\s+from\s*["']([^"']+)["']/g;
+  for (const match of source.matchAll(statements)) {
+    const clause = match[1].trimStart();
+    if (!clause.startsWith("type ")) imports.push(match[2]);
+  }
+
+  const sideEffects = /(?:^|\n)\s*import\s*["']([^"']+)["']/g;
+  for (const match of source.matchAll(sideEffects)) imports.push(match[1]);
   return imports;
 }
 
