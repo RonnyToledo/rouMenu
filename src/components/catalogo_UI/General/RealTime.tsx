@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { RealtimePostgresChangesPayload } from "@supabase/realtime-js";
 import { toast } from "sonner";
 import { MyContext } from "@/context/MyContext";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import {
   useRealtimeChannelRegistry,
   useToastDebounce,
