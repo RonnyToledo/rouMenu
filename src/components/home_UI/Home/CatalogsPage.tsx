@@ -7,6 +7,7 @@ import { useApp } from "@/context/AppContext";
 import CatalogsGridSection from "./CatalogsGridSection";
 import type {
   HomeContentData,
+  AllCatalogItem,
   ProductItem,
   SpotlightItem,
   TopPostItem,
@@ -15,6 +16,7 @@ import type {
   TrendingCatalogItem,
 } from "@/types/HomeContentInterface";
 import { FaFire, FaMapMarkerAlt, FaSearch } from "react-icons/fa";
+import { BannerApp } from "@/lib/core/image";
 import { MdOutlineTrendingUp } from "react-icons/md";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 /* ─── tokens (tema white) ────────────────────────────────
