@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import { MyContext } from "@/context/MyContext";
 import { useCatalog, useCurrency } from "@/context/domainContexts";
 import { logoApp, BannerApp } from "@/lib/core/image";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { isNewProduct } from "./Product-Grid";
 import { Product } from "@/types/InitialStatus";
 import { getVariantBasePrice } from "@/lib/cart/discountUtils";
