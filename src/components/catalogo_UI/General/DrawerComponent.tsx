@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import React, {
   useState,
   useEffect,
@@ -33,9 +32,6 @@ import { Separator } from "@/components/ui/separator";
 import { BsFileEarmarkPostFill } from "react-icons/bs";
 import { MdTravelExplore } from "react-icons/md";
 import { useRouter, usePathname } from "next/navigation";
-const PreviewRatingGeneral = dynamic(() => import("./PreviewRatingGeneral"), {
-  ssr: false,
-});
 import { CompareDrawer } from "@/components/catalogo_UI/compare/CompareDock";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Category, Current } from "@/types/InitialStatus";
@@ -43,6 +39,11 @@ import { cn } from "@/lib/utils";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ScrollTo } from "@/lib/navigation/scroll";
+import dynamic from "next/dynamic";
+
+const PreviewRatingGeneral = dynamic(() => import("./PreviewRatingGeneral"), {
+  ssr: false,
+});
 
 type DrawerView = "home" | "categories" | "coins";
 
