@@ -130,6 +130,8 @@ jobs:
           src/components/catalogo_UI/compare/CompareDock.tsx
           src/components/catalogo_UI/General/PreviewRatingGeneral.tsx
           src/components/catalogo_UI/Specific/RatingSection.tsx
+          src/components/home_UI/Home/CatalogsDiscoverySections.tsx
+          src/components/ui/DeferredViewport.tsx
           scripts/check-architecture-boundaries.mjs
       - name: Architecture boundary checks
         run: npm run check:architecture
