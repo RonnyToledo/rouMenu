@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import type { Product } from "@/types/InitialStatus";
+import type { Product } from "@/types/domains/catalog";
 import { normalizeCompareIds, setCompareSlotId, swapCompareIds, toggleCompareId } from "@/lib/compare/domainCompare";
 import type { CompareValue } from "@/context/domains";
 
