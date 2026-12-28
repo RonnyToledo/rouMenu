@@ -17,7 +17,11 @@ import {
   isCurrencyDisabled,
 } from "./pricing/domainCurrency.ts";
 import { smartRound } from "./pricing/rounding.ts";
-import { pickInitialVariant } from "./catalog/variant-selection.ts";
+import {
+  isProductVariantSelectionValid,
+  pickInitialVariant,
+} from "./catalog/variant-selection.ts";
+import type { ProductVariant } from "@/types/domains/catalog";
 
 test("cart: default variant keeps the legacy product key", () => {
   assert.equal(
@@ -125,4 +129,49 @@ test("variants: initial selection falls back to available stock, then default, t
     "out-of-stock-default",
   );
   assert.equal(pickInitialVariant([]), undefined);
+});
+
+
+test("variants: only in-stock variants satisfy the selected attribute combination", () => {
+  const makeVariant = (
+    id: string,
+    attributes: ProductVariant["attributes"],
+    stock: number,
+  ): ProductVariant => ({
+    id,
+    product_id: "product-1",
+    label: null,
+    attributes,
+    price: 10,
+    old_price: 0,
+    purchase_price: 0,
+    basePrice: 10,
+    stock,
+    image: null,
+    color: null,
+    default_variant: false,
+    packaging: null,
+    created_at: "",
+    updated_at: "",
+    Cant: 0,
+  });
+
+  const variants = [
+    makeVariant("blue-s", { color: "Azul", size: "S" }, 4),
+    makeVariant("blue-m", { color: "Azul", size: "M" }, 0),
+    makeVariant("red-s", { color: "Rojo", size: "S" }, 2),
+  ];
+
+  assert.equal(
+    isProductVariantSelectionValid(variants, { color: "Azul", size: "S" }),
+    true,
+  );
+  assert.equal(
+    isProductVariantSelectionValid(variants, { color: "Azul", size: "M" }),
+    false,
+  );
+  assert.equal(
+    isProductVariantSelectionValid(variants, { color: "Verde" }),
+    false,
+  );
 });
