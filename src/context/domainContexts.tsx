@@ -7,7 +7,6 @@ import React, {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type Dispatch,
   type SetStateAction,
@@ -32,12 +31,6 @@ import {
   mergeCartLine as mergeLines,
 } from "@/lib/cart/domainCart";
 import {
-  normalizeCompareIds,
-  setCompareSlotId,
-  swapCompareIds,
-  toggleCompareId,
-} from "@/lib/compare/domainCompare";
-import {
   getCurrencyConversionFactor,
   isCurrencyDisabled,
 } from "@/lib/pricing/domainCurrency";
@@ -54,49 +47,10 @@ import {
   type CatalogValue,
   type CurrencyValue,
   type CartValue,
-  type CompareValue,
   type StoreUiValue,
 } from "./domains";
 export * from "./domains";
 
-const EMPTY_IDS: string[] = [];
-const comparisonCache = new Map<string, string[]>();
-const comparisonListeners = new Set<() => void>();
-
-function comparisonKey(slug: string) {
-  return "compare_" + slug;
-}
-function readComparison(slug: string): string[] {
-  if (!slug || typeof window === "undefined") return EMPTY_IDS;
-  const cached = comparisonCache.get(slug);
-  if (cached) return cached;
-  try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(comparisonKey(slug)) ?? "[]");
-    const ids = Array.isArray(raw)
-      ? normalizeCompareIds(raw)
-      : EMPTY_IDS;
-    comparisonCache.set(slug, ids);
-    return ids;
-  } catch {
-    comparisonCache.set(slug, EMPTY_IDS);
-    return EMPTY_IDS;
-  }
-}
-function writeComparison(slug: string, ids: string[]) {
-  if (!slug || typeof window === "undefined") return;
-  const normalized = normalizeCompareIds(ids);
-  comparisonCache.set(slug, normalized);
-  try {
-    window.localStorage.setItem(comparisonKey(slug), JSON.stringify(normalized));
-  } catch {
-    // Sigue funcionando en memoria si el navegador bloquea el storage.
-  }
-  comparisonListeners.forEach((listener) => listener());
-}
-function subscribeComparison(listener: () => void) {
-  comparisonListeners.add(listener);
-  return () => comparisonListeners.delete(listener);
-}
 function getVariantForProduct(product: Product, variantId: string | null): ProductVariant {
   if (variantId) {
     const found = product.variants?.find((variant) => variant.id === variantId);
@@ -607,69 +561,5 @@ export function DomainContextsProvider({
         if (!cancelled) {
           setComparedProductsState({
             key: compareProductsKey,
-            products: Array.isArray(payload.products) ? payload.products : [],
-          });
-        }
-      })
-      .catch((error) => {
-        console.error("Comparison product lookup failed:", error);
-        if (!cancelled) {
-          setComparedProductsState({ key: compareProductsKey, products: [] });
-        }
-      });
-    return () => { cancelled = true; };
-  }, [store.slug, storedCompareIds, compareProductsKey]);
+            products: A  const compare = useCompareDomain(store.slug);
 
-  const toggle = useCallback(
-    (productId: string) => {
-      if (!productId || !store.slug) return;
-      const current = readComparison(store.slug);
-      const next = toggleCompareId(current, productId);
-      writeComparison(store.slug, next);
-      if (!current.includes(productId) && current.length >= 2) {
-        toast.success("Comparación actualizada");
-      }
-    },
-    [store.slug],
-  );
-  const setSlot = useCallback(
-    (index: 0 | 1, productId: string | null) => {
-      writeComparison(
-        store.slug,
-        setCompareSlotId(storedCompareIds, index, productId),
-      );
-    },
-    [store.slug, storedCompareIds],
-  );
-  const swap = useCallback(() => {
-    writeComparison(store.slug, swapCompareIds(storedCompareIds));
-  }, [store.slug, storedCompareIds]);
-  const clearComparison = useCallback(() => writeComparison(store.slug, []), [store.slug]);
-  const compare = useMemo<CompareValue>(
-    () => ({ ids: storedCompareIds, products: comparedProducts, toggle, setSlot, swap, clear: clearComparison }),
-    [storedCompareIds, comparedProducts, toggle, setSlot, swap, clearComparison],
-  );
-
-  const ui = useMemo(() => ({ cartOpen, setCartOpen }), [cartOpen, setCartOpen]);
-
-  return (
-    <StoreIdentityContext.Provider value={identity}>
-      <CatalogContext.Provider value={catalog}>
-        <CurrencyContext.Provider value={currency}>
-          <CartContext.Provider value={cart}>
-            <CompareContext.Provider value={compare}>
-              <StoreUiContext.Provider value={ui}>{children}</StoreUiContext.Provider>
-            </CompareContext.Provider>
-          </CartContext.Provider>
-        </CurrencyContext.Provider>
-      </CatalogContext.Provider>
-    </StoreIdentityContext.Provider>
-  );
-}
-
-export { RouteCatalogProvider } from "./providers/RouteCatalogProvider";
-
-export function useCatalog() { return useContext(CatalogContext); }
-export function useCurrency() { return useContext(CurrencyContext); }
-export function useCart() { return useContext(CartContext); }
-export function useStoreIdentity() { return useContext(StoreIdentityContext); }
