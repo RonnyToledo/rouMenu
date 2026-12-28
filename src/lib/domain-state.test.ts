@@ -17,6 +17,7 @@ import {
   isCurrencyDisabled,
 } from "./pricing/domainCurrency.ts";
 import { smartRound } from "./pricing/rounding.ts";
+import { pickInitialVariant } from "./catalog/variant-selection.ts";
 
 test("cart: default variant keeps the legacy product key", () => {
   assert.equal(
@@ -97,4 +98,31 @@ test("pricing: decimal rounding uses half-up without binary floating-point drift
   assert.equal(smartRound(1.005), 1.01);
   assert.equal(smartRound(2.675), 2.68);
   assert.equal(smartRound(12.344), 12.34);
+});
+
+
+test("variants: initial selection prefers an available default variant", () => {
+  const variants = [
+    { id: "custom", default_variant: false, stock: 9 },
+    { id: "default", default_variant: true, stock: 2 },
+  ];
+  assert.equal(pickInitialVariant(variants)?.id, "default");
+});
+
+test("variants: initial selection falls back to available stock, then default, then first", () => {
+  assert.equal(
+    pickInitialVariant([
+      { id: "out-of-stock-default", default_variant: true, stock: 0 },
+      { id: "available-custom", default_variant: false, stock: 3 },
+    ])?.id,
+    "available-custom",
+  );
+  assert.equal(
+    pickInitialVariant([
+      { id: "out-of-stock-default", default_variant: true, stock: 0 },
+      { id: "out-of-stock-custom", default_variant: false, stock: 0 },
+    ])?.id,
+    "out-of-stock-default",
+  );
+  assert.equal(pickInitialVariant([]), undefined);
 });
