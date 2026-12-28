@@ -265,3 +265,12 @@ Implementación añadida en la fase de optimización progresiva:
 - No se difieren el catálogo inicial, los datos de producto, el carrito canónico, la moneda ni los precios. Esos datos determinan contenido, disponibilidad o acciones inmediatas y permanecen disponibles en el primer render.
 
 La división de chunks se considera una optimización estructural; el tamaño real y el comportamiento de carga deben confirmarse en el build y en una sesión de navegador. No se atribuye una reducción numérica de JavaScript hasta disponer de mediciones comparables.
+
+
+### Carga progresiva por proximidad al viewport
+
+- Se creó el componente compartido `src/components/ui/DeferredViewport.tsx`, basado en `IntersectionObserver`, con margen configurable, montaje único y fallback compatible con SSR.
+- El directorio público mantiene en el primer render el encabezado, el catálogo destacado, los productos populares y el grid principal de catálogos.
+- Las secciones complementarias de tendencia, actividad, provincias y categorías se separaron en `CatalogsDiscoverySections.tsx` y se cargan como chunk independiente al aproximarse al viewport (margen de 500 px).
+- El fallback conserva espacio visual y estado accesible durante la espera. Si el navegador no soporta `IntersectionObserver`, el contenido se monta inmediatamente.
+- No se difieren enlaces principales ni el grid indexable. El comportamiento real de red, desplazamiento y accesibilidad debe verificarse en navegador antes de integrar.
