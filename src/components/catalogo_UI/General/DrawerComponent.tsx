@@ -8,7 +8,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import type { DrawerView, DrawerPanelProps } from "./drawerTypes";
+import type { DrawerPanelProps } from "./drawerTypes";
 
 const DrawerPanel = dynamic(() => import("./DrawerPanel"), {
   ssr: false,
