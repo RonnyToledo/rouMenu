@@ -1,6 +1,7 @@
 import React from "react";
 import CommentsPage from "@/components/catalogo_UI/Specific/ComentProduct";
 import { createPageMetadata } from "@/lib/seo/siteMeta";
+import { getProductDetail } from "@/lib/store/storeData";
 
 export async function generateMetadata({
   params,
@@ -20,8 +21,9 @@ export async function generateMetadata({
 export default async function page({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ shop: string; id: string }>;
 }) {
-  const { id } = await params;
-  return <CommentsPage id={id} />;
+  const { shop, id } = await params;
+  const product = await getProductDetail(shop, id);
+  return <CommentsPage id={id} productData={product} />;
 }

@@ -16,16 +16,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MyContext } from "@/context/MyContext";
-import { smartRound } from "@/functions/precios";
+import { useCart, useCurrency } from "@/context/domainContexts";
+import { smartRound } from "@/lib/pricing/rounding";
 import { formatAmount } from "@/lib/pricing/currency";
 import { Category, Product, ProductVariant } from "@/types/InitialStatus";
 import { MdOutlineShoppingCart } from "react-icons/md";
 import { usePathname, useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import Image from "next/image";
-import { getTotalFinal } from "@/functions/getTotalPedido";
+import { getTotalFinal } from "@/lib/pricing/getTotalFinal";
 import { toast } from "sonner";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { logoApp, BannerApp } from "@/lib/core/image";
 import { buildCartTitle } from "@/lib/cart/variantUtils";
 import { getApplicableDiscount, discountLabel } from "@/lib/cart/discountUtils";
@@ -54,7 +55,9 @@ export default function DrawerCart({
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
 } = {}) {
-  const { store, dispatchStore } = useContext(MyContext);
+  const { store } = useContext(MyContext);
+  const { lines: cartLines, totalItems, setQuantity } = useCart();
+  const { selectedCurrency } = useCurrency();
   const [internalOpen, setInternalOpen] = useState(false);
   const openDrawer = controlledOpen ?? internalOpen;
   const setOpenDrawer = controlledOnOpenChange ?? setInternalOpen;
@@ -65,22 +68,17 @@ export default function DrawerCart({
 
   const handleToCart = useCallback(
     (productToCart: Product) => {
-      dispatchStore({
-        type: "AddCart",
-        payload: JSON.stringify(productToCart),
-      });
+      setQuantity(
+        productToCart.product_id,
+        productToCart.selected_variant?.id ?? null,
+        productToCart.selected_variant?.Cant ?? 0,
+        productToCart,
+      );
     },
-    [dispatchStore],
+    [setQuantity],
   );
 
-  const totalItems = useMemo(
-    () =>
-      store.products.reduce(
-        (total, item) => total + (item.selected_variant?.Cant || 0),
-        0,
-      ),
-    [store.products],
-  );
+
 
   // FIX: derivar contentCart directo del store con useMemo en lugar de
   // useState+useEffect. El problema anterior: el componente no montaba cuando
@@ -88,24 +86,21 @@ export default function DrawerCart({
   // y el drawer permanecia oculto aunque hubiera productos en el carrito.
   const contentCart = useMemo(
     () =>
-      store.products.reduce((total, item) => {
+      cartLines.reduce((total, item) => {
         const effectivePrice = item.selected_variant?.price ?? 0;
         const productLine =
           (effectivePrice + (item.selected_variant?.packaging ?? 0)) *
           (item.selected_variant?.Cant ?? 0);
         return total + productLine;
       }, 0),
-    [store.products],
+    [cartLines],
   );
 
   const cartTotal = useMemo(
-    () => getTotalFinal(store, store.products),
-    [store],
+    () => getTotalFinal(store, cartLines),
+    [store, cartLines],
   );
-  const cartCurrency =
-    store.monedas.find((currency) => currency.defecto)?.nombre ||
-    store.monedas[0]?.nombre ||
-    "";
+  const cartCurrency = selectedCurrency?.nombre || store.monedas[0]?.nombre || "";
   const formattedCartTotal = `$${formatAmount(cartTotal)}${cartCurrency ? ` ${cartCurrency}` : ""}`;
 
   const redirectToProductOrCategory = useCallback(
@@ -139,7 +134,7 @@ export default function DrawerCart({
   ]);
 
   const handleShareCart = useCallback(() => {
-    const items = store.products
+    const items = cartLines
       .filter((p) => (p.selected_variant?.Cant ?? 0) > 0)
       .map((p) => ({
         id: p.product_id,
@@ -151,7 +146,7 @@ export default function DrawerCart({
 
     const url = buildShareCartUrl(store.slug || "", items);
     share({ title: "Mi carrito", url });
-  }, [store.products, store.slug, share]);
+  }, [cartLines, store.slug, share]);
 
   const isExcludedRoute = EXCLUDED_ROUTE_SEGMENTS.some((segment) =>
     pathname.includes(segment),
@@ -262,7 +257,7 @@ export default function DrawerCart({
           ) : (
             <ScrollArea className="h-full max-h-none">
               <div className="md:space-y-3 md:px-4 md:py-2">
-                {store.products.map((item) => (
+                {cartLines.map((item) => (
                   <div key={cartKey(item)}>
                     {item.selected_variant?.Cant !== 0 && (
                       <ListCard
@@ -408,9 +403,9 @@ export function ListCard({
   handleToCart,
 }: ListCardInterface) {
   const { store } = useContext(MyContext);
+  const { selectedCurrency } = useCurrency();
   const lineTotal = (price + embalaje) * cantidad;
-  const currency =
-    store.monedas.find((m) => m.id == default_moneda)?.nombre || "";
+  const currency = selectedCurrency?.nombre || store.monedas.find((m) => m.id == default_moneda)?.nombre || "";
   return (
     <div className="border-b border-border last:border-0 md:relative md:rounded-2xl md:border md:bg-secondary/60 md:shadow-sm md:last:border">
       <div className="flex justify-between items-center px-3 py-2 gap-2 md:p-3">

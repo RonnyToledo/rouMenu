@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useContext, useMemo } from "react";
+import React, { useMemo } from "react";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog, useCurrency } from "@/context/domainContexts";
 import { logoApp, BannerApp } from "@/lib/core/image";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { isNewProduct } from "./Product-Grid";
 import { Product } from "@/types/InitialStatus";
 import { getVariantBasePrice } from "@/lib/cart/discountUtils";
@@ -34,10 +35,12 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export function CategoryStories() {
-  const { store } = useContext(MyContext);
+  const { store } = React.useContext(MyContext);
+  const { products } = useCatalog();
+  const { selectedCurrency } = useCurrency();
 
   const rankedProducts = useMemo(() => {
-    const candidates = store.products
+    const candidates = products
       .map((p) => ({ product: p, score: getProductScore(p) }))
       .filter((x) => x.score > 0);
 
@@ -48,7 +51,7 @@ export function CategoryStories() {
     shuffled.sort((a, b) => b.score - a.score);
 
     return shuffled.slice(0, MAX_STORIES).map((x) => x.product);
-  }, [store.products]);
+  }, [products]);
 
   if (rankedProducts.length === 0) return null;
 
@@ -78,8 +81,7 @@ export function CategoryStories() {
       >
         {rankedProducts.map((product) => {
           const currency =
-            store.monedas.find((m) => m.id === product.default_currency_id)
-              ?.nombre || "";
+            selectedCurrency?.nombre || store.monedas.find((m) => m.id === product.default_currency_id)?.nombre || "";
           return (
             <NewArrivalCard
               key={product.product_id}

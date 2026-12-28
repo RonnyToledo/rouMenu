@@ -1,3 +1,5 @@
+import "server-only";
+
 import { cache } from "react";
 import { createPublicSupabaseClient } from "@/lib/core/supabase-server";
 import {
@@ -255,7 +257,7 @@ function pickSelectedVariant(
   return fallback ? { ...fallback, Cant: 0 } : { ...EMPTY_VARIANT };
 }
 
-function normalizeProductPayload(payload: unknown): Product | null {
+export function normalizeProductPayload(payload: unknown): Product | null {
   if (!payload || typeof payload !== "object") return null;
   const item = payload as Record<string, unknown>;
 
@@ -503,7 +505,7 @@ function normalizeComentarios(raw: unknown): AppState["comentarios"] {
  * Los alias legados del RPC (sitioweb, UUID, redes, banner, etc.) se
  * resuelven hacia su nombre canónico y no se propagan.
  */
-function normalizeStorePayload(payload: unknown): AppState | null {
+export function normalizeStorePayload(payload: unknown): AppState | null {
   if (!payload || typeof payload !== "object") return null;
   const store = payload as Record<string, unknown>;
   const products = Array.isArray(store.products) ? store.products : [];
@@ -583,8 +585,7 @@ function normalizeStorePayload(payload: unknown): AppState | null {
     active: store.active === undefined ? true : store.active === true,
     verified: store.verified === true,
     visitas: Number(store.visitas ?? 0),
-    productEnStock:
-      typeof store.productEnStock === "string" ? store.productEnStock : "",
+    productEnStock: bool(false, store.productEnStock),
 
     /* Opciones comerciales */
     cart_enabled: bool(false, store.cart_enabled, store.carrito),
@@ -707,8 +708,6 @@ export async function getStoreShell(
   const { data, error } = await supabase.rpc("get_store_shell", {
     tienda_slug: shop,
   });
-  console.log(data);
-
   if (error || !data) {
     console.error("getStoreShell RPC error:", error);
     return null;
@@ -829,3 +828,130 @@ async function getProductDetailUncached(
 }
 
 export const getProductDetail = cache(getProductDetailUncached);
+
+
+export interface PublicCatalogPage {
+  products: Product[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface PublicCatalogPageOptions {
+  categoryId?: string | null;
+  query?: string | null;
+  page?: number;
+  pageSize?: number;
+  onlyAvailable?: boolean;
+}
+
+/**
+ * Carga únicamente la configuración pública de la tienda.
+ * El catálogo se resuelve en el loader de cada ruta, no en el layout.
+ */
+export async function getStorePublicContext(
+  shop: string,
+  supabaseClient?: SupabaseClient,
+): Promise<AppState | null> {
+  const client = supabaseClient ?? createPublicSupabaseClient();
+  const { data, error } = await client.rpc("get_store_public_context", {
+    p_store_slug: shop,
+  });
+
+  if (error || !data) {
+    console.error("getStorePublicContext RPC error:", error);
+    return null;
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (!payload.Editor && !payload.editor_id) {
+    const { data: ownerRow } = await client
+      .from("stores")
+      .select("editor_id")
+      .eq("slug", shop)
+      .maybeSingle();
+    if (ownerRow?.editor_id) payload.editor_id = ownerRow.editor_id;
+  }
+
+  return normalizeStorePayload(payload);
+}
+
+/**
+ * Obtiene una página del catálogo público de una sola tienda.
+ * Los resultados incluyen variantes y el contrato normalizado que consumen
+ * ProductGrid, carrito y comparación.
+ */
+export async function getPublicCatalogPage(
+  shop: string,
+  options: PublicCatalogPageOptions = {},
+  supabaseClient?: SupabaseClient,
+): Promise<PublicCatalogPage> {
+  const client = supabaseClient ?? createPublicSupabaseClient();
+  const page = Math.min(Math.max(Math.trunc(options.page ?? 1), 1), 10000);
+  const pageSize = Math.min(
+    Math.max(Math.trunc(options.pageSize ?? 60), 1),
+    1500,
+  );
+  const { data, error } = await client.rpc("get_public_catalog_page", {
+    p_store_slug: shop,
+    p_category_id: options.categoryId ?? null,
+    p_query: options.query?.trim() || null,
+    p_page: page,
+    p_page_size: pageSize,
+    p_only_available: options.onlyAvailable ?? false,
+  });
+
+  if (error || !data || typeof data !== "object") {
+    console.error("getPublicCatalogPage RPC error:", error);
+    return {
+      products: [],
+      totalCount: 0,
+      page,
+      pageSize,
+      totalPages: 0,
+      hasMore: false,
+    };
+  }
+
+  const payload = data as Record<string, unknown>;
+  const products = Array.isArray(payload.products)
+    ? payload.products
+        .map((item) => normalizeProductPayload(item))
+        .filter(
+          (product): product is Product =>
+            product !== null && isPublicCatalogProduct(product),
+        )
+    : [];
+
+  return {
+    products,
+    totalCount: Number(payload.total_count ?? 0),
+    page: Number(payload.page ?? page),
+    pageSize: Number(payload.page_size ?? pageSize),
+    totalPages: Number(payload.total_pages ?? 0),
+    hasMore: payload.has_more === true,
+  };
+}
+
+/**
+ * Resuelve solo los productos seleccionados (comparación o restauración de
+ * carrito). Nunca requiere cargar el catálogo completo.
+ */
+export async function getPublicProductsByIds(
+  shop: string,
+  productIds: string[],
+): Promise<Product[]> {
+  const ids = [...new Set(
+    productIds.filter(
+      (id) => typeof id === "string" && id.trim().length > 0,
+    ),
+  )].slice(0, 50);
+
+  if (!ids.length) return [];
+  const products = await Promise.all(
+    ids.map((id) => getProductDetail(shop, id)),
+  );
+  return products.filter((product): product is Product => product !== null);
+}

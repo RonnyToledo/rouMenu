@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useContext, useMemo } from "react";
+import React, { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Plus, X } from "lucide-react";
-import { MyContext } from "@/context/MyContext";
 import AppImage from "@/components/ui/AppImage";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +14,16 @@ import {
 import { useCompare } from "@/hooks/useCompare";
 import { logoApp } from "@/lib/core/image";
 import { cn } from "@/lib/utils";
-import CompareView from "./CompareView";
 import { uniqueProducts } from "./compareUtils";
+
+const CompareView = dynamic(() => import("./CompareView"), {
+  ssr: false,
+  loading: () => (
+    <div role="status" aria-live="polite" className="px-6 py-10 text-center text-sm text-muted-foreground">
+      Preparando comparación…
+    </div>
+  ),
+});
 
 /** Productos elegidos, pegados encima de la píldora del dock */
 export function CompareStrip({
@@ -26,11 +34,10 @@ export function CompareStrip({
   /** superficie del dock, para que ambos se vean iguales */
   className?: string;
 }) {
-  const { store } = useContext(MyContext);
-  const { ids, toggle, clear } = useCompare();
+  const { ids, toggle, clear, products } = useCompare();
   const catalog = useMemo(
-    () => uniqueProducts(store.products),
-    [store.products],
+    () => uniqueProducts(products),
+    [products],
   );
 
   if (ids.length === 0) return null;

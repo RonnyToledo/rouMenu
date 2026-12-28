@@ -9,7 +9,7 @@
  * El schema de la tabla soporta ambos casos (user_id nullable).
  */
 
-import { createClient } from "@/lib/core/supabase";
+import { createServerSupabaseClient } from "@/lib/core/supabase-server";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
 import {
   isSameOriginRequest,
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Intentar obtener el usuario autenticado (puede no existir)
-    const supabase = createClient();
+    const supabase = await createServerSupabaseClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();

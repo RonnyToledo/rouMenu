@@ -1,0 +1,341 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
+import { toast } from "sonner";
+import type { AppState } from "@/types/domains/appState";
+import type { Product, ProductVariant } from "@/types/domains/catalog";
+import type { AppAction } from "@/reducer/reducerGeneral";
+import type { CartValue, CurrencyValue } from "@/context/domains";
+import { loadCartFromIDB, saveCartToIDB } from "@/lib/cart/indexedDBCart";
+import type { SavedProduct } from "@/lib/cart/indexedDBCart";
+import { decodeShareCart } from "@/lib/cart/shareCart";
+import { repriceVariantForQuantity } from "@/lib/cart/discountUtils";
+import { canIncreaseProductQuantity } from "@/lib/cart/availability";
+import {
+  getCartLineKey,
+  getSafeQuantity,
+  isDefaultVariant,
+  mergeCartLine as mergeLines,
+} from "@/lib/cart/domainCart";
+import { useCurrencyDomain } from "./useCurrencyDomain";
+
+function getVariantForProduct(product: Product, variantId: string | null): ProductVariant {
+  if (variantId) {
+    const found = product.variants?.find((variant) => variant.id === variantId);
+    if (found) return found;
+    if (product.selected_variant?.id === variantId) return product.selected_variant;
+  }
+  return (
+    product.variants?.find((variant) => variant.default_variant) ??
+    product.selected_variant ??
+    product.variants?.[0] ?? {
+      id: "", product_id: product.product_id, label: "",
+      attributes: { es_default: true }, price: 0, old_price: 0,
+      purchase_price: 0, basePrice: 0, stock: 0, image: null,
+      color: null, default_variant: true, packaging: 0,
+      created_at: "", updated_at: "", Cant: 0,
+    }
+  );
+}
+function toSavedProducts(lines: Product[]): SavedProduct[] {
+  return lines
+    .filter((line) => getSafeQuantity(line.selected_variant?.Cant) > 0)
+    .map((line) => {
+      const variant = line.selected_variant;
+      const saved: SavedProduct = {
+        productId: line.product_id,
+        Cant: getSafeQuantity(variant?.Cant),
+        selected_variant: variant,
+      };
+      if (variant?.id && !isDefaultVariant(variant)) saved.variantId = variant.id;
+      return saved;
+    });
+}
+
+export function useCartDomain(
+  store: AppState,
+  dispatchStore: Dispatch<AppAction>,
+  sharedCartParam: string | null,
+): { cart: CartValue; currency: CurrencyValue } {
+  const [sourceLines, setSourceLines] = useState<Product[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
+  const [cartHydrationError, setCartHydrationError] = useState<string | null>(null);
+  const handledShareRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!store.slug) {
+      setSourceLines([]);
+      setCartHydrated(false);
+      setCartHydrationError(null);
+      return;
+    }
+    let cancelled = false;
+    setCartHydrated(false);
+    setCartHydrationError(null);
+    handledShareRef.current = null;
+
+    void (async () => {
+      try {
+        const saved = await loadCartFromIDB(store.slug);
+        if (cancelled) return;
+        if (saved?.purchaseUuid) {
+          dispatchStore({ type: "SetPurchaseUuid", payload: saved.purchaseUuid });
+        }
+
+        const entries = saved?.products ?? [];
+        const productIds = entries
+          .map((item) => item.productId)
+          .filter((id): id is string => typeof id === "string" && id.length > 0);
+
+        let restored: Product[] = [];
+        if (productIds.length > 0) {
+          const response = await fetch(
+            "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ productIds: [...new Set(productIds)] }),
+              cache: "no-store",
+            },
+          );
+          if (!response.ok) throw new Error("No se pudo recuperar el catálogo guardado.");
+          const payload = (await response.json()) as { products?: Product[] };
+          const currentProducts = Array.isArray(payload.products) ? payload.products : [];
+          const byId = new Map(currentProducts.map((product) => [product.product_id, product]));
+
+          restored = entries.flatMap((savedProduct) => {
+            const product = byId.get(savedProduct.productId);
+            if (!product) return [];
+            const variantId = savedProduct.variantId ?? savedProduct.selected_variant?.id ?? null;
+            const variant = getVariantForProduct(product, variantId);
+            const requested = getSafeQuantity(savedProduct.Cant ?? savedProduct.selected_variant?.Cant);
+            const stock = Math.max(0, Number(variant.stock ?? 0));
+            const safeQuantity = requested <= 0 || stock <= 0
+              ? 0
+              : store.stock_enabled ? Math.min(requested, stock) : requested;
+            if (safeQuantity <= 0) return [];
+            const repriced = repriceVariantForQuantity(variant, safeQuantity) ?? variant;
+            return [{
+              ...product,
+              selected_variant: { ...repriced, stock, Cant: safeQuantity },
+            }];
+          });
+        }
+        if (!cancelled) {
+          const deduped = new Map<string, Product>();
+          for (const line of restored) {
+            deduped.set(getCartLineKey(line.product_id, line.selected_variant), line);
+          }
+          setSourceLines([...deduped.values()]);
+          setCartHydrated(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Cart restoration failed:", error);
+          setCartHydrationError(
+            "No se pudo restaurar el carrito guardado. Vuelve a cargar la página para intentarlo de nuevo.",
+          );
+          setCartHydrated(true);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [store.slug, store.stock_enabled, dispatchStore]);
+
+  useEffect(() => {
+    if (!store.slug || !cartHydrated || !sharedCartParam) return;
+    if (handledShareRef.current === sharedCartParam) return;
+    const sharedItems = decodeShareCart(sharedCartParam);
+    handledShareRef.current = sharedCartParam;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("cart");
+    window.history.replaceState({}, "", url.toString());
+    if (!sharedItems?.length) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const productIds = [...new Set(sharedItems.map((item) => item.id))];
+        const response = await fetch(
+          "/api/tienda/" + encodeURIComponent(store.slug) + "/products",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ productIds }),
+            cache: "no-store",
+          },
+        );
+        if (!response.ok) throw new Error("No se pudo resolver el carrito compartido.");
+        const payload = (await response.json()) as { products?: Product[] };
+        const byId = new Map((Array.isArray(payload.products) ? payload.products : []).map((item) => [item.product_id, item]));
+        if (cancelled) return;
+        setSourceLines((current) => {
+          const next = new Map(current.map((line) => [
+            getCartLineKey(line.product_id, line.selected_variant), line,
+          ]));
+          for (const shared of sharedItems) {
+            const product = byId.get(shared.id);
+            if (!product) continue;
+            const variant = getVariantForProduct(product, shared.vid ?? null);
+            const stock = Math.max(0, Number(variant.stock ?? 0));
+            const qty = getSafeQuantity(store.stock_enabled ? Math.min(shared.qty, stock) : shared.qty);
+            if (qty <= 0 || stock <= 0) continue;
+            const repriced = repriceVariantForQuantity(variant, qty) ?? variant;
+            const line: Product = {
+              ...product,
+              selected_variant: { ...repriced, stock, Cant: qty },
+            };
+            next.set(getCartLineKey(line.product_id, line.selected_variant), line);
+          }
+          return [...next.values()];
+        });
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Shared cart could not be restored:", error);
+          toast.error("No se pudo importar el carrito compartido.");
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [store.slug, store.stock_enabled, cartHydrated, sharedCartParam]);
+
+  const currency = useCurrencyDomain(store, dispatchStore, sourceLines, setSourceLines);
+  const { convertProduct } = currency;
+
+  const add = useCallback(
+    (product: Product) => {
+      setSourceLines((current) => {
+        const variant = getVariantForProduct(product, product.selected_variant?.id ?? null);
+        const quantity = getSafeQuantity(product.selected_variant?.Cant);
+        const key = getCartLineKey(product.product_id, variant);
+        const existing = current.find((line) =>
+          getCartLineKey(line.product_id, line.selected_variant) === key,
+        );
+        const currentQuantity = getSafeQuantity(existing?.selected_variant?.Cant);
+        if (quantity <= 0) return current.filter(
+          (line) => getCartLineKey(line.product_id, line.selected_variant) !== key,
+        );
+        if (!canIncreaseProductQuantity(product.for_sale, quantity, currentQuantity)) {
+          toast.error("No disponible para compra", {
+            description: (product.title || "Este producto") + " ya no está disponible para compra.",
+          });
+          return current;
+        }
+        const stock = Math.max(0, Number(variant.stock ?? 0));
+        if (stock <= 0) {
+          toast.error("Producto agotado");
+          return current;
+        }
+        const selectedId = store.monedas.find((currencyItem) => currencyItem.defecto)?.id ?? null;
+        if (selectedId !== null && variant.force_price?.[String(selectedId)]?.mode === "disabled") {
+          toast.error("No disponible en la moneda seleccionada");
+          return current;
+        }
+        const safeQuantity = store.stock_enabled ? Math.min(quantity, stock) : quantity;
+        const repriced = repriceVariantForQuantity(variant, safeQuantity) ?? variant;
+        return mergeLines(current, {
+          ...product,
+          selected_variant: { ...repriced, stock, Cant: safeQuantity },
+        });
+      });
+    },
+    [store.monedas, store.stock_enabled],
+  );
+
+  const setQuantity = useCallback(
+    (productId: string, variantId: string | null, quantity: number, sourceProduct?: Product) => {
+      setSourceLines((current) => {
+        const existing = current.find((line) =>
+          line.product_id === productId &&
+          (variantId
+            ? line.selected_variant?.id === variantId
+            : isDefaultVariant(line.selected_variant)),
+        );
+        const product = existing ?? sourceProduct;
+        if (!product) return current;
+        const variant = getVariantForProduct(product, variantId);
+        const key = getCartLineKey(productId, variant);
+        const requested = getSafeQuantity(quantity);
+        if (requested <= 0) return current.filter(
+          (line) => getCartLineKey(line.product_id, line.selected_variant) !== key,
+        );
+        if (!canIncreaseProductQuantity(product.for_sale, requested, getSafeQuantity(existing?.selected_variant?.Cant))) {
+          toast.error("No disponible para compra");
+          return current;
+        }
+        const stock = Math.max(0, Number(variant.stock ?? 0));
+        if (stock <= 0) {
+          toast.error("Producto agotado");
+          return current;
+        }
+        const selectedId = store.monedas.find((currencyItem) => currencyItem.defecto)?.id ?? null;
+        if (selectedId !== null && variant.force_price?.[String(selectedId)]?.mode === "disabled") {
+          toast.error("No disponible en la moneda seleccionada");
+          return current;
+        }
+        const safeQuantity = store.stock_enabled ? Math.min(requested, stock) : requested;
+        const repriced = repriceVariantForQuantity(variant, safeQuantity) ?? variant;
+        return mergeLines(current, {
+          ...product,
+          selected_variant: { ...repriced, stock, Cant: safeQuantity },
+        });
+      });
+    },
+    [store.monedas, store.stock_enabled],
+  );
+
+  const getQuantity = useCallback(
+    (productId: string, variantId?: string | null) => {
+      const line = sourceLines.find((item) =>
+        item.product_id === productId &&
+        (variantId
+          ? item.selected_variant?.id === variantId
+          : isDefaultVariant(item.selected_variant)),
+      );
+      return getSafeQuantity(line?.selected_variant?.Cant);
+    },
+    [sourceLines],
+  );
+
+  const clear = useCallback(() => setSourceLines([]), []);
+  const setPurchaseUuid = useCallback(
+    (uuid: string) => dispatchStore({ type: "SetPurchaseUuid", payload: uuid }),
+    [dispatchStore],
+  );
+
+  useEffect(() => {
+    if (!cartHydrated || !store.slug) return;
+    void saveCartToIDB(
+      store.slug,
+      toSavedProducts(sourceLines),
+      store.compraUUID || undefined,
+    ).catch((error) => console.error("Unable to persist cart:", error));
+  }, [store.slug, store.compraUUID, cartHydrated, sourceLines]);
+
+  const displayLines = useMemo(
+    () => sourceLines.map(convertProduct),
+    [sourceLines, convertProduct],
+  );
+  const totalItems = useMemo(
+    () => sourceLines.reduce(
+      (total, line) => total + getSafeQuantity(line.selected_variant?.Cant),
+      0,
+    ),
+    [sourceLines],
+  );
+
+  const cart = useMemo<CartValue>(
+    () => ({
+      lines: displayLines, sourceLines, totalItems,
+      hydrated: cartHydrated, hydrationError: cartHydrationError,
+      purchaseUuid: store.compraUUID || "",
+      add, setQuantity, getQuantity, clear, setPurchaseUuid,
+    }),
+    [
+      displayLines, sourceLines, totalItems, cartHydrated, cartHydrationError,
+      store.compraUUID, add, setQuantity, getQuantity, clear, setPurchaseUuid,
+    ],
+  );
+
+  return { cart, currency };
+}

@@ -50,7 +50,7 @@ const makeState = () => ({
 
 test("HydrateCart descarta productos sin stock válido o expirados", () => {
   const state = makeState();
-  const next = reducerStore(state as Parameters<typeof reducerStore>[0], {
+  const next = reducerStore(state as unknown as Parameters<typeof reducerStore>[0], {
     type: "HydrateCart",
     payload: [
       {
@@ -293,7 +293,6 @@ test("ChangeCurrent convierte precio base y actualiza la moneda del producto", (
   });
 
   assert.equal(next.products[0].default_currency_id, 2);
-  assert.equal(next.products[0].default_moneda, 2);
   assert.equal(next.products[0].selected_variant.price, 50);
   assert.equal(next.products[0].selected_variant.basePrice, 50);
   assert.equal(next.products[0].selected_variant.old_price, 60);

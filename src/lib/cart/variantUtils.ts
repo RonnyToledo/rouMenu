@@ -1,7 +1,7 @@
 // lib/variantUtils.ts
 // Utilidades compartidas para el manejo de variantes con attributes tipados
 
-import { ProductVariant } from "@/types/InitialStatus";
+import type { ProductVariant } from "@/types/domains/catalog";
 
 // Claves de attributes que son metadata interna, no se muestran al usuario
 const INTERNAL_KEYS = new Set(["tipo", "es_default"]);
@@ -209,5 +209,22 @@ export function isAttributeValueAvailable(
     }
 
     return true;
+  });
+}
+
+
+/** Returns true only when the selected attribute combination has stock. */
+export function isProductVariantSelectionValid(
+  variants: ProductVariant[],
+  selection: Record<string, unknown>,
+): boolean {
+  return variants.some((variant) => {
+    if ((variant.stock ?? 0) <= 0) return false;
+    const attributes = getVisibleAttributes(variant);
+    return Object.entries(selection).every(
+      ([key, value]) =>
+        key in attributes &&
+        normalizeAttrValue(attributes[key]) === normalizeAttrValue(value),
+    );
   });
 }

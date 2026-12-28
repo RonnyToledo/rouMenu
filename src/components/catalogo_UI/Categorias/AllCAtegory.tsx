@@ -7,16 +7,15 @@ import { ChevronRight } from "lucide-react";
 import { Category } from "@/types/InitialStatus";
 import { usePathname } from "next/navigation";
 import { BannerApp } from "@/lib/core/image";
-import { getCategoriesWithProducts } from "@/lib/catalog/categorySelectors";
 
 export default function AllCategoryShowcase() {
   const { store } = useContext(MyContext);
   const pathname = usePathname();
 
-  const categories = getCategoriesWithProducts(
-    store?.categories || [],
-    store?.products || [],
-    store?.isPremiumMember,
+  const categories = (store?.categories || []).filter(
+    (category) =>
+      (!category.premium || store.isPremiumMember) &&
+      Number(category.product_count ?? 0) > 0,
   );
 
   return (
@@ -32,9 +31,7 @@ export default function AllCategoryShowcase() {
 
       <div className="grid gap-3">
         {categories.map((obj: Category) => {
-          const count = store.products.filter(
-            (prod) => prod.category_id === obj.id,
-          ).length;
+          const count = Number(obj.product_count ?? 0);
 
           return (
             <Link

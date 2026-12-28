@@ -8,7 +8,7 @@ import {
   formatBusinessInfo,
   type BusinessInfoItem,
   type BusinessInfoKind,
-} from "@/functions/bussinessInfo";
+} from "@/lib/store/businessInfo";
 
 const ICONS: Record<BusinessInfoKind, LucideIcon> = {
   address: MapPin,

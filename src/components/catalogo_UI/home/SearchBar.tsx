@@ -3,7 +3,6 @@
 
 import {
   forwardRef,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -11,7 +10,7 @@ import {
 } from "react";
 import { Search, X } from "lucide-react";
 import Fuse from "fuse.js";
-import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import { motion, AnimatePresence } from "framer-motion";
 import { Product } from "@/types/InitialStatus";
 
@@ -29,12 +28,12 @@ interface SearchBarProps {
 
 export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(
   function SearchBar({ onResultsChange }, ref) {
-    const { store } = useContext(MyContext);
+    const { products } = useCatalog();
     const [search, setSearch] = useState("");
 
     const fuse = useMemo(
-      () => new Fuse(store.products, fuseOptions),
-      [store.products],
+      () => new Fuse(products, fuseOptions),
+      [products],
     );
 
     const results = useMemo(() => {

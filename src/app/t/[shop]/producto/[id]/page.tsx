@@ -1,6 +1,10 @@
 import React from "react";
 import ProductDetailsPage from "@/components/catalogo_UI/Specific/ProductDetailsPage";
-import { getProductDetail } from "@/lib/store/storeData";
+import { RouteCatalogProvider } from "@/context/domainContexts";
+import {
+  getProductDetail,
+  getPublicProductsByIds,
+} from "@/lib/store/storeData";
 import { notFound } from "next/navigation";
 import { buildShopMetadata } from "@/lib/seo/shopMeta";
 import { Metadata } from "next";
@@ -17,10 +21,10 @@ export async function generateMetadata({
   params: Promise<{ shop: string; id: string }>;
 }): Promise<Metadata> {
   const { shop, id } = await params;
-  const product = await getProductDetail(shop, id);
-  const productName = product?.title || id;
+  const item = await getProductDetail(shop, id);
+  const productName = item?.title || id;
   const baseDesc =
-    product?.description?.trim() ||
+    item?.description?.trim() ||
     `Descubre ${productName} en el catálogo digital. Consulta precio, disponibilidad y detalles.`;
   return buildShopMetadata(shop, "Producto", {
     description: `${productName}. ${baseDesc}`.trim().slice(0, 155),
@@ -28,28 +32,31 @@ export async function generateMetadata({
   });
 }
 
-export default async function page({
+export default async function Page({
   params,
 }: {
   params: Promise<{ shop: string; id: string }>;
 }) {
   const { shop, id } = await params;
   const product = await getProductDetail(shop, id);
-
   if (!product) notFound();
 
-  // El color de énfasis ya viene predefinido en product_variants.color desde
-  // el admin; rouMenu solo lo lee (con fallback a otra variante con color).
+  const related = await getPublicProductsByIds(
+    shop,
+    (product.combos ?? []).map((combo) => combo.product_id),
+  );
   const initialColor =
     product.selected_variant?.color ||
     product.variants?.find((variant) => variant.color)?.color ||
     "";
 
   return (
-    <ProductDetailsPage
-      id={id}
-      initialProductData={product}
-      color={initialColor}
-    />
+    <RouteCatalogProvider key={shop + ":product:" + id} products={[product, ...related]}>
+      <ProductDetailsPage
+        id={id}
+        initialProductData={product}
+        color={initialColor}
+      />
+    </RouteCatalogProvider>
   );
 }

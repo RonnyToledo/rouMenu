@@ -1,6 +1,7 @@
 "use client";
 
 import { MyContext } from "@/context/MyContext";
+import { useCurrency } from "@/context/domainContexts";
 import React, { useContext } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { CompraInterface } from "@/types/interfaces_Cart";
 import { MapPin, User, MessageSquare, Check } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import style from "./style.module.css";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { formatAmount } from "@/lib/pricing/currency";
 import { Sends } from "@/types/InitialStatus";
 import { requiresDeliveryAddress } from "@/lib/store/orderAvailability";
@@ -26,6 +27,7 @@ export default function Details({
   mode = "detailed",
 }: Props) {
   const { store } = useContext(MyContext);
+  const { selectedCurrency } = useCurrency();
 
   const isQuickMode = mode === "quick";
   const needsDeliveryAddress = requiresDeliveryAddress(store, compra.lugar);
@@ -165,7 +167,7 @@ export default function Details({
                     {obj.precio === 0
                       ? "Sin costo"
                       : `${formatAmount(smartRound(obj.precio))} ${
-                          store.monedas.find((m) => m.defecto)?.nombre || ""
+                          selectedCurrency?.nombre || ""
                         }`}
                   </p>
                 </div>

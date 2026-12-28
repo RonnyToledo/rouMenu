@@ -1,10 +1,11 @@
+import "server-only";
+
 import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  createClient as createSupabaseClient,
-  type SupabaseClient,
-} from "@supabase/supabase-js";
-// ⚠️ Ajusta al helper SSR de tu proyecto (el que usa cookies de sesión).
-import { createClient as createServerClient } from "@/lib/core/supabase";
+  createPublicSupabaseClient,
+  createServerSupabaseClient,
+} from "@/lib/core/supabase-server";
 import { hasSinglePriceCurrency, slugToQuery } from "./format-fuse";
 import type {
   OfferSort,
@@ -21,17 +22,11 @@ import type {
  * y nunca mezcla contenido premium en cachés compartidos.
  */
 function anonClient(): SupabaseClient {
-  return createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return createPublicSupabaseClient();
 }
 
 async function client(asUser: boolean): Promise<SupabaseClient> {
-  return asUser
-    ? ((await createServerClient()) as SupabaseClient)
-    : anonClient();
+  return asUser ? createServerSupabaseClient() : anonClient();
 }
 
 function rpcArgs(f: SearchFilters) {

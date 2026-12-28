@@ -1,5 +1,6 @@
 "use client";
 // MyContextProvider.tsx
+import dynamic from "next/dynamic";
 import React, {
   createContext,
   useReducer,
@@ -12,13 +13,11 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { reducerStore, AppAction } from "@/reducer/reducerGeneral";
-import { AppState, initialState, Product } from "../types/InitialStatus";
-import SitioRealtime from "@/components/catalogo_UI/General/RealTime";
+import { AppState, initialState } from "../types/InitialStatus";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { loadCartFromIDB } from "@/lib/cart/indexedDBCart";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,23 +32,28 @@ import {
 import { DrawerProvider } from "@/components/catalogo_UI/General/DrawerComponent";
 import Header from "@/components/catalogo_UI/General/Header";
 import CatalogDock from "@/components/catalogo_UI/General/CatalogDock";
-import DrawerCart from "@/components/catalogo_UI/General/DrawerCart";
 import { getSalesAgentTier } from "@/lib/agent/sales-agent";
 import { supabase } from "@/lib/core/supabase";
-import { decodeShareCart } from "@/lib/cart/shareCart";
+import { DomainContextsProvider, useCart } from "@/context/domainContexts";
+
+const SitioRealtime = dynamic(
+  () => import("@/components/catalogo_UI/General/RealTime"),
+  { ssr: false },
+);
+
+const DrawerCart = dynamic(
+  () => import("@/components/catalogo_UI/General/DrawerCart"),
+  { ssr: false },
+);
 
 interface ContextType {
   store: AppState;
   dispatchStore: Dispatch<AppAction>;
-  cartHydrated: boolean;
-  cartHydrationError: string | null;
 }
 
 export const MyContext = createContext<ContextType>({
   store: initialState,
   dispatchStore: () => null,
-  cartHydrated: false,
-  cartHydrationError: null,
 });
 
 interface MyProviderProps {
@@ -73,13 +77,7 @@ export default function MyProvider({
   const router = useRouter();
   const pathname = usePathname();
   const afiliate = searchParams.get("afiliate");
-  const raw = searchParams.get("cart");
   const generalRef = useRef<HTMLDivElement>(null);
-  const [hydratedShop, setHydratedShop] = useState<string | null>(null);
-  const [cartHydrationError, setCartHydrationError] = useState<string | null>(
-    null,
-  );
-
   const afiliateProcessedRef = useRef(false);
 
   const [store, dispatchStore] = useReducer(reducerStore, {
@@ -99,34 +97,6 @@ export default function MyProvider({
   useEffect(() => {
     dispatchStore({ type: "Add", payload: storeSSD });
   }, [storeSSD]);
-
-  useEffect(() => {
-    if (!mounted) return;
-    if (!store.slug) return;
-
-    if (!raw) return;
-
-    const items = decodeShareCart(raw);
-    if (!items || items.length === 0) return;
-
-    // Construir un array de Product "parciales" que mergeCartDataWithProducts
-    // sabrá fusionar con el catálogo real del store.
-    // Solo necesitamos productId, variantId (en selected_variant.id) y Cant.
-    const sharedProducts = items.map((item) => ({
-      productId: item.id,
-      selected_variant: item.vid
-        ? { id: item.vid, Cant: item.qty }
-        : { Cant: item.qty },
-    }));
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    dispatchStore({ type: "HydrateCart", payload: sharedProducts as any });
-
-    // Limpiar el parámetro de la URL sin recargar la página
-    const url = new URL(window.location.href);
-    url.searchParams.delete("cart");
-    window.history.replaceState({}, "", url.toString());
-  }, [mounted, raw, store.slug, storeSSD]); // ← NO incluir searchParams en deps para que corra solo una vez
 
   useEffect(() => {
     if (!mounted) return;
@@ -159,60 +129,12 @@ export default function MyProvider({
     return () => clearTimeout(timer);
   }, [mounted, afiliate, storeSSD?.slug, storeSSD?.discount_codes]);
 
-  useEffect(() => {
-    if (!store.slug) {
-      setHydratedShop(null);
-      setCartHydrationError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setCartHydrationError(null);
-
-    (async () => {
-      try {
-        const res = await loadCartFromIDB(store.slug || "");
-        if (!res || cancelled) return;
-
-        const { products, purchaseUuid } = res;
-
-        if (products?.length > 0) {
-          dispatchStore({
-            type: "HydrateCart",
-            payload: products as unknown as Product[],
-          });
-        }
-
-        if (purchaseUuid) {
-          dispatchStore({ type: "SetPurchaseUuid", payload: purchaseUuid });
-        }
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Error cargando carrito desde IDB:", err);
-          setCartHydrationError(
-            "No se pudo restaurar el carrito guardado. Vuelve a cargar la página para intentarlo de nuevo.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setHydratedShop(store.slug || null);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [store.slug]);
-
   const contextValue = useMemo(
     () => ({
       store,
       dispatchStore,
-      cartHydrated: !!store.slug && hydratedShop === store.slug,
-      cartHydrationError,
     }),
-    [store, hydratedShop, cartHydrationError],
+    [store],
   );
 
   const [cartOpen, setCartOpen] = useState(false);
@@ -225,6 +147,12 @@ export default function MyProvider({
 
   return (
     <MyContext.Provider value={contextValue}>
+      <DomainContextsProvider
+        store={store}
+        dispatchStore={dispatchStore}
+        cartOpen={cartOpen}
+        setCartOpen={setCartOpen}
+      >
       <div ref={generalRef}>
         <DrawerProvider>
           {!isSearchPage && <Header />}
@@ -240,11 +168,11 @@ export default function MyProvider({
                 canUseRouAI={Boolean(agentTier)}
               />
 
-              <DrawerCart
+              {cartOpen ? <DrawerCart
                 open={cartOpen}
                 onOpenChange={setCartOpen}
                 hideTrigger
-              />
+              /> : null}
             </>
           ) : null}
 
@@ -255,7 +183,6 @@ export default function MyProvider({
               }
             >
               <EditPurchaseDialog
-                dispatchStore={dispatchStore}
                 router={router}
                 offsetClass={
                   showDock
@@ -269,19 +196,19 @@ export default function MyProvider({
           ) : null}
         </DrawerProvider>
       </div>
+      </DomainContextsProvider>
     </MyContext.Provider>
   );
 }
 
 function EditPurchaseDialog({
-  dispatchStore,
   router,
   offsetClass = "bottom-16",
 }: {
-  dispatchStore: Dispatch<AppAction>;
   router: ReturnType<typeof useRouter>;
   offsetClass?: string;
 }) {
+  const cart = useCart();
   return (
     <AlertDialog>
       <AlertDialogTrigger>
@@ -305,8 +232,8 @@ function EditPurchaseDialog({
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              dispatchStore({ type: "SetPurchaseUuid", payload: "" });
-              dispatchStore({ type: "Clean" });
+              cart.setPurchaseUuid("");
+              cart.clear();
               router.push("/user");
             }}
           >

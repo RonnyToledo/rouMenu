@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
+import { useCart, useCatalog, useCurrency } from "@/context/domainContexts";
 import { Product } from "@/types/InitialStatus";
 import { cn } from "@/lib/utils";
 import AppImage from "@/components/ui/AppImage";
@@ -29,7 +30,6 @@ import { useCompare } from "@/hooks/useCompare";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import {
   getVariantBasePrice,
-  repriceVariantForQuantity,
 } from "@/lib/cart/discountUtils";
 import { formatAmount } from "@/lib/pricing/currency";
 import { fixMojibake } from "@/components/catalogo_UI/Specific/productDetailUtils";
@@ -53,32 +53,120 @@ export default function CompareView({
   onNavigate?: () => void;
 }) {
   const { store } = useContext(MyContext);
-  const { ids, setSlot, swap } = useCompare();
+  const cart = useCart();
+  const { sourceProducts: routeSourceProducts } = useCatalog();
+  const { convertProduct, selectedCurrency } = useCurrency();
+  const { ids, setSlot, swap, products: savedComparedProducts } = useCompare();
+  const [browseProducts, setBrowseProducts] = useState<Product[]>([]);
+  const [browseStoreSlug, setBrowseStoreSlug] = useState("");
+  const [browsePage, setBrowsePage] = useState(1);
+  const [browseHasMore, setBrowseHasMore] = useState(false);
+  const [loadingBrowseMore, setLoadingBrowseMore] = useState(false);
   const [picking, setPicking] = useState<0 | 1 | null>(null);
   const [variantIds, setVariantIds] = useState<Record<string, string>>({});
   const [onlyDiff, setOnlyDiff] = useState(false);
 
+  useEffect(() => {
+    if (!store.slug) return;
+    let cancelled = false;
+    void fetch(
+      "/api/tienda/" + encodeURIComponent(store.slug) + "/products?page=1&pageSize=60",
+      { cache: "no-store" },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No se pudo cargar el catálogo para comparar.");
+        return (await response.json()) as { products?: Product[]; page?: number; hasMore?: boolean };
+      })
+      .then((payload) => {
+        if (!cancelled) {
+          setBrowseProducts(Array.isArray(payload.products) ? payload.products : []);
+          setBrowseStoreSlug(store.slug);
+          setBrowsePage(payload.page ?? 1);
+          setBrowseHasMore(payload.hasMore === true);
+          setLoadingBrowseMore(false);
+        }
+      })
+      .catch((error) => {
+        console.error("Comparison catalog lookup failed:", error);
+        if (!cancelled) {
+          setBrowseProducts([]);
+          setBrowseStoreSlug("");
+          setBrowseHasMore(false);
+          setLoadingBrowseMore(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [store.slug]);
+
+  const loadMoreBrowseProducts = async () => {
+    if (browseStoreSlug !== store.slug || !store.slug || !browseHasMore || loadingBrowseMore) return;
+    const nextPage = browsePage + 1;
+    setLoadingBrowseMore(true);
+    try {
+      const response = await fetch(
+        "/api/tienda/" + encodeURIComponent(store.slug) +
+          "/products?page=" + String(nextPage) + "&pageSize=60",
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("No se pudieron cargar más productos para comparar.");
+      const payload = (await response.json()) as {
+        products?: Product[];
+        page?: number;
+        hasMore?: boolean;
+      };
+      setBrowseProducts((current) => {
+        const merged = new Map(current.map((product) => [product.product_id, product]));
+        for (const product of payload.products ?? []) merged.set(product.product_id, product);
+        return [...merged.values()];
+      });
+      setBrowsePage(payload.page ?? nextPage);
+      setBrowseHasMore(payload.hasMore === true);
+    } catch (error) {
+      console.error("Comparison catalog pagination failed:", error);
+    } finally {
+      setLoadingBrowseMore(false);
+    }
+  };
+
+  const sourceBrowseProducts = useMemo(
+    () => (browseStoreSlug === store.slug ? browseProducts : []),
+    [browseStoreSlug, store.slug, browseProducts],
+  );
+  const sourceCatalog = useMemo(
+    () =>
+      uniqueProducts([
+        ...routeSourceProducts,
+        ...sourceBrowseProducts,
+        ...savedComparedProducts,
+      ]).filter((product) => product.visible !== false),
+    [routeSourceProducts, sourceBrowseProducts, savedComparedProducts],
+  );
   const catalog = useMemo(
-    () => uniqueProducts(store.products).filter((p) => p.visible !== false),
-    [store.products],
+    () => sourceCatalog.map(convertProduct),
+    [sourceCatalog, convertProduct],
   );
 
   const columns = [0, 1].map((i) => {
     const product = catalog.find((p) => p.product_id === ids[i]);
     return product
-      ? buildColumn(product, variantIds[product.product_id], store.products)
+      ? buildColumn(product, variantIds[product.product_id], cart.lines)
       : null;
   }) as [Column | null, Column | null];
   const [a, b] = columns;
 
-  const currencyName = (p: Product) =>
-    store.monedas.find((m) => m.id === p.default_currency_id)?.nombre || "";
+  const currencyName = (product: Product) =>
+    selectedCurrency?.nombre ||
+    store.monedas.find((currency) => currency.id === product.default_currency_id)?.nombre ||
+    "";
 
   if (picking !== null) {
     return (
       <ProductPicker
         catalog={catalog}
         exclude={ids}
+        hasMore={browseStoreSlug === store.slug && browseHasMore}
+        loadingMore={loadingBrowseMore}
+        onLoadMore={() => void loadMoreBrowseProducts()}
         reference={columns[picking === 0 ? 1 : 0]?.product}
         currencyName={currencyName}
         onBack={() => setPicking(null)}
@@ -153,7 +241,11 @@ export default function CompareView({
         <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-3 border-t border-border bg-background p-3">
           {columns.map((col, i) =>
             col ? (
-              <CartControl key={col.product.product_id} col={col} />
+              <CartControl
+                key={col.product.product_id}
+                col={col}
+                sourceProduct={sourceCatalog.find((item) => item.product_id === col.product.product_id) ?? col.product}
+              />
             ) : (
               <div key={i} />
             ),
@@ -542,24 +634,18 @@ function Chips({ list }: { list: string[] }) {
   );
 }
 
-function CartControl({ col }: { col: Column }) {
-  const { store, dispatchStore } = useContext(MyContext);
+function CartControl({ col, sourceProduct }: { col: Column; sourceProduct: Product }) {
+  const { store } = useContext(MyContext);
+  const { setQuantity } = useCart();
   const { product, variant, qty, stock, buyable } = col;
 
   const setQty = (next: number) =>
-    dispatchStore({
-      type: "AddCart",
-      payload: JSON.stringify({
-        ...product,
-        selected_variant: {
-          ...(repriceVariantForQuantity(
-            variant as Product["selected_variant"],
-            next,
-          ) ?? variant),
-          Cant: next,
-        },
-      }),
-    });
+    setQuantity(
+      product.product_id,
+      variant.id ?? null,
+      next,
+      sourceProduct,
+    );
 
   // Si ya está en el carrito siempre se puede restar, aunque no sea comprable
   if (qty > 0) {
@@ -607,6 +693,9 @@ function ProductPicker({
   exclude,
   reference,
   currencyName,
+  hasMore,
+  loadingMore,
+  onLoadMore,
   onBack,
   onSelect,
 }: {
@@ -614,6 +703,9 @@ function ProductPicker({
   exclude: string[];
   reference?: Product;
   currencyName: (p: Product) => string;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
   onBack: () => void;
   onSelect: (id: string) => void;
 }) {
@@ -673,6 +765,19 @@ function ProductPicker({
           </CommandGroup>
         </CommandList>
       </Command>
+      {hasMore ? (
+        <div className="flex justify-center pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loadingMore}
+            onClick={onLoadMore}
+          >
+            {loadingMore ? "Cargando…" : "Cargar más productos"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

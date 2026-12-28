@@ -4,6 +4,11 @@ on:
     branches:
       - "**"
   pull_request:
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   changed-code:
     runs-on: ubuntu-latest
@@ -14,6 +19,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      - name: Install isolated Playwright test tooling
+        run: |
+          npm install --prefix /tmp/roumenu-e2e-tools --no-audit --no-fund @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s /tmp/roumenu-e2e-tools/node_modules/@playwright/test node_modules/@playwright/test
+          ln -s /tmp/roumenu-e2e-tools/node_modules/.bin/playwright node_modules/.bin/playwright
       - name: Lint changed subscription and catalog code
         run: >-
           npx eslint
@@ -29,3 +41,133 @@ jobs:
           src/app/api/marketing/subscribe/route.ts
           'src/app/lugares/[location]/page.tsx'
           src/types/HomeContentInterface.ts
+          src/context/MyContext.tsx
+          src/context/domainContexts.tsx
+          src/lib/cart/domainCart.ts
+          src/lib/compare/domainCompare.ts
+          src/lib/pricing/domainCurrency.ts
+          src/lib/domain-state.test.ts
+          src/lib/search/knowledge.ts
+          src/components/catalogo_UI/Search/KnowledgeSearchPage.tsx
+          src/components/home_UI/Search/SearchPage.tsx
+          src/hooks/useCompare.ts
+          src/hooks/useSyncPurchaseWithStore.ts
+          src/components/CartPushActivitySync.tsx
+          src/components/CartReminderPrompt.tsx
+          src/components/catalogo_UI/Carrito/CarritoPage.tsx
+          src/components/catalogo_UI/Carrito/CartItems.tsx
+          src/components/catalogo_UI/General/DrawerCart.tsx
+          src/components/catalogo_UI/General/CatalogDock.tsx
+          src/components/catalogo_UI/General/DrawerComponent.tsx
+          src/components/catalogo_UI/compare/CompareView.tsx
+          src/components/catalogo_UI/compare/CompareDock.tsx
+          src/components/catalogo_UI/home/ButtonOfCart.tsx
+          src/components/catalogo_UI/home/ProductUI/Product-Grid.tsx
+          src/components/catalogo_UI/home/ProductUI/Products.tsx
+          src/components/catalogo_UI/Categorias/Category.tsx
+          src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
+          src/components/catalogo_UI/Specific/ProductGallery.tsx
+          src/components/catalogo_UI/Specific/ProductSummary.tsx
+          src/components/catalogo_UI/Specific/ProductVariantSelector.tsx
+          src/components/catalogo_UI/Specific/productDetailUtils.ts
+          src/hooks/useProductVariants.ts
+          src/lib/catalog/variant-selection.ts
+          src/lib/catalog/initial-variant.ts
+          src/lib/cart/variantUtils.ts
+          src/components/catalogo_UI/About/ReviewCard.tsx
+          src/components/catalogo_UI/About/ReviewCardParts.tsx
+          src/components/catalogo_UI/About/ReviewReplyItem.tsx
+          src/components/home_UI/Home/CatalogsGridSection.tsx
+          src/components/home_UI/Home/CatalogsHighlights.tsx
+          'src/app/buscar/page.tsx'
+          'src/app/funcionalidades/page.tsx'
+          'src/app/t/[shop]/page.tsx'
+          'src/app/t/[shop]/loading.tsx'
+          'src/app/t/[shop]/layout.tsx'
+          'src/app/t/[shop]/category/[uid]/page.tsx'
+          src/context/domains/index.ts
+          src/context/domains/storeIdentity.ts
+          src/context/domains/catalog.ts
+          src/context/domains/currency.ts
+          src/context/domains/cart.ts
+          src/context/domains/compare.ts
+          src/context/domains/storeUi.ts
+          src/context/providers/RouteCatalogProvider.tsx
+          src/context/providers/useCompareDomain.ts
+          src/context/providers/useCurrencyDomain.ts
+          src/context/providers/useCartDomain.ts
+          src/lib/store/businessInfo.ts
+          src/lib/pricing/getTotalFinal.ts
+          src/lib/catalog/review-normalization.ts
+          src/lib/time/storeHours.ts
+          src/lib/navigation/scroll.ts
+          src/components/catalogo_UI/General/StockAlertButton.tsx
+          src/components/catalogo_UI/home/BussinessInfo.tsx
+          src/components/catalogo_UI/General/DrawerCart.tsx
+          src/components/catalogo_UI/General/DrawerComponent.tsx
+          src/components/catalogo_UI/General/Hours-TIme.jsx
+          src/components/catalogo_UI/General/RealTime.tsx
+          src/components/catalogo_UI/home/Hero/Premium.tsx
+          src/components/catalogo_UI/home/ProductUI/CategoryStories.tsx
+          src/components/catalogo_UI/home/ProductUI/CategoryStickyBar.tsx
+          src/components/catalogo_UI/home/ProductUI/Product-Grid.tsx
+          src/components/catalogo_UI/Specific/ProductDetailsPage.tsx
+          src/hooks/useReviewsFeed.tsx
+          src/lib/store/orderAvailability.ts
+          src/types/domains/index.ts
+          src/types/domains/appState.ts
+          src/types/domains/catalog.ts
+          src/types/domains/pricing.ts
+          src/types/domains/discount.ts
+          src/types/domains/reviews.ts
+          src/types/domains/schedule.ts
+          src/types/domains/content.ts
+          src/types/domains/store.ts
+          src/types/InitialStatus.ts
+          src/lib/pricing/rounding.ts
+          src/lib/core/supabase-server.ts
+          src/lib/store/storeData.ts
+          src/services/querys.ts
+          src/services/actions.ts
+          src/services/blogService.tsx
+          'src/app/api/blog/[shop]/service.ts'
+          'src/app/api/subscribe-push/route.ts'
+          src/components/catalogo_UI/About/RatingModal.tsx
+          src/components/catalogo_UI/About/ratingTypes.ts
+          src/components/catalogo_UI/compare/CompareDock.tsx
+          src/components/catalogo_UI/General/DrawerPanel.tsx
+          src/components/catalogo_UI/General/drawerTypes.ts
+          src/components/catalogo_UI/General/PreviewRatingGeneral.tsx
+          src/components/catalogo_UI/Specific/RatingSection.tsx
+          src/components/home_UI/Home/CatalogsDiscoverySections.tsx
+          src/components/ui/DeferredViewport.tsx
+          scripts/check-architecture-boundaries.mjs
+          playwright.config.ts
+          e2e/public-site.spec.ts
+      - name: Architecture boundary checks
+        run: npm run check:architecture
+      - name: Domain state regression tests
+        run: npm run test:domain
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser regression tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: .playwright-results/
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7

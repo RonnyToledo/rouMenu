@@ -4,6 +4,7 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import { useApp } from "@/context/AppContext";
 import { useParams, usePathname } from "next/navigation";
 import { NextChange, StoreState } from "./Hours-TIme";
@@ -196,10 +197,11 @@ const HeaderInfo = () => {
   const params = useParams();
   const pathname = usePathname();
   const { store } = useContext(MyContext);
+  const { products } = useCatalog();
 
   const currentProduct = useMemo(
-    () => store.products.find((p) => p.product_id === params?.id),
-    [store.products, params?.id],
+    () => products.find((product) => product.product_id === params?.id),
+    [products, params?.id],
   );
 
   const currentCategory = useMemo(

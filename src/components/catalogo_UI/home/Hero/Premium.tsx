@@ -14,7 +14,7 @@ import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { MyContext } from "@/context/MyContext";
 import AppImage from "@/components/ui/AppImage";
 import ExpandableText from "../../Specific/truncateText";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import { StoreEvent } from "@/types/InitialStatus";
 import HeroCarousel, {

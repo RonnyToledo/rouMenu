@@ -11,6 +11,7 @@ import { BannerApp, logoApp } from "@/lib/core/image";
 import type { SearchSuggestions } from "@/lib/store/public-data";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { formatPrice } from "@/services/format-fuse";
+import { normalizeKnowledgeRows, getProductIdFromKnowledge } from "@/lib/search/knowledge";
 
 interface ProductResult {
   type: "producto";
@@ -53,89 +54,113 @@ interface SitioResult {
   score: number;
   verified: boolean;
 }
+interface ContentResult {
+  type: "contenido";
+  id: string;
+  title: string;
+  summary: string;
+  href: string;
+  image?: string;
+  entityType: string;
+  storeName?: string;
+  score: number;
+}
 interface SearchResults {
   query: string;
   productos: ProductResult[];
   categorias: CategoriaResult[];
   sitios: SitioResult[];
+  contenido: ContentResult[];
 }
-
-type SearchProductOffer = {
-  product_id: string;
-  store_id: string;
-  currency: string | null;
-  available: boolean;
-};
 
 const RECENT_KEY = "roumenu:recent-searches";
 const EMPTY: SearchSuggestions = { productos: [], categorias: [], tiendas: [] };
 
 async function searchRpc(query: string): Promise<SearchResults | null> {
   try {
-    const { data, error } = await supabase.rpc("rpc_fuzzy_search", {
-      q: query,
-      limit_per_type: 6,
+    const { data, error } = await supabase.rpc("search_public_knowledge", {
+      p_query: query,
+      p_store_slug: null,
+      p_scope: "global",
+      p_entity_types: null,
+      p_include_store_context: true,
+      p_limit: 45,
     });
     if (error) {
-      console.error("Error en búsqueda fuzzy:", error);
-      return null;
-    }
-    if (!data) return null;
-
-    const results = data as SearchResults;
-    if (!Array.isArray(results.productos)) return null;
-    if (!results.productos.length) return results;
-
-    const { data: offerData, error: offerError } = await supabase.rpc(
-      "search_product_offers",
-      {
-        p_q: query,
-        p_country: null,
-        p_region: null,
-        p_municipio: null,
-        p_near_region: null,
-        p_near_municipio: null,
-        p_domicilio: null,
-        p_only_available: false,
-        p_currency: null,
-        p_min_sim: 0.3,
-        p_sort: "relevancia",
-        p_limit: 60,
-        p_offset: 0,
-      },
-    );
-
-    if (offerError) {
-      console.error("Error al cargar disponibilidad y moneda:", offerError);
+      console.error("Error en búsqueda de conocimiento:", error);
       return null;
     }
 
-    const offersByProduct = new Map<
-      string,
-      { available: boolean; currency: string | null }
-    >();
-    for (const offer of (offerData ?? []) as SearchProductOffer[]) {
-      const key = `${offer.store_id}:${offer.product_id}`;
-      const existing = offersByProduct.get(key);
-      offersByProduct.set(key, {
-        available: Boolean(existing?.available || offer.available),
-        currency: existing?.currency ?? offer.currency,
-      });
-    }
+    const records = normalizeKnowledgeRows(data);
+    const productos: ProductResult[] = [];
+    const categorias: CategoriaResult[] = [];
+    const sitios: SitioResult[] = [];
+    const contenido: ContentResult[] = [];
 
-    return {
-      ...results,
-      productos: results.productos.map((product) => {
-        const offer = offersByProduct.get(
-          `${product.storeId}:${product.productId}`,
-        );
-        return {
-          ...product,
-          available: offer?.available ?? null,
-          currency: offer?.currency ?? null,
-        };
-      }),
-    };
+    for (const record of records) {
+      const metadata = record.metadata ?? {};
+      const image = typeof metadata.image === "string" ? metadata.image : undefined;
+      const score = Number.isFinite(record.score) ? record.score : 0;
+      if (record.entity_type === "product") {
+        productos.push({
+          type: "producto", id: 0, productId: getProductIdFromKnowledge(record) ?? record.entity_id, title: record.title,
+          price: typeof metadata.price === "number" ? metadata.price : null,
+          image,
+          descripcion: [
+            record.summary,
+            ...(Array.isArray(metadata.quantity_discounts)
+              ? metadata.quantity_discounts
+                  .filter((rule): rule is Record<string, unknown> => !!rule && typeof rule === "object")
+                  .slice(0, 2)
+                  .map((rule) => {
+                    const minimum = Number(rule.min_qty ?? 1);
+                    const value = Number(rule.value);
+                    const kind = String(rule.type ?? "");
+                    if (!Number.isFinite(value)) return "";
+                    if (kind === "percentage") return `${value}% desde ${minimum} unidades`;
+                    if (kind === "fixed") return `-${value} desde ${minimum} unidades`;
+                    if (kind === "quantity") return `${value} por unidad desde ${minimum} unidades`;
+                    return "";
+                  })
+                  .filter(Boolean)
+              : []),
+          ].filter(Boolean).join(" · "),
+          storeId: record.store_id,
+          storeName: record.store_name,
+          available: typeof metadata.available === "boolean" ? metadata.available : null,
+          currency: typeof metadata.currency === "string" ? metadata.currency : null,
+          score, storeSitioWeb: record.store_slug,
+        });
+      } else if (record.entity_type === "category") {
+        categorias.push({
+          type: "categoria", id: record.href.split("/").at(-1) ?? record.entity_id,
+          name: record.title, description: record.summary ?? undefined, image,
+          storeId: record.store_id, storeName: record.store_name, score,
+          sitioweb: record.store_slug,
+        });
+      } else if (record.entity_type === "store") {
+        sitios.push({
+          type: "sitio", id: 0, UUID: record.store_id, name: record.store_name,
+          sitioweb: record.store_slug,
+          urlPoster: typeof metadata.poster_url === "string" ? metadata.poster_url : undefined,
+          parrrafo: record.summary ?? undefined,
+          tipo: typeof metadata.category_type === "string" ? metadata.category_type : undefined,
+          Provincia: typeof metadata.region_name === "string" ? metadata.region_name : undefined,
+          municipio: typeof metadata.municipality === "string" ? metadata.municipality : undefined,
+          direccion: typeof metadata.address === "string" ? metadata.address : undefined,
+          score, verified: metadata.verified === true,
+        });
+      } else {
+        contenido.push({
+          type: "contenido",
+          id: record.entity_type + ":" + record.store_id + ":" + record.entity_id + ":" + record.title,
+          title: record.title, summary: record.summary ?? record.content.slice(0, 280),
+          href: record.href, image, entityType: record.entity_type,
+          storeName: record.store_name, score,
+        });
+      }
+    }
+    return { query, productos, categorias, sitios, contenido };
   } catch (error) {
     console.error("Error inesperado:", error);
     return null;
@@ -255,6 +280,7 @@ export default function BusquedaPage({
       ...results.productos,
       ...results.categorias,
       ...results.sitios,
+      ...results.contenido,
     ].sort((a, b) => b.score - a.score);
   };
 
@@ -316,6 +342,18 @@ export default function BusquedaPage({
       alt={c.name}
       title={c.name}
       subtitle={c.storeName ? `Categoría en ${c.storeName}` : undefined}
+    />
+  );
+
+  const renderContentCard = (item: ContentResult) => (
+    <ResultRow
+      key={item.id}
+      href={item.href}
+      onOpen={onOpen}
+      image={item.image}
+      alt={item.title}
+      title={item.title}
+      subtitle={`${item.storeName ? item.storeName + " · " : ""}${item.entityType.replaceAll("_", " ")} · ${item.summary}`}
     />
   );
 
@@ -383,6 +421,7 @@ export default function BusquedaPage({
                 ["sitios", `Tiendas`, `(${results.sitios.length})`],
                 ["productos", `Productos`, `(${results.productos.length})`],
                 ["categorias", `Categorías`, `(${results.categorias.length})`],
+                ["contenido", `Contenido`, `(${results.contenido.length})`],
               ].map(([value, label, cant]) => (
                 <TabsTrigger
                   key={value}
@@ -403,7 +442,9 @@ export default function BusquedaPage({
                     return renderProductCard(item as ProductResult);
                   if (item.type === "categoria")
                     return renderCategoriaCard(item as CategoriaResult);
-                  return renderSitioCard(item as SitioResult);
+                  if (item.type === "sitio")
+                    return renderSitioCard(item as SitioResult);
+                  return renderContentCard(item as ContentResult);
                 })}
               </div>
               {getAllResults().length === 0 && (
@@ -450,6 +491,17 @@ export default function BusquedaPage({
                 <EmptyState
                   message={`No encontramos tiendas para “${results.query}”.`}
                   icon={<Store className="size-7 text-slate-400" />}
+                />
+              )}
+            </TabsContent>
+            <TabsContent value="contenido">
+              <div className="grid gap-2">
+                {results.contenido.map(renderContentCard)}
+              </div>
+              {results.contenido.length === 0 && (
+                <EmptyState
+                  message={`No encontramos artículos, eventos, promociones u opiniones para “${results.query}”.`}
+                  icon={<Search className="size-7 text-slate-400" />}
                 />
               )}
             </TabsContent>

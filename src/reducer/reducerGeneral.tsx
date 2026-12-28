@@ -6,7 +6,7 @@ import {
   ProductVariant,
   ForcePriceMap,
 } from "@/types/InitialStatus";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { toast } from "sonner";
 import {
   convertQuantityDiscount,

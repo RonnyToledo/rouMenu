@@ -24,7 +24,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const suggestions = await getSearchSuggestions();
+  // Las sugerencias son auxiliares: el buscador debe seguir funcionando
+  // aunque Supabase no esté disponible durante la generación o revalidación.
+  const suggestions = await getSearchSuggestions().catch((error: unknown) => {
+    console.error(
+      "[buscar] No se pudieron cargar sugerencias; se continúa sin ellas.",
+      error,
+    );
+    return { productos: [], categorias: [], tiendas: [] };
+  });
 
   // useSearchParams() exige un límite de Suspense en páginas estáticas
   return (

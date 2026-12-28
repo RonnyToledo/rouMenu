@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useContext, useMemo, useState, useEffect } from "react";
+import React, { useContext, useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import {
   deduplicateProductsByProductId,
-  getCategoriesWithProducts,
   getUncategorizedProducts,
 } from "@/lib/catalog/categorySelectors";
 import { AppState, Category, Product } from "@/types/InitialStatus";
@@ -33,8 +32,7 @@ type FlatItem =
 
 export default function Products() {
   const { store } = useContext(MyContext);
-  const categories = store.categories;
-  const products = store.products;
+  const { categories, products, totalCount, hasMore, loadingMore, loadMore, searchCatalog } = useCatalog();
   const { sentinelRef } = useStickyHeader();
   const router = useRouter();
   const pathname = usePathname();
@@ -46,12 +44,31 @@ export default function Products() {
   const [onlyAvailable, setOnlyAvailable] = useState(
     searchParams.get("disp") === "1",
   );
+  const initialCatalogSearchRef = useRef(false);
 
   useEffect(() => {
-    setQuery(searchParams.get("q") ?? "");
-    setCategoryFilter(searchParams.get("cat") ?? "all");
-    setOnlyAvailable(searchParams.get("disp") === "1");
+    const timeout = window.setTimeout(() => {
+      setQuery(searchParams.get("q") ?? "");
+      setCategoryFilter(searchParams.get("cat") ?? "all");
+      setOnlyAvailable(searchParams.get("disp") === "1");
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!initialCatalogSearchRef.current) {
+      initialCatalogSearchRef.current = true;
+      if (!query && categoryFilter === "all" && !onlyAvailable) return;
+    }
+    const timeout = window.setTimeout(() => {
+      void searchCatalog(
+        query,
+        categoryFilter === "all" ? null : categoryFilter,
+        onlyAvailable,
+      );
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [query, categoryFilter, onlyAvailable, searchCatalog]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -77,11 +94,16 @@ export default function Products() {
 
   const sortedCategories = useMemo(() => {
     if (!categories || !products) return [];
-    return getCategoriesWithProducts(
-      categories,
-      products,
-      store.isPremiumMember,
-    ).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    const categoryIdsOnPage = new Set(
+      products.map((product) => product.category_id).filter(Boolean),
+    );
+    return categories
+      .filter(
+        (category) =>
+          (!category.premium || store.isPremiumMember) &&
+          (Number(category.product_count ?? 0) > 0 || categoryIdsOnPage.has(category.id)),
+      )
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   }, [categories, products, store.isPremiumMember]);
 
   const uncategorizedProducts = useMemo(() => {
@@ -97,9 +119,6 @@ export default function Products() {
   const normalizedQuery = query.trim().toLowerCase();
   const hasActiveFilters =
     normalizedQuery.length > 0 || categoryFilter !== "all" || onlyAvailable;
-  const isAvailable = (p: Product) =>
-    p.for_sale !== false &&
-    (!store.stock_enabled || (p.selected_variant?.stock ?? 0) > 0);
   const filteredProducts = useMemo(() => {
     if (!hasActiveFilters) return [];
     return deduplicateProductsByProductId(products ?? [])
@@ -107,20 +126,19 @@ export default function Products() {
       .filter((p) =>
         categoryFilter === "all" ? true : p.category_id === categoryFilter,
       )
-      .filter((p) => (onlyAvailable ? isAvailable(p) : true))
-      .filter((p) => {
-        if (!normalizedQuery) return true;
-        const haystack =
-          `${p.title ?? ""} ${p.description ?? ""}`.toLowerCase();
-        return haystack.includes(normalizedQuery);
-      })
+      .filter(
+        (p) =>
+          !onlyAvailable ||
+          (p.for_sale !== false &&
+            (!store.stock_enabled || (p.selected_variant?.stock ?? 0) > 0)),
+      )
+      // El servidor ya buscó en todo el catálogo, incluidos atributos y variantes.
       .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
   }, [
     products,
     hasActiveFilters,
     categoryFilter,
     onlyAvailable,
-    normalizedQuery,
     store.stock_enabled,
   ]);
 
@@ -136,8 +154,8 @@ export default function Products() {
               Resultados
             </h2>
             <span className="shrink-0 text-xs text-muted-foreground">
-              {filteredProducts.length}{" "}
-              {filteredProducts.length === 1 ? "producto" : "productos"}
+              {(totalCount || filteredProducts.length)}{" "}
+              {(totalCount || filteredProducts.length) === 1 ? "producto" : "productos"}
             </span>
           </div>
           {filteredProducts.length > 0 ? (
@@ -188,6 +206,7 @@ export default function Products() {
           ) : (
             <ClassicLayout
               store={store}
+              products={products}
               sortedCategories={sortedCategories}
               uncategorizedProducts={uncategorizedProducts}
             />
@@ -208,6 +227,18 @@ export default function Products() {
           ))}
         </div>
       )}
+      {hasMore ? (
+        <div className="mb-10 flex justify-center px-3">
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="min-h-11 rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground disabled:opacity-50"
+          >
+            {loadingMore ? "Cargando…" : "Cargar más productos"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -221,17 +252,19 @@ export default function Products() {
 
 function ClassicLayout({
   store,
+  products,
   sortedCategories,
   uncategorizedProducts,
 }: {
   store: AppState;
+  products: Product[];
   sortedCategories: Category[];
   uncategorizedProducts: Product[];
 }) {
   return (
     <>
       {sortedCategories.map((categoria) => (
-        <CategoryItem key={categoria.id} categoria={categoria} store={store} />
+        <CategoryItem key={categoria.id} categoria={categoria} store={store} products={products} />
       ))}
 
       {uncategorizedProducts.length > 0 && (
@@ -247,16 +280,18 @@ function ClassicLayout({
 function CategoryItem({
   categoria,
   store,
+  products: allProducts,
 }: {
   categoria: Category;
   store: AppState;
+  products: Product[];
 }) {
   const products = useMemo(
     () =>
       deduplicateProductsByProductId(
-        store.products.filter((p) => p.category_id === categoria.id),
+        allProducts.filter((p) => p.category_id === categoria.id),
       ).sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0)),
-    [store.products, categoria.id],
+    [allProducts, categoria.id],
   );
 
   return (

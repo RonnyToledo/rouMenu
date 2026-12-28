@@ -5,7 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { Truck } from "lucide-react";
 import { CompraInterface } from "@/types/interfaces_Cart";
 import { GrCurrency } from "react-icons/gr";
-import { smartRound } from "@/functions/precios";
+import { smartRound } from "@/lib/pricing/rounding";
 import { formatAmount } from "@/lib/pricing/currency";
 
 type Props = {

@@ -1,17 +1,31 @@
 "use client";
 
 import React, { useCallback, useContext, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
 import { Star } from "lucide-react";
 import { Product, StarDistribution } from "@/types/InitialStatus";
 import { MyContext } from "@/context/MyContext";
+import { useCatalog } from "@/context/domainContexts";
 import Link from "next/link";
 import { useAuth } from "@/context/AppContext";
 import { Separator } from "@/components/ui/separator";
 import axios from "axios";
 import { toast } from "sonner";
-import { initialState, Rating, RatingInterface } from "../About/RatingModal";
+import { initialState, type RatingInterface } from "../About/ratingTypes";
 import AnimatedStarPicker from "../About/AnimatedStarPicker";
+
+const Rating = dynamic(
+  () => import("../About/RatingModal").then((module) => module.Rating),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" aria-live="polite" className="sr-only">
+        Cargando formulario de reseña…
+      </div>
+    ),
+  },
+);
 
 export default function RatingSection({
   specific,
@@ -22,14 +36,15 @@ export default function RatingSection({
   productData?: Product;
 }) {
   const { store } = useContext(MyContext);
+  const { products } = useCatalog();
   const { user, requireAuth } = useAuth();
   const [reviewOpen, setReviewOpen] = useState(false);
   const [rating, setRating] = useState<RatingInterface>(initialState);
 
   const product = useMemo(
     () =>
-      productData ?? store.products.find((item) => item.product_id === specific),
-    [productData, store.products, specific],
+      productData ?? products.find((item) => item.product_id === specific),
+    [productData, products, specific],
   );
 
   const handleStarClick = useCallback(
@@ -179,17 +194,19 @@ export default function RatingSection({
         </div>
       </div>
 
-      <Rating
-        rating={rating}
-        setRating={setRating}
-        isOpen={reviewOpen}
-        onClose={setReviewOpen}
-        userName={user?.user_metadata?.full_name || "Tu perfil"}
-        imageUser={user?.user_metadata?.avatar_url}
-        handleSubmit={handleSubmit}
-        canSubmit={!!user?.id}
-        continueLabel="Cancelar"
-      />
+      {reviewOpen ? (
+        <Rating
+          rating={rating}
+          setRating={setRating}
+          isOpen={reviewOpen}
+          onClose={setReviewOpen}
+          userName={user?.user_metadata?.full_name || "Tu perfil"}
+          imageUser={user?.user_metadata?.avatar_url}
+          handleSubmit={handleSubmit}
+          canSubmit={!!user?.id}
+          continueLabel="Cancelar"
+        />
+      ) : null}
     </div>
   );
 }
