@@ -38,7 +38,8 @@ export default function ProductVariantSelector({
   onAttributeChange,
 }: ProductVariantSelectorProps) {
   return (
-          {hasRealVariants && Object.keys(groupedAttributes).length > 0 && (
+    <>
+      {hasRealVariants && Object.keys(groupedAttributes).length > 0 && (
             <div className="space-y-4 pt-1">
               {hasSecondaryVariants && (
                 <div className="space-y-4 pt-1">
@@ -217,6 +218,7 @@ export default function ProductVariantSelector({
                 </div>
               )}
             </div>
-          )}
+      )}
+    </>
   );
 }
