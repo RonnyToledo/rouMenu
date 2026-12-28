@@ -6,7 +6,9 @@ import {
   ChevronUp,
   Loader,
   MessageCircle,
+  Pencil,
   Send,
+  Trash2,
 } from "lucide-react";
 import {
   Dialog,
