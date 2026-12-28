@@ -58,13 +58,17 @@ export function DomainContextsProvider({
     products: Product[];
   } | null>(null);
   const routeKey = productRouteId ? store.slug + ":" + productRouteId : "";
-  const routeProducts = !productRouteId
-    ? (store.products ?? [])
-    : currentRouteProduct
-      ? [currentRouteProduct]
-      : resolvedRoute?.key === routeKey
-        ? resolvedRoute.products
-        : [];
+  const routeProducts = useMemo(
+    () =>
+      !productRouteId
+        ? (store.products ?? [])
+        : currentRouteProduct
+          ? [currentRouteProduct]
+          : resolvedRoute?.key === routeKey
+            ? resolvedRoute.products
+            : [],
+    [productRouteId, store.products, currentRouteProduct, resolvedRoute, routeKey],
+  );
 
   useEffect(() => {
     if (!productRouteId || currentRouteProduct) return;
