@@ -19,7 +19,7 @@ import {
 } from "@/types/InitialStatus";
 import RatingSection from "./RatingSection";
 import { notFound } from "next/navigation";
-import { Star, Minus, Plus, Check } from "lucide-react";
+import { Minus, Plus, Check } from "lucide-react";
 import { isNewProduct } from "../home/ProductUI/Product-Grid";
 import {
   groupVariantsByAttribute,
