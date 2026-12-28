@@ -18,7 +18,7 @@ async function walk(directory) {
 
 function importsOf(source) {
   const imports = [];
-  const pattern = /(?:from\\s*|import\\s*)["']([^"']+)["']/g;
+  const pattern = /(?:from\s*|import\s*)["']([^"']+)["']/g;
   for (const match of source.matchAll(pattern)) imports.push(match[1]);
   return imports;
 }
@@ -34,7 +34,7 @@ for (const file of files) {
   const relative = path.relative(root, file).replaceAll(path.sep, "/");
   const source = await readFile(file, "utf8");
   const imports = importsOf(source);
-  const isClient = /^\\s*["']use client["'];/m.test(source);
+  const isClient = /^\s*["']use client["'];/m.test(source);
 
   if (relative.startsWith("components/ui/")) {
     for (const specifier of imports) {
@@ -94,7 +94,7 @@ for (const [relative, marker] of requiredServerOnly) {
 
 if (violations.length) {
   console.error("Architecture boundary checks failed:");
-  console.error(violations.join("\\n"));
+  console.error(violations.join("\n"));
   process.exitCode = 1;
 } else {
   console.log(`Architecture boundary checks passed (${files.length} source files scanned).`);
