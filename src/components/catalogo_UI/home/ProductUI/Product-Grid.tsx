@@ -11,7 +11,7 @@ import AppImage from "@/components/ui/AppImage";
 import { ButtonOfCart } from "../ButtonOfCart";
 import { useRouter } from "next/navigation";
 import { Star, Plus } from "lucide-react";
-import { ScrollTo } from "@/functions/ScrollTo";
+import { ScrollTo } from "@/lib/navigation/scroll";
 import { FaRegTrashCan } from "react-icons/fa6";
 import {
   TbShoppingCartOff,
@@ -21,7 +21,7 @@ import {
 import {
   getVariantBasePrice,
 } from "@/lib/cart/discountUtils";
-import StockAlertButton from "@/functions/StockAlertButton";
+import StockAlertButton from "@/components/catalogo_UI/General/StockAlertButton";
 import VariantImageCarousel from "./variantImageCarousel";
 import { Button } from "@/components/ui/button";
 import { ProductPrice } from "./ProductPrice";
