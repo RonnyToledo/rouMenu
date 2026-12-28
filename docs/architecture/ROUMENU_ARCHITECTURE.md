@@ -246,3 +246,5 @@ No se hace una reescritura total de componentes grandes, no se cambian contratos
 - `ProductDetailsPage.tsx` delega selección, validación y resolución de variantes en `useProductVariants`; las reglas puras de variante viven en `lib/catalog/variant-selection.ts`.
 - Se añadieron pruebas de regresión para la elección inicial de variante disponible, la variante por defecto y los casos sin stock.
 - La extracción mantiene el contrato visual de las páginas; no convierte todavía las secciones en chunks dinámicos. La carga diferida se aplicará después de medir el bundle y confirmar las dependencias de cada sección.
+
+- Los controles de selección de variantes se aislaron en `ProductVariantSelector.tsx`; el controlador de página solo conecta estado de dominio, carrito y presentación.
