@@ -4,6 +4,11 @@ on:
     branches:
       - "**"
   pull_request:
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   changed-code:
     runs-on: ubuntu-latest
