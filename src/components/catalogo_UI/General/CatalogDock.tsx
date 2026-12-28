@@ -383,7 +383,9 @@ export default function CatalogDock({
           />
         )}
       </div>
-      <CompareDrawer open={compareOpen} onOpenChange={setCompareOpen} />
+      {compareOpen ? (
+        <CompareDrawer open={compareOpen} onOpenChange={setCompareOpen} />
+      ) : null}
     </>
   );
 }
