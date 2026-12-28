@@ -36,7 +36,6 @@ import {
   StoreUiContext,
   type StoreIdentityValue,
   type CatalogValue,
-  type CurrencyValue,
   type CartValue,
   type StoreUiValue,
 } from "./domains";
