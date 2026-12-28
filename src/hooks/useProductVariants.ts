@@ -7,8 +7,10 @@ import {
   getVisibleAttributes,
   groupVariantsByAttribute,
 } from "@/lib/cart/variantUtils";
-import { isProductVariantSelectionValid } from "@/lib/catalog/variant-selection";
-import { pickInitialVariant } from "@/lib/catalog/variant-selection";
+import {
+  isProductVariantSelectionValid,
+  pickInitialVariant,
+} from "@/lib/catalog/variant-selection";
 
 export type ProductVariantMode = "default" | "custom";
 
