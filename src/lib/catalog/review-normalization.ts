@@ -13,10 +13,11 @@ export function ReordenateData(
   store: AppState,
   storeTeamUserIds: ReadonlySet<string> = new Set(),
 ): Review[] {
+  const legacyStore = store as AppState & { editor_id?: string | null };
   const normalize = (review: Review): Review => {
     const isStoreAuthor =
       Boolean(review.user_id) &&
-      ((review.user_id === (store.Editor || (store as any).editor_id)) ||
+      ((review.user_id === (store.Editor || legacyStore.editor_id)) ||
         storeTeamUserIds.has(review.user_id || ""));
 
     return {
