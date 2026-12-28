@@ -274,3 +274,11 @@ La división de chunks se considera una optimización estructural; el tamaño re
 - Las secciones complementarias de tendencia, actividad, provincias y categorías se separaron en `CatalogsDiscoverySections.tsx` y se cargan como chunk independiente al aproximarse al viewport (margen de 500 px).
 - El fallback conserva espacio visual y estado accesible durante la espera. Si el navegador no soporta `IntersectionObserver`, el contenido se monta inmediatamente.
 - No se difieren enlaces principales ni el grid indexable. El comportamiento real de red, desplazamiento y accesibilidad debe verificarse en navegador antes de integrar.
+
+
+### Menú global bajo demanda
+
+- El proveedor de navegación conserva el estado global y el contrato `useDrawer` en `DrawerComponent.tsx`.
+- El panel visual se extrajo a `DrawerPanel.tsx` y se importa con `next/dynamic` solo después de la primera apertura.
+- Tras la primera carga, el panel permanece montado aunque esté cerrado. Esto preserva los estados internos de reseñas y comparación cuando el menú se cierra para continuar esas acciones.
+- Los tipos compartidos del panel se encuentran en `drawerTypes.ts`. El cambio no modifica rutas ni la API pública del contexto.
