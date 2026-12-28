@@ -35,7 +35,7 @@ import {
   extractColorHex,
 } from "@/lib/cart/variantUtils";
 import ProductSuggestions from "./ProductSuggestions";
-import StockAlertButton from "@/functions/StockAlertButton";
+import StockAlertButton from "@/components/catalogo_UI/General/StockAlertButton";
 import { BannerApp, logoApp } from "@/lib/core/image";
 import { buildSuggestions } from "@/lib/cart/combosUtils";
 import { isCurrencyDisabled } from "@/reducer/reducerGeneral";
