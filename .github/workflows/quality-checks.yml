@@ -128,6 +128,8 @@ jobs:
           src/components/catalogo_UI/About/RatingModal.tsx
           src/components/catalogo_UI/About/ratingTypes.ts
           src/components/catalogo_UI/compare/CompareDock.tsx
+          src/components/catalogo_UI/General/DrawerPanel.tsx
+          src/components/catalogo_UI/General/drawerTypes.ts
           src/components/catalogo_UI/General/PreviewRatingGeneral.tsx
           src/components/catalogo_UI/Specific/RatingSection.tsx
           src/components/home_UI/Home/CatalogsDiscoverySections.tsx
