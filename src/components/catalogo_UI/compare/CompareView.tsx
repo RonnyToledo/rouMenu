@@ -128,7 +128,10 @@ export default function CompareView({
     }
   };
 
-  const sourceBrowseProducts = browseStoreSlug === store.slug ? browseProducts : [];
+  const sourceBrowseProducts = useMemo(
+    () => (browseStoreSlug === store.slug ? browseProducts : []),
+    [browseStoreSlug, store.slug, browseProducts],
+  );
   const sourceCatalog = useMemo(
     () =>
       uniqueProducts([
