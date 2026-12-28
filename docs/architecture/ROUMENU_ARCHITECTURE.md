@@ -292,7 +292,7 @@ La suite de Playwright cubre los flujos públicos que no requieren una tienda re
 - Apertura del menú móvil, navegación a funcionalidades y cierre del panel.
 - Búsqueda global: sincronización del término con `?buscar=` y estado vacío con una respuesta RPC simulada.
 - Render del contenido informativo de funcionalidades.
-- Apertura de la comparación completa de planes.
+- La página de planes conserva su contenido y ofrece una salida de contacto cuando el catálogo público no está disponible; no inventa ni presenta precios de respaldo.
 
 Las peticiones Supabase de los tests se interceptan en el navegador. La prueba de búsqueda devuelve una lista vacía determinista; el resto de peticiones Supabase se bloquean. Ningún test crea pedidos, modifica carritos persistidos ni escribe en el proyecto de producción.
 
@@ -312,3 +312,11 @@ La herramienta `@playwright/test` se instala con versión exacta como herramient
 ### Cobertura que sigue dependiendo de una tienda de prueba
 
 Estos cinco tests no sustituyen la regresión de tienda/checkout. Para probar carrito, variantes, inventario, moneda, descuentos, envío, checkout, comparación ligada a una tienda, reseñas autenticadas y realtime hacen falta fixtures aislados de Supabase y una identidad de prueba. No se envían pedidos ni se prueban mutaciones contra la base de datos de producción.
+
+
+### Resiliencia de la página de planes
+
+- `/planes` ya no devuelve un 404 cuando falla la consulta del catálogo público.
+- Mantiene el encabezado comercial informativo y muestra un estado recuperable con enlaces a contacto y funcionalidades.
+- No presenta importes, límites ni condiciones comerciales inventadas mientras el backend no entregue un catálogo válido.
+- El test E2E comprueba expresamente este comportamiento usando el entorno Supabase no resoluble de CI.
