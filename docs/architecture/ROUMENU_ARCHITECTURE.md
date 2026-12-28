@@ -106,6 +106,15 @@ La migración puede mantener las carpetas actuales mientras cada dominio se extr
 
 ### Fase B — Contextos y estado
 
+Estado en esta rama:
+- Los contratos y objetos Context están separados por dominio en `src/context/domains/*`.
+- `RouteCatalogProvider` vive en `src/context/providers/RouteCatalogProvider.tsx`.
+- La persistencia, restauración, importación compartida y mutaciones del carrito viven en `useCartDomain.ts`.
+- La conversión monetaria vive en `useCurrencyDomain.ts`.
+- La selección e hidratación de comparación vive en `useCompareDomain.ts`.
+- `domainContexts.tsx` se ha reducido a la composición de proveedores, identidad de tienda y catálogo raíz.
+- Los contratos de contextos de catálogo/moneda/carrito/comparación importan tipos de sus dominios, evitando depender de la fachada `InitialStatus` para esos contratos.
+
 En esta rama ya se crearon contratos separados para identidad de tienda, catálogo, moneda, carrito, comparación e interfaz, con una fachada de reexportación para preservar los imports actuales. El proveedor orquestador sigue concentrado y se dividirá en la siguiente iteración.
 
 - Extraer los contratos y objetos Context a `src/context/domains/*` (ya realizado); dividir después la orquestación de proveedores que todavía permanece en `domainContexts.tsx`.
@@ -115,6 +124,12 @@ En esta rama ya se crearon contratos separados para identidad de tienda, catálo
 - Reducir los efectos de sincronización y evitar que el contexto global provoque renders de rutas que no necesitan esos datos.
 
 ### Fase C — Tipos y contratos
+
+Estado en esta rama:
+- `InitialStatus.ts` se ha reducido a la interfaz `AppState`, el valor `initialState` y reexportaciones compatibles.
+- Los tipos de catálogo, moneda, descuentos, reseñas, horarios, contenido y tienda están separados bajo `src/types/domains/*`.
+- `Product` conserva su relación tipada con `ComentGeneral` a través del contrato de reseñas.
+- La migración de consumidores desde la fachada antigua todavía es progresiva; se irán usando imports de dominio directos al tocar cada feature.
 
 - Extraer tipos de producto/variante, tienda/horario, carrito/pedido, moneda/precio, reseñas y contenido.
 - Mantener `InitialStatus.ts` como fachada de reexportación durante la migración.
@@ -135,7 +150,7 @@ En esta rama ya se crearon contratos separados para identidad de tienda, catálo
 
 ### Fase F — Verificación y retiro del legado
 
-- Añadir pruebas unitarias de funciones puras y contratos.
+- Añadir pruebas unitarias de funciones puras y contratos (ya existen pruebas de estado de dominio; ampliar los casos de contratos y normalización al migrar cada feature).
 - Añadir pruebas de integración para RLS, RPC, carrito, moneda, pedidos y disponibilidad.
 - Ejecutar build y pruebas E2E de las rutas públicas y privadas.
 - Retirar fachadas antiguas solo después de que el grafo de imports esté limpio y las regresiones pasen.
