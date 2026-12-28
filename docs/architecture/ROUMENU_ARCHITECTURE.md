@@ -250,3 +250,5 @@ No se hace una reescritura total de componentes grandes, no se cambian contratos
 - Los controles de selección de variantes se aislaron en `ProductVariantSelector.tsx`; el controlador de página solo conecta estado de dominio, carrito y presentación.
 
 - Las sugerencias de `/buscar` son datos auxiliares: si falla su consulta, la página conserva el buscador operativo con listas vacías y registra el error. Esto evita que una indisponibilidad temporal del backend bloquee la generación estática o la revalidación.
+
+- La página pública `/funcionalidades` trata productos de muestra, tienda destacada y visitas como contenido ilustrativo opcional; si el backend no responde, mantiene el contenido informativo y omite solo esos módulos dinámicos.
