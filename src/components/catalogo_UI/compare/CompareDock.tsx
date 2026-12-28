@@ -14,6 +14,8 @@ import {
 import { useCompare } from "@/hooks/useCompare";
 import { logoApp } from "@/lib/core/image";
 import { cn } from "@/lib/utils";
+import { uniqueProducts } from "./compareUtils";
+
 const CompareView = dynamic(() => import("./CompareView"), {
   ssr: false,
   loading: () => (
@@ -22,7 +24,6 @@ const CompareView = dynamic(() => import("./CompareView"), {
     </div>
   ),
 });
-import { uniqueProducts } from "./compareUtils";
 
 /** Productos elegidos, pegados encima de la píldora del dock */
 export function CompareStrip({
