@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Plus, X } from "lucide-react";
 import AppImage from "@/components/ui/AppImage";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,14 @@ import {
 import { useCompare } from "@/hooks/useCompare";
 import { logoApp } from "@/lib/core/image";
 import { cn } from "@/lib/utils";
-import CompareView from "./CompareView";
+const CompareView = dynamic(() => import("./CompareView"), {
+  ssr: false,
+  loading: () => (
+    <div role="status" aria-live="polite" className="px-6 py-10 text-center text-sm text-muted-foreground">
+      Preparando comparación…
+    </div>
+  ),
+});
 import { uniqueProducts } from "./compareUtils";
 
 /** Productos elegidos, pegados encima de la píldora del dock */
